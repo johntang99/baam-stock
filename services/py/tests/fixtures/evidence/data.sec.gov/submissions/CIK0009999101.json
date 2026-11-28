@@ -1,0 +1,31 @@
+{
+ "cik": "9999101",
+ "name": "SYNTHETIC FOUNDRY ADR LTD (fixture for TSM)",
+ "sic": "3674",
+ "sicDescription": "Semiconductors & Related Devices (synthetic)",
+ "fiscalYearEnd": "1231",
+ "filings": {
+  "recent": {
+   "accessionNumber": [
+    "0009999101-26-000002",
+    "0009999101-26-000001"
+   ],
+   "form": [
+    "6-K",
+    "20-F"
+   ],
+   "primaryDocument": [
+    "pr.htm",
+    "annual.htm"
+   ],
+   "filingDate": [
+    "2026-10-16",
+    "2026-04-15"
+   ],
+   "acceptanceDateTime": [
+    "2026-10-16T16:05:00.000Z",
+    "2026-04-15T16:05:00.000Z"
+   ]
+  }
+ }
+}

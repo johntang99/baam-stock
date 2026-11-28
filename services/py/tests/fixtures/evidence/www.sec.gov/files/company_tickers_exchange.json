@@ -1,0 +1,46 @@
+{
+ "fields": [
+  "cik",
+  "name",
+  "ticker",
+  "exchange"
+ ],
+ "data": [
+  [
+   9999101,
+   "SYNTHETIC FOUNDRY ADR LTD (fixture for TSM)",
+   "TSM",
+   "NYSE"
+  ],
+  [
+   9999102,
+   "SYNTHETIC SEMIS INC",
+   "SYNX",
+   "Nasdaq"
+  ],
+  [
+   9999103,
+   "SYNTHETIC DUPLICATE A",
+   "DUPE",
+   "Nasdaq"
+  ],
+  [
+   9999104,
+   "SYNTHETIC DUPLICATE B",
+   "DUPE",
+   "NYSE"
+  ],
+  [
+   9999105,
+   "SYNTHETIC OTC CO",
+   "OTCX",
+   "OTC"
+  ],
+  [
+   9999001,
+   "SYNTHETIC CO (Phase 1 fixture)",
+   "SYNC",
+   "Nasdaq"
+  ]
+ ]
+}

@@ -45,3 +45,21 @@ test("as_of is normalised to UTC", () => {
   const c = checkRunRequest({ ...base, mode: "dry_run", as_of: "2026-12-01T10:00:00-05:00" }, researcher);
   assert.ok(c.ok && c.req.as_of === "2026-12-01T15:00:00.000Z");
 });
+
+import { checkOnboardingAction, checkOnboardingCreate } from "./validate.ts";
+
+test("onboarding create: ticker and tier", () => {
+  const ok = checkOnboardingCreate({ ticker: " brk.b ", target_tier: "peer_only" });
+  assert.ok(ok.ok && ok.ticker === "BRK.B");
+  assert.equal(checkOnboardingCreate({ ticker: "NOT A TICKER", target_tier: "batch2" }).ok, false);
+  assert.equal(checkOnboardingCreate({ ticker: "TSM", target_tier: "active" }).ok, false);
+});
+
+test("onboarding actions need reasons where the DB does", () => {
+  assert.equal(checkOnboardingAction("block", { reason: "  " }).ok, false);
+  assert.equal(checkOnboardingAction("waive-item", { item: "news_time" }).ok, false);
+  const w = checkOnboardingAction("waive-item", { item: "news_time", reason: "accepted" });
+  assert.ok(w.ok && w.action.kind === "waive");
+  assert.equal(checkOnboardingAction("approve-profile", { profile: [] }).ok, false);
+  assert.equal(checkOnboardingAction("delete", {}).ok, false);
+});

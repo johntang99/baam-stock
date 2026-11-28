@@ -1,5 +1,5 @@
 /* AUTO-GENERATED from packages/contracts/schemas by scripts/gen-ts.mjs. Do not edit. */
-export type SchemaVersion = "contract-0.7.4"
+export type SchemaVersion = "contract-0.7.5"
 /**
  * UTC ISO-8601 with Z suffix (DC §1)
  */
@@ -20,6 +20,7 @@ opened_at: Timestamp
 acknowledged_by?: (string | null)
 resolved_at?: (Timestamp | null)
 message: string
+acknowledged_at?: (Timestamp | null)
 }
 
 export interface BenchmarkDefinitions {
@@ -561,7 +562,7 @@ last_error?: (string | null)
 export interface LlmCalls {
 schema_version?: SchemaVersion
 call_id: string
-purpose: ("extract_facts" | "draft_explanation")
+purpose: ("extract_facts" | "draft_explanation" | "draft_profile")
 provider: string
 model: string
 prompt_version: string
@@ -709,6 +710,22 @@ publish_threshold?: {
 }
 artifact_sha256?: string
 status: ("candidate" | "shadow" | "pending_approval" | "live" | "retired" | "rejected" | "rolled_back")
+}
+
+export interface OnboardingAudit {
+schema_version?: SchemaVersion
+audit_id: string
+onboarding_id: string
+action: ("created" | "stage_advanced" | "blocked" | "unblocked" | "item_status" | "item_waived" | "profile_drafted" | "profile_approved" | "rejected")
+actor: string
+at: Timestamp
+from_stage?: (("draft" | "profile_review" | "sources_configured" | "backfilling" | "data_validated" | "training" | "shadow" | "active" | "blocked" | "rejected" | "paused") | null)
+to_stage?: (("draft" | "profile_review" | "sources_configured" | "backfilling" | "data_validated" | "training" | "shadow" | "active" | "blocked" | "rejected" | "paused") | null)
+item?: (string | null)
+reason?: (string | null)
+detail: {
+
+}
 }
 
 export type Exchange = ("XNAS" | "XNYS" | "ARCX" | "XCBO")
@@ -1212,4 +1229,4 @@ supplement_run_id?: (string | null)
 visibility: ("submitter_and_reviewers" | "shared")
 }
 
-export const SCHEMA_VERSION = "contract-0.7.4" as const;
+export const SCHEMA_VERSION = "contract-0.7.5" as const;

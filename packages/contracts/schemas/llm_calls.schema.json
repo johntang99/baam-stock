@@ -17,7 +17,8 @@
       "type": "string",
       "enum": [
         "extract_facts",
-        "draft_explanation"
+        "draft_explanation",
+        "draft_profile"
       ]
     },
     "provider": {

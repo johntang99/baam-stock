@@ -1,0 +1,46 @@
+# New-company onboarding, stages 1-5 (DP 2.09-2.10; MP §3 A; D-35; AC-32; OQ-64). Training, shadow and approval
+# (stages 6-8) come with DP 3.08 / 3.09.
+version: onboarding-0.1
+stages: [draft, profile_review, sources_configured, backfilling, data_validated, training, shadow, active]
+implemented_through: data_validated     # advancing out of data_validated waits for Phase 3 (DP 3.08)
+checklist:                              # DC: {item, status in todo|done|failed|waived, evidence}; checked in `stage`
+  - {item: identifiers,     stage: draft,              label: "标识解析（CIK、交易所、代码有效期）"}
+  - {item: profile,         stage: profile_review,     label: "公司档案审核（指标、敞口、监管机构）"}
+  - {item: benchmark,       stage: sources_configured, label: "同行篮子版本（剔除自身）"}
+  - {item: sources,         stage: sources_configured, label: "事件来源（SEC / IR / 新闻 / 政策）"}
+  - {item: backfill_quotes, stage: backfilling,        label: "历史行情回填与覆盖率"}
+  - {item: quote_quality,   stage: data_validated,     label: "合格报价率与同步成功率（D-35 ≥ 95%）"}
+  - {item: news_time,       stage: data_validated,     label: "新闻时间精度审计（D-35 已知 ≥ 90%）"}
+  - {item: llm_spotcheck,   stage: data_validated,     label: "事件回填 + LLM 提取抽检（D-32）"}
+  - {item: dataset,         stage: training,           label: "训练数据集版本"}
+  - {item: model_eval,      stage: training,           label: "市场 + 行业层模型评估"}
+  - {item: shadow_days,     stage: shadow,             label: "影子 ≥ 20 个交易日"}
+  - {item: approval,        stage: active,             label: "审批（reviewer）"}
+gates:                                  # D-35 (proposed); below any of them -> blocked with the reasons
+  minute_years_min: 3.0
+  second_years_min: 1.0
+  coverage_pct_min: 95.0                # minute-bar coverage of the regular sessions in the backfilled span (OQ-64)
+  qualifying_quote_pct_min: 95.0
+  sync_success_pct_min: 95.0
+  news_time_known_pct_min: 90.0
+resolve:
+  tickers_url: "https://www.sec.gov/files/company_tickers_exchange.json"
+  submissions_url: "https://data.sec.gov/submissions/CIK{cik}.json"
+  exchange_map: {Nasdaq: XNAS, NYSE: XNYS, "NYSE Arca": ARCX, CBOE: XCBO}
+  foreign_forms: ["20-F", "6-K", "40-F"]  # a filer of these forms is listed as an ADR
+  template_by_sic:                      # SIC code prefix -> industry template (D-42); first match wins
+    "3674": semiconductor
+    "3672": semiconductor
+    "6021": bank
+    "6022": bank
+    "2834": biotech
+    "2836": biotech
+profile:
+  annual_forms: ["10-K", "20-F"]
+  max_doc_chars: 200000
+  llm_allow_spend: false                # a paid provider is only called after explicit approval (CLAUDE.md)
+baskets_by_template:                    # peer basket for the new security (target excluded, D-08)
+  semiconductor: semis_peer_v1
+backfill:
+  sample_sessions: 5                    # latest sessions whose 1-second layer is sampled for quote / sync rates
+  out_dir: data/backfill

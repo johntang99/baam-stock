@@ -1,0 +1,50 @@
+# Deployment (DP 2.13). Manual only: never runs on push. Production needs the GitHub Environment's reviewers.
+name: deploy
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: staging or production
+        required: true
+        type: choice
+        options: [staging, production]
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: CI must be green for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/check-runs" \
+            --jq '[.check_runs[] | select(.name=="python" or .name=="node" or .name=="migrations") | .conclusion] | unique | join(",")')
+          echo "checks: $state"
+          test "$state" = "success"
+      - uses: supabase/setup-cli@v1
+      - name: migrations (append-only)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: supabase db push --db-url "$SUPABASE_DB_URL"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: worker image
+        run: |
+          img=ghcr.io/${{ github.repository }}/worker:${{ github.sha }}
+          docker build -f infra/docker/worker.Dockerfile -t "$img" .
+          docker push "$img"
+      - name: web
+        run: echo "Web deploy target is chosen when the environment is created (infra/deploy.md step 5)."

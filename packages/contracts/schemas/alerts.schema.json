@@ -68,6 +68,16 @@
     },
     "message": {
       "type": "string"
+    },
+    "acknowledged_at": {
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/timestamp"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [

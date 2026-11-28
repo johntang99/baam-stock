@@ -15,6 +15,10 @@ import type {
   SecurityStateSnapshots,
 } from "contracts";
 
+import { createOnboarding, detail, onboardingAction } from "./fixture-onboarding.ts";
+import { ack, buildOps, requeue } from "./fixture-ops.ts";
+import type { OpsStore } from "./fixture-ops.ts";
+import type { OnbStore } from "./fixture-onboarding.ts";
 import { DataError, ROLE_RANK, STEP_LABELS } from "./types.ts";
 import type {
   DataSource,
@@ -58,6 +62,8 @@ interface Store {
   links: EventSecurityLinks[];
   analyses: EventAnalysisVersions[];
   runs: Map<string, { run: PipelineRuns; createdMs: number; cancelledAtStep: number | null }>;
+  onb: OnbStore["onb"];
+  ops: OpsStore;
 }
 
 function build(): Store {
@@ -114,6 +120,8 @@ function build(): Store {
     links: ["nvda", "amd", "mu"].map((k) => ex<EventSecurityLinks>(`event_security_links.ex82_${k}`)),
     analyses: [ex<EventAnalysisVersions>("event_analysis_versions.ex82_nvda_flash")],
     runs: new Map(),
+    onb: new Map(),
+    ops: buildOps(),
   };
 }
 
@@ -265,6 +273,35 @@ export function fixtureSource(now: () => number = Date.now): DataSource {
       return x.snapshot?.data_quality === "ok"
         ? { job_id: null, reused_snapshot_id: x.snapshot.snapshot_id }
         : { job_id: `job_FIXTURE_${securityId}`, reused_snapshot_id: null };
+    },
+    async onboardings() {
+      return [...s.onb.values()].map((e) => e.req).reverse();
+    },
+    async onboarding(id: string) {
+      return detail(s, id);
+    },
+    async createOnboarding(viewer, ticker, tier) {
+      return createOnboarding(s, viewer, ticker, tier);
+    },
+    async onboardingAction(viewer, id, action) {
+      return onboardingAction(s, viewer, id, action);
+    },
+    async sourceHealth() {
+      return s.ops.health;
+    },
+    async jobs(status?: string, limit = 50) {
+      const counts: Record<string, number> = {};
+      for (const j of s.ops.jobs) counts[j.status] = (counts[j.status] ?? 0) + 1;
+      return { counts, rows: s.ops.jobs.filter((j) => !status || j.status === status).slice(0, limit) };
+    },
+    async alerts(openOnly: boolean) {
+      return s.ops.alerts.filter((a) => !openOnly || !a.resolved_at);
+    },
+    async ackAlert(viewer, id) {
+      return ack(s.ops, viewer, id);
+    },
+    async requeueJob(viewer, id) {
+      return requeue(s.ops, viewer, id);
     },
   };
 }

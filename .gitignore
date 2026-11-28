@@ -27,3 +27,4 @@ supabase/.branches
 supabase/.temp
 # os
 .DS_Store
+/backups/

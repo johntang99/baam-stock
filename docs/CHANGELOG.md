@@ -1,5 +1,42 @@
 # CHANGELOG
 
+## Phase 2 · 2.11–2.14 source health, alerts, ops pages, deployment, runbooks + drill (AC-36) — 2026-11-28
+- **2.11** `sr/ops/health.py`, `alerts.py`, `notify.py` (`config/ops.yaml`): one `data_source_health` row per source
+  per minute (from the evidence poller and md-ingest), `source_down` warning at 5 min and critical at 15 min,
+  `quote_stale` for the market feed in regular hours, `source_latency`, `settlement_backlog`; alerts close on
+  recovery. Notifications go to the log unless Slack / email is switched on in config. The live loop runs the checks.
+- **contract-0.7.5** (still unreleased, append-only): `alerts.acknowledged_at`; migration `0009_ops.sql` with
+  `ack_alert` (first acknowledgement kept) and `requeue_dead_job` (admin).
+- **2.12** pages `/ops/sources` and `/ops/jobs` (alerts with acknowledge, queue counts, dead letters with admin
+  requeue); API `/api/ops/sources`, `/api/ops/jobs`, `/api/ops/alerts`, `…/ack`, `…/requeue`.
+- **2.13** `infra/docker/worker.Dockerfile`, `infra/deploy.md`, manual-only `.github/workflows/deploy.yml`,
+  `scripts/backup_db.sh`, `scripts/verify_parquet_backup.py`. Defined, not deployed (no environment exists yet).
+- **2.14** runbooks for all 11 appendix-B cases (`docs/runbooks/`); drill of source outage, stale quotes,
+  settlement backlog and worker crash (`uv run python scripts/drill.py`), record `docs/runbooks/drills/2026-11-28.md`
+  — all four pass.
+- Tests: AC-36 (5 min warning, 15 min critical, notified once each, acknowledged once with who and when, viewer
+  refused, closed on recovery), quote-stale timing, backlog open / close, admin-only requeue, notifiers build their
+  requests without sending, the drill; e2e for the ops pages. OQ-65 adopted (routine).
+
+## Phase 2 · 2.09–2.10 new-company onboarding stages 1–5 (AC-32) + contract-0.7.5 — 2026-11-28
+- **contract-0.7.5** (append-only): new immutable table `onboarding_audit`; `llm_calls.purpose` adds
+  `draft_profile`; checklist items may carry `label`, `stage`, `detail`. Migration `0008_onboarding.sql` with the
+  page's checked functions (create, advance, block, unblock, admin-only waive with a reason, approve profile,
+  reject). Version constant, examples and generated code updated; the contract test reads `alter type … add value`.
+- `sr/onboarding/`: resolve (SEC ticker file + submissions; drafts for new tickers with tier `inactive`), profile
+  draft (latest 10-K / 20-F ingested; items with verbatim quotes via `sr/llm/profile.py`; paid drafting off until
+  approved), sources and peer basket (`bm_semis_peer_ex_<ticker>`, effective the next day), backfill report
+  (years, coverage, qualifying, sync, news timing), D-35 validation, and `advance_onboarding` (DC §6.1) with audit,
+  block + alert, waiting for review; the worker's `onboarding_step` job chains automatic stages.
+- Web: `/ops/onboarding` list + new, detail with stage track, checklist, backfill report against D-35, profile
+  review (drafted items with quotes, template, key metrics, IR feed), advance / block / unblock / reject, admin
+  waivers, audit trail; API `/api/ops/onboarding[/{id}[/{action}]]`. Fixture mode simulates the flow.
+- Tests: AC-32 end to end on synthetic SEC fixtures (fictional CIKs) and a synthetic history — TSM resolved, profile
+  approved, basket built, report complete, blocked on news timing 80 % < 90 % and the D-32 approval, admin waivers
+  audited (researcher refused, empty reason refused, audit rows immutable), back to `data_validated`; history gates
+  (< 3 years, no 1-second history, 90 % coverage); unresolvable tickers block; rows validate against the schemas.
+  e2e: onboarding flow with the admin waiver and the viewer refused. OQ-64 adopted (routine).
+
 ## Docs · Sync risk-0.2 / roadmap-0.3 design docs — 2026-11-28
 - New `docs/roadmap/DOWNSIDE_RISK_WARNING_CN.md` (risk-0.2): downside-risk warning and drawdown monitoring (design
   only; not implemented — the module gets its own build prompt).

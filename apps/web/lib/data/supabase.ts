@@ -3,10 +3,15 @@
 // web app never holds the service-role key.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
+  Alerts,
+  DataSourceHealth,
+  Jobs,
   EventAnalysisVersions,
   EventMilestones,
   Events,
   EventSecurityLinks,
+  OnboardingAudit,
+  OnboardingRequests,
   PipelineRuns,
   PipelineRunSteps,
   PredictionRuns,
@@ -16,7 +21,16 @@ import type {
 } from "contracts";
 
 import { DataError } from "./types.ts";
-import type { DataSource, EventFilter, PredictionFilter, RunRequest, SecuritySummary, Viewer } from "./types.ts";
+import type {
+  DataSource,
+  EventFilter,
+  OnboardingAction,
+  OnboardingTier,
+  PredictionFilter,
+  RunRequest,
+  SecuritySummary,
+  Viewer,
+} from "./types.ts";
 
 interface PgError {
   code?: string;
@@ -162,6 +176,77 @@ export function supabaseSource(db: SupabaseClient): DataSource {
         await db.rpc("request_refresh", { p_security_id: securityId }),
       );
       return x ?? { job_id: null, reused_snapshot_id: null };
+    },
+    async onboardings() {
+      return rows<OnboardingRequests>(await db.from("onboarding_requests").select("*").order("onboarding_id", { ascending: false }));
+    },
+    async onboarding(id: string) {
+      const request = one<OnboardingRequests>(await db.from("onboarding_requests").select("*").eq("onboarding_id", id));
+      if (!request) return null;
+      const audit = rows<OnboardingAudit>(await db.from("onboarding_audit").select("*").eq("onboarding_id", id).order("at"));
+      return { request, audit };
+    },
+    async createOnboarding(_viewer: Viewer, ticker: string, tier: OnboardingTier) {
+      const x = one<{ onboarding_id: string; created: boolean }>(
+        await db.rpc("create_onboarding", { p_ticker: ticker, p_target_tier: tier }),
+      );
+      if (!x) throw new DataError("failure", "no onboarding returned");
+      return x;
+    },
+    async onboardingAction(_viewer: Viewer, id: string, a: OnboardingAction) {
+      const call = {
+        advance: () => db.rpc("request_onboarding_advance", { p_id: id }),
+        block: () => db.rpc("block_onboarding", { p_id: id, p_reason: (a as { reason: string }).reason }),
+        unblock: () => db.rpc("unblock_onboarding", { p_id: id }),
+        reject: () => db.rpc("reject_onboarding", { p_id: id, p_reason: (a as { reason: string }).reason }),
+        waive: () =>
+          db.rpc("waive_onboarding_item", {
+            p_id: id,
+            p_item: (a as { item: string }).item,
+            p_reason: (a as { reason: string }).reason,
+          }),
+        approve_profile: () =>
+          db.rpc("approve_onboarding_profile", {
+            p_id: id,
+            p_profile: (a as { profile: unknown }).profile,
+            p_target_tier: (a as { target_tier?: string | null }).target_tier ?? null,
+          }),
+      }[a.kind];
+      const r = await call();
+      if (r.error) throw mapError(r.error);
+      return { result: r.data === null || r.data === undefined ? null : String(r.data) };
+    },
+    async sourceHealth() {
+      const all = rows<DataSourceHealth>(
+        await db.from("data_source_health").select("*").order("checked_at", { ascending: false }).limit(500),
+      );
+      const latest = new Map<string, DataSourceHealth>();
+      for (const h of all) if (!latest.has(h.source_id)) latest.set(h.source_id, h);
+      return [...latest.values()].sort((a, b) => a.source_id.localeCompare(b.source_id));
+    },
+    async jobs(status?: string, limit = 50) {
+      let q = db.from("jobs").select("*").order("run_after", { ascending: false }).limit(limit);
+      if (status) q = q.eq("status", status);
+      const list = rows<Jobs>(await q);
+      const all = rows<{ status: string }>(await db.from("jobs").select("status").limit(10000));
+      const counts: Record<string, number> = {};
+      for (const j of all) counts[j.status] = (counts[j.status] ?? 0) + 1;
+      return { counts, rows: list };
+    },
+    async alerts(openOnly: boolean) {
+      let q = db.from("alerts").select("*").order("opened_at", { ascending: false }).limit(200);
+      if (openOnly) q = q.is("resolved_at", null);
+      return rows<Alerts>(await q);
+    },
+    async ackAlert(_viewer: Viewer, id: string) {
+      const r = await db.rpc("ack_alert", { p_alert_id: id });
+      if (r.error) throw mapError(r.error);
+      return { acknowledged_at: r.data ? String(r.data) : null };
+    },
+    async requeueJob(_viewer: Viewer, id: string) {
+      const r = await db.rpc("requeue_dead_job", { p_job_id: id });
+      if (r.error) throw mapError(r.error);
+      return { status: String(r.data) };
     },
   };
 }

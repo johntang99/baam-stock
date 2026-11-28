@@ -39,3 +39,4 @@ class Alerts(BaseModel):
     acknowledged_by: str | None = None
     resolved_at: common_schema.Timestamp | None = None
     message: str
+    acknowledged_at: common_schema.Timestamp | None = None

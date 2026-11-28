@@ -74,6 +74,7 @@ def run_live_day(
     until: datetime | None = None,
     storage: Any = None,
     on_start: Any = None,
+    notifier: Any = None,
 ) -> LiveDayResult:
     """`on_start(clock, store)` is called once before the loop (sources and run contexts that need them)."""
     s = get_calendar().session(session_date)
@@ -96,6 +97,7 @@ def run_live_day(
     if run_context is None:
         handlers.pop("run_forecast")
         handlers.pop("pipeline_step")
+    handlers.pop("onboarding_step")
     worker = Worker(conn, handlers, clock=clock, worker_id="sim-live")
     poller = (
         LivePoller(conn, poller_sources, clock, storage=storage, collect_for=security_ids)
@@ -108,12 +110,24 @@ def run_live_day(
     weights = {sec: benchmark_version(conn, sec, session_date)[1] for sec in security_ids}
     all_ids = sorted({*security_ids, *(c for w in weights.values() for c in w)})
 
+    from sr.ops.health import PollerHealth, check_backlog, check_sources, market_signal
+
+    health = PollerHealth(start)
+    health_every = timedelta(seconds=float(load("ops")["health"]["check_every_s"]))
+    next_health = start + health_every
     t, next_scan, polls, hits = start, s.open_at, 0, []
     while t <= end:
         clock.set(t)
         advance(feed, ingest, t)
         if poller is not None:
-            polls += len(poller.poll_due())
+            recs = poller.poll_due()
+            health.record(recs)
+            polls += len(recs)
+        if t >= next_health:  # DP 2.11: source health + alerts every minute (AC-36)
+            sigs = [market_signal(ingest, start)] + (health.signals(poller, t) if poller is not None else [])
+            check_sources(conn, sigs, t, notifier)
+            check_backlog(conn, t, notifier)
+            next_health = t + health_every
         if s.open_at <= t < s.close_at and t >= next_scan:
             q = live_snapshot_quotes(store, all_ids, t)  # one evaluation per scan for every security
             for sec in security_ids:

@@ -1,0 +1,21 @@
+# Source health, alerts and notifications (DP 2.11; DC data_source_health, alerts; AC-36; OQ-65).
+version: ops-0.1
+health:
+  check_every_s: 60               # source_healthcheck job cadence
+  degraded_after_s: 120           # no success for this long, or failures in the last hour -> degraded
+  down_after_s: 300               # AC-36: 5 minutes without success -> down + warning alert
+  critical_after_s: 900           # AC-36: 15 minutes -> critical alert
+  latency_p95_max_ms: 60000       # slower polls -> degraded + source_latency warning (OQ-53 threshold)
+  error_rate_degraded: 0.2        # share of failed polls in the last hour
+  quote_stale_after_s: 60         # market data: last tick older than this in regular hours -> quote_stale
+backlog:
+  settlement_overdue_s: 600       # settle_due jobs due more than this long ago -> settlement_backlog warning
+notify:
+  channel: log                    # log | slack | email. slack / email send outside: enable only on purpose
+  min_severity: warning
+  slack_webhook_env: SLACK_WEBHOOK_URL
+  email:
+    api_url: "https://api.resend.com/emails"
+    api_key_env: RESEND_API_KEY
+    from_env: RESEND_FROM
+    to_env: OPS_ALERT_EMAIL_TO

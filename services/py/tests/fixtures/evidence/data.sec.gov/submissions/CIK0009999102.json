@@ -1,0 +1,26 @@
+{
+ "cik": "9999102",
+ "name": "SYNTHETIC SEMIS INC",
+ "sic": "3674",
+ "sicDescription": "Semiconductors & Related Devices (synthetic)",
+ "fiscalYearEnd": "1231",
+ "filings": {
+  "recent": {
+   "accessionNumber": [
+    "0009999102-26-000001"
+   ],
+   "form": [
+    "10-K"
+   ],
+   "primaryDocument": [
+    "annual.htm"
+   ],
+   "filingDate": [
+    "2026-02-20"
+   ],
+   "acceptanceDateTime": [
+    "2026-02-20T16:05:00.000Z"
+   ]
+  }
+ }
+}

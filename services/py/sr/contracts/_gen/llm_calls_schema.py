@@ -13,6 +13,7 @@ from . import common_schema
 class Purpose(StrEnum):
     extract_facts = "extract_facts"
     draft_explanation = "draft_explanation"
+    draft_profile = "draft_profile"
 
 
 class OutputHash(RootModel[str]):

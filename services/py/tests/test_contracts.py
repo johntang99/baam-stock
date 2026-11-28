@@ -48,7 +48,7 @@ def examples() -> list[Path]:
 
 # ---------------- schemas & examples ----------------
 def test_schema_version_is_current() -> None:
-    assert SV == "contract-0.7.4"
+    assert SV == "contract-0.7.5"
     import sr
 
     assert sr.SCHEMA_VERSION == SV
@@ -58,8 +58,8 @@ def test_all_schemas_are_valid_draft_2020_12() -> None:
     for s in ALL.values():
         Draft202012Validator.check_schema(s)
     assert (
-        len(ENTITIES) == 49 and len(TABLED) == 41
-    )  # 0.7.3: + model_versions; 0.7.4: + forecast_vs_actual, forecast_accuracy_rollups
+        len(ENTITIES) == 50 and len(TABLED) == 42
+    )  # 0.7.3: + model_versions; 0.7.4: + forecast_vs_actual, forecast_accuracy_rollups; 0.7.5: + onboarding_audit
 
 
 @pytest.mark.parametrize("path", examples(), ids=lambda p: p.name)
@@ -129,6 +129,10 @@ def _enums(sql: str) -> dict[str, list[str]]:
     out = {}
     for m in re.finditer(r"create type (\w+) as enum \((.*?)\);", sql, re.S):
         out[m.group(1)] = re.findall(r"'([^']*)'", m.group(2))
+    for m in re.finditer(
+        r"alter type (\w+) add value (?:if not exists )?'([^']*)'", sql
+    ):  # append-only (0.7.5)
+        out.setdefault(m.group(1), []).append(m.group(2))
     return out
 
 
@@ -152,6 +156,10 @@ def _tables(sql: str) -> dict[str, dict[str, tuple[str, bool]]]:
             for c in pk.group(1).replace('"', "").split(","):
                 cols[c.strip()] = (cols[c.strip()][0], True)
         out[m.group(1)] = cols
+    for m in re.finditer(  # append-only columns added later (0.7.5)
+        r"alter table (\w+) add column (?:if not exists )?(\w+) (\w+)([^;]*);", sql
+    ):
+        out.setdefault(m.group(1), {})[m.group(2)] = (m.group(3), " not null" in m.group(4))
     return out
 
 

@@ -1,10 +1,15 @@
 // View models and the data-source interface of the market pages (DP 2.07; DC §6). Field names come from the
 // generated contract types; nothing here redefines a contract field.
 import type {
+  Alerts,
+  DataSourceHealth,
+  Jobs,
   EventAnalysisVersions,
   EventMilestones,
   Events,
   EventSecurityLinks,
+  OnboardingAudit,
+  OnboardingRequests,
   PipelineRuns,
   PipelineRunSteps,
   PredictionRuns,
@@ -78,6 +83,32 @@ export interface EventFilter {
   progress_status?: string;
 }
 
+export type OnboardingTier = "pilot" | "batch2" | "peer_only" | "reference";
+export const ONBOARDING_TIERS: OnboardingTier[] = ["pilot", "batch2", "peer_only", "reference"];
+export const ONBOARDING_STAGES = [
+  "draft",
+  "profile_review",
+  "sources_configured",
+  "backfilling",
+  "data_validated",
+  "training",
+  "shadow",
+  "active",
+] as const;
+
+export interface OnboardingDetail {
+  request: OnboardingRequests;
+  audit: OnboardingAudit[];
+}
+
+export type OnboardingAction =
+  | { kind: "advance" }
+  | { kind: "block"; reason: string }
+  | { kind: "unblock" }
+  | { kind: "reject"; reason: string }
+  | { kind: "waive"; item: string; reason: string }
+  | { kind: "approve_profile"; profile: Record<string, unknown>; target_tier?: OnboardingTier | null };
+
 export type DataErrorKind = "timeout" | "failure" | "forbidden" | "invalid" | "not_found" | "unauthenticated";
 
 export class DataError extends Error {
@@ -103,6 +134,15 @@ export interface DataSource {
   run(id: string): Promise<RunDetail | null>;
   runs(limit: number): Promise<PipelineRuns[]>;
   refresh(securityId: string): Promise<{ job_id: string | null; reused_snapshot_id: string | null }>;
+  onboardings(): Promise<OnboardingRequests[]>;
+  onboarding(id: string): Promise<OnboardingDetail | null>;
+  createOnboarding(viewer: Viewer, ticker: string, tier: OnboardingTier): Promise<{ onboarding_id: string; created: boolean }>;
+  onboardingAction(viewer: Viewer, id: string, action: OnboardingAction): Promise<{ result: string | null }>;
+  sourceHealth(): Promise<DataSourceHealth[]>; // latest row per source
+  jobs(status?: string, limit?: number): Promise<{ counts: Record<string, number>; rows: Jobs[] }>;
+  alerts(openOnly: boolean): Promise<Alerts[]>;
+  ackAlert(viewer: Viewer, id: string): Promise<{ acknowledged_at: string | null }>;
+  requeueJob(viewer: Viewer, id: string): Promise<{ status: string }>;
 }
 
 // Targets the one-click run offers (DC target_id values; the to-close / next-session ones abstain until their

@@ -71,6 +71,7 @@ class LiveContext:
     clock: Callable[[], datetime]
     run_context: Callable[[datetime, timedelta], RunContext] | None = None  # (now, publish_lag) -> context
     analyzers: dict[str, Analyzer] = field(default_factory=lambda: dict(DEFAULT_ANALYZERS))
+    onboarding: Any = None  # sr.onboarding.workflow.OnboardingContext (SEC transport, history, drafter)
     log: list[dict[str, Any]] = field(default_factory=list)
 
 
@@ -212,7 +213,43 @@ def make_handlers(ctx: LiveContext) -> dict[str, Callable[[Conn, Job, datetime],
             failed = [s for s in res.steps if s["status"] == "failed"]
             raise RuntimeError(f"pipeline run failed at {[s['step'] for s in failed]}")
 
+    def onboarding(conn: Conn, job: Job, now: datetime) -> None:
+        """One onboarding stage (DC §6.1 advance_onboarding). After an automatic advance the next stage is queued,
+        so the flow only stops where a person must act (profile review, a block, Phase 3 stages)."""
+        from sr.jobs.queue import enqueue
+        from sr.onboarding.workflow import advance_onboarding
+
+        if ctx.onboarding is None:
+            raise RuntimeError("onboarding_step needs an onboarding context (SEC transport)")
+        oid = job.payload["onboarding_id"]
+        actor = str(job.payload.get("actor") or "system")
+        res = advance_onboarding(
+            conn, oid, ctx.onboarding, actor, ensure_utc(ctx.clock(), "clock").to_pydatetime()
+        )
+        ctx.log.append(
+            {
+                "job": "onboarding_step",
+                "onboarding_id": oid,
+                "outcome": res.outcome,
+                "from": res.stage_before,
+                "to": res.stage_after,
+            }
+        )
+        if res.outcome == "advanced":
+            enqueue(
+                conn,
+                "onboarding_step",
+                {"onboarding_id": oid, "actor": actor},
+                f"onb|{oid}|{res.stage_after}|auto",
+                now,
+            )
+            conn.execute(
+                "update jobs set onboarding_id = %s where idempotency_key = %s",
+                (oid, f"onb|{oid}|{res.stage_after}|auto"),
+            )
+
     return {
+        "onboarding_step": onboarding,
         "pipeline_step": pipeline,
         "build_snapshot": snapshot,
         "run_forecast": forecast,

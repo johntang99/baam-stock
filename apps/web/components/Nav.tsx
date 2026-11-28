@@ -14,6 +14,9 @@ export function Nav({ viewer, synthetic }: { viewer: Viewer | null; synthetic: b
         <Link href="/events">事件</Link>
         <Link href="/replay">回放</Link>
         <Link href="/ops/run">运行</Link>
+        <Link href="/ops/onboarding">接入</Link>
+        <Link href="/ops/sources">数据源</Link>
+        <Link href="/ops/jobs">任务与告警</Link>
       </nav>
       <span className="who">
         {synthetic && <span className="badge warn" data-testid="synthetic-banner">合成数据 · 虚构</span>}

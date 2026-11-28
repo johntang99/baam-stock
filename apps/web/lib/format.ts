@@ -47,6 +47,7 @@ export const STATUS_LABEL: Record<string, string> = {
   abstained: "弃预测",
   unsettleable: "无法结算",
   awaiting_settlement: "待结算",
+  dead: "死信",
 };
 export const CLASS_LABEL: Record<string, string> = { outperform: "跑赢", flat: "持平", underperform: "跑输" };
 export const TARGET_LABEL: Record<string, string> = {
@@ -61,3 +62,19 @@ export const TARGET_LABEL: Record<string, string> = {
 };
 
 export const label = (m: Record<string, string>, k: string | null | undefined): string => (k ? (m[k] ?? k) : "—");
+
+// onboarding stages (MP §3 A)
+export const STAGE_LABEL: Record<string, string> = {
+  draft: "① 输入代码",
+  profile_review: "② 档案审核",
+  sources_configured: "③ 来源与基准",
+  backfilling: "④ 历史回填",
+  data_validated: "⑤ 数据校验",
+  training: "⑥ 训练",
+  shadow: "⑦ 影子",
+  active: "⑧ 上线",
+  blocked: "受阻",
+  rejected: "已拒绝",
+  paused: "暂停",
+};
+

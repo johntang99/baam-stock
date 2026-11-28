@@ -21,8 +21,8 @@ export async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   }
 }
 
-const READS = ["listSecurities", "security", "predictions", "prediction", "events", "event", "run", "runs"] as const;
-const LISTS = new Set(["listSecurities", "predictions", "events", "runs"]);
+const READS = ["listSecurities", "security", "predictions", "prediction", "events", "event", "run", "runs", "onboardings", "onboarding", "sourceHealth", "jobs", "alerts"] as const;
+const LISTS = new Set(["listSecurities", "predictions", "events", "runs", "onboardings", "sourceHealth", "alerts"]);
 
 /** Every call gets the timeout; in fixture mode a scenario can force the empty / slow / timeout / error state. */
 export function wrap(src: DataSource, timeoutMs: number, scenario: Scenario = "normal"): DataSource {

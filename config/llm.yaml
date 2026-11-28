@@ -1,4 +1,4 @@
-# LLM provider (D-25). Only fact extraction + explanation drafts; never numeric probabilities (MP §7-1).
+# LLM provider (D-25). Only fact extraction, explanation drafts and onboarding profile drafts; never numeric probabilities (MP §7-1).
 provider: fake                    # fake | anthropic  (env LLM_PROVIDER overrides)
 anthropic:
   model: claude-opus-5-5           # env LLM_MODEL overrides
@@ -9,6 +9,7 @@ anthropic:
 prompts:
   extract_facts: extract-0.3         # 0.2: direction/scope/certainty; 0.3: metric + unit enums, metric_label, segment
   draft_explanation: explain-0.1
+  draft_profile: profile-0.1        # onboarding stage 2 (DP 2.09); purpose draft_profile (contract-0.7.5)
 rules:
   tools_allowed: []                # no web search / fetch, in live or replay (S3§6)
   quote_must_match_source: true    # every fact cites a verbatim quote found in the document, else reject the call
