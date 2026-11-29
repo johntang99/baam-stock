@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/model_review_events.schema.json",
+  "title": "model_review_events",
+  "description": "DC §3.8 (contract-0.7.8); append-only lifecycle log of a model version",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "review_event_id": {
+      "type": "string",
+      "pattern": "^mre_"
+    },
+    "model_version_id": {
+      "type": "string"
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "enter_shadow",
+        "submit",
+        "approve",
+        "reject",
+        "rollback",
+        "retire"
+      ]
+    },
+    "actor": {
+      "type": "string"
+    },
+    "note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "evaluation_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "deployment_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "from_status": {
+      "type": "string",
+      "enum": [
+        "candidate",
+        "shadow",
+        "pending_approval",
+        "live",
+        "retired",
+        "rejected",
+        "rolled_back"
+      ]
+    },
+    "to_status": {
+      "type": "string",
+      "enum": [
+        "candidate",
+        "shadow",
+        "pending_approval",
+        "live",
+        "retired",
+        "rejected",
+        "rolled_back"
+      ]
+    },
+    "at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "review_event_id",
+    "model_version_id",
+    "action",
+    "actor",
+    "from_status",
+    "to_status",
+    "at"
+  ],
+  "additionalProperties": false
+}

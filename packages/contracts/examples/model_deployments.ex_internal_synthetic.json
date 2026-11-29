@@ -1,0 +1,20 @@
+{
+  "schema_version": "contract-0.7.8",
+  "deployment_id": "dep_synthetic_0001",
+  "target_id": "regular_60m",
+  "scope": {
+    "securities": [],
+    "sectors": [
+      "semiconductors"
+    ]
+  },
+  "from_model_version_id": "mdl_regular_60m_market_logit_v3",
+  "to_model_version_id": "mdl_regular_60m_market_event_logit_v1",
+  "approved_by": "u_reviewer_synthetic",
+  "approval_note": "synthetic example (虚构)",
+  "effective_at": "2026-12-29T14:30:00Z",
+  "audience": "internal",
+  "slices": null,
+  "state": "active",
+  "rollback_reason": null
+}

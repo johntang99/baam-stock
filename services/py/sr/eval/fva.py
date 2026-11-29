@@ -108,6 +108,7 @@ def refresh_fva(conn: Conn, provider: Any, as_of: datetime, prediction_ids: list
     cfg = load("eval_fva")
     preds = conn.execute(
         """select * from predictions where published_at <= %s and status not in ('abstained', 'pending_evaluation')
+              and shadow_of_prediction_id is null -- shadow forecasts are scored on the admin page only (DP 3.05)
               and (%s::text[] is null or prediction_id = any(%s))""",
         (ensure_utc(as_of, "as_of").to_pydatetime(), prediction_ids, prediction_ids),
     ).fetchall()

@@ -28,6 +28,7 @@ import type {
 } from "contracts";
 
 import type { CollectionQuery, Page } from "../collection.ts";
+import type { AdminSource } from "./admin-types.ts";
 import type { SubmissionInput } from "../submissions.ts";
 
 import type { Validity } from "../validity.ts";
@@ -171,7 +172,7 @@ export class DataError extends Error {
   }
 }
 
-export interface DataSource {
+export interface DataSource extends AdminSource {
   kind: "fixture" | "supabase";
   synthetic: boolean;
   listSecurities(): Promise<SecuritySummary[]>;

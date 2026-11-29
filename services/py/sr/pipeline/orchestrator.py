@@ -25,6 +25,7 @@ from sr.events.explain import publish_explanation, quotes_for
 from sr.evidence.collection_log import run_collection
 from sr.forecast.publish import publish
 from sr.forecast.run import LoadedModels, forecast_snapshot
+from sr.forecast.shadow import run_shadow
 from sr.ids import new_id
 from sr.marketdata.quote_rules import REQUIRED_COLUMNS, evaluate_quotes
 from sr.snapshot.builder import Trigger, benchmark_version, build_snapshot, previous_closes
@@ -550,10 +551,20 @@ def _one_security(
         pub = publish(conn, state["runs"], preds)
         outputs["prediction_ids"] += pub.prediction_ids
         state["published"] = pub.prediction_ids
+        shadow: list[str] = []
+        if (
+            mode in ("live", "replay") and not pub.reused
+        ):  # models in shadow forecast next to the live one (DP 3.05)
+            shadow = run_shadow(
+                conn, pub.prediction_ids, ctx.provider, ctx.models, ctx.history, ctx.feature_dir
+            )
+            outputs.setdefault("shadow_prediction_ids", [])
+            outputs["shadow_prediction_ids"] += shadow
         return "succeeded", {
             "prediction_ids": pub.prediction_ids,
             "run_ids": pub.run_ids,
             "reused": pub.reused,
+            "shadow_prediction_ids": shadow,
         }
 
     def schedule() -> tuple[str, dict[str, Any]]:

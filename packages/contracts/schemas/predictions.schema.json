@@ -378,6 +378,17 @@
           "type": "null"
         }
       ]
+    },
+    "shadow_of_prediction_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^pred_"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [

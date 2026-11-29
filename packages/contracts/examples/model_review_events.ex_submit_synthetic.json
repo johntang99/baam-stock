@@ -1,0 +1,13 @@
+{
+  "schema_version": "contract-0.7.8",
+  "review_event_id": "mre_synthetic_0001",
+  "model_version_id": "mdl_regular_60m_market_event_logit_v1",
+  "action": "submit",
+  "actor": "u_researcher_synthetic",
+  "note": "synthetic example (虚构)",
+  "evaluation_id": "eval_20261206_event_v1_vs_live_v3",
+  "deployment_id": null,
+  "from_status": "shadow",
+  "to_status": "pending_approval",
+  "at": "2026-12-28T15:00:00Z"
+}

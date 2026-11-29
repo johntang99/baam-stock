@@ -11,7 +11,7 @@ from typing import Any
 
 from sr.calendar import get_calendar, schedule_slots
 
-PHASE1 = ("settle", "train")
+PHASE1 = ("settle",)
 
 
 def _model_args(p: argparse.ArgumentParser) -> None:
@@ -90,9 +90,38 @@ def main(argv: list[str] | None = None) -> int:
     dk.add_argument(
         "--archive", default=None, help="read captured bodies from this directory (default: live)"
     )
+    tr = sub.add_parser("train", help="train one model on a dataset version (DP 1.12 / 3.02-3.03)")
+    tr.add_argument("--dataset", required=True)
+    tr.add_argument("--recipe", default="market_logit",
+                    choices=["market_logit", "market_event_logit", "gbdt_direction", "market_sector", "market_sector_company"])  # fmt: skip
+    tr.add_argument("--seed", type=int, default=None)
+    ev = sub.add_parser(
+        "evaluate", help="candidate vs comparator: holdout + settled shadow, gate (DP 3.04-3.06)"
+    )
+    ev.add_argument("--candidate", required=True)
+    ev.add_argument("--comparator", required=True)
+    ev.add_argument("--dataset", default=None, help="dataset version whose holdout rows to include")
+    ev.add_argument(
+        "--as-of", default=None, help="ISO timestamp; shadow forecasts settled by then (default: now)"
+    )
+    ev.add_argument("--no-shadow", action="store_true")
+    dd = sub.add_parser("dataset-diff", help="compare two dataset versions row by row (DP 3.01)")
+    dd.add_argument("base")
+    dd.add_argument("new")
+    md = sub.add_parser(
+        "model", help="model lifecycle as a named person (DP 3.06); the page uses the same checks"
+    )
+    md.add_argument("action", choices=["shadow", "submit", "approve", "reject", "rollback"])
+    md.add_argument("id", help="model_version_id (deployment_id for rollback)")
+    md.add_argument("--actor", required=True, help="who does it (recorded in model_review_events)")
+    md.add_argument("--role", required=True, choices=["researcher", "reviewer", "admin"])
+    md.add_argument("--evaluation", default=None, help="evaluation_id (submit)")
+    md.add_argument("--note", default=None, help="approval note / reason (approve, reject, rollback)")
     for name in PHASE1:
         sub.add_parser(name, help="Phase 1 (not implemented yet)")
     a = ap.parse_args(argv)
+    if a.cmd in ("train", "evaluate", "dataset-diff", "model"):
+        return cmd_training(a)
     if a.cmd == "run":
         return cmd_run(a)
     if a.cmd == "replay":
@@ -127,11 +156,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.cmd == "schedule" and a.enqueue:
         from sr.db import connect
-        from sr.jobs.scheduler import enqueue_session
+        from sr.jobs.scheduler import enqueue_session, enqueue_shadow_score
 
         conn = connect(autocommit=True)
         try:
             print(json.dumps(enqueue_session(conn, a.date, a.enqueue.split(","), slots=True)))
+            enqueue_shadow_score(conn, a.date)  # DP 3.05: score shadow models after the close
         finally:
             conn.close()
         return 0
@@ -160,7 +190,14 @@ def _models_and_history(conn: Any, a: argparse.Namespace) -> tuple[Any, Any]:
             raise SystemExit(f"no {family} model registered; train one first (DP 1.12 / 1.13)")
         return str(row["model_version_id"])
 
-    models = load_models(conn, a.direction_model or latest("market_logit"), a.move_model or latest("gbdt"))
+    from sr.train.deploy import deployed_model
+
+    # the approved (active) deployment when there is one, else the newest registered model (internal tier)
+    models = load_models(
+        conn,
+        a.direction_model or deployed_model(conn, "regular_60m") or latest("market_logit"),
+        a.move_model or deployed_model(conn, "regular_60m_move") or latest("gbdt"),
+    )
     ds_id = a.history_dataset
     if ds_id is None:
         row = conn.execute(
@@ -421,6 +458,57 @@ def cmd_macro_backfill(a: argparse.Namespace) -> int:
     for s, r in res.items():
         print(f"{s}: inserted {r.inserted}, existing {r.existing}, first releases {r.first_releases}")
     return 0
+
+
+def cmd_training(a: argparse.Namespace) -> int:
+    """sr train / evaluate / dataset-diff / model (DP 3.01-3.06). Prints JSON."""
+    from datetime import UTC, datetime
+
+    from sr.db import connect
+
+    conn = connect(autocommit=True)
+    try:
+        if a.cmd == "train":
+            from sr.train.train import run_training
+
+            r = run_training(conn, a.dataset, seed=a.seed, recipe=a.recipe)
+            out: dict[str, Any] = {"training_run_id": r.training_run_id, "status": r.status, "reused": r.reused,
+                                   "model_version_id": r.artifact_paths.get("model_version_id")}  # fmt: skip
+        elif a.cmd == "evaluate":
+            from sr.eval.evaluation import evaluate_candidate
+
+            at = datetime.fromisoformat(a.as_of) if a.as_of else datetime.now(UTC)
+            e = evaluate_candidate(
+                conn, a.candidate, a.comparator, a.dataset, at, include_shadow=not a.no_shadow
+            )
+            out = {"evaluation_id": e.evaluation_id, "eval_subset": e.comparison.eval_subset,
+                   "common_coverage": e.comparison.common_coverage, "gate_result": e.gate.result,
+                   "failed_conditions": e.gate.failed_conditions}  # fmt: skip
+        elif a.cmd == "dataset-diff":
+            from sr.train.dataset_diff import diff_datasets
+
+            d = diff_datasets(conn, a.base, a.new)
+            out = {"diff_id": d.diff_id, "counts": d.counts, "by_reason": d.by_reason, "split_changes": d.split_changes,
+                   "reused": d.reused}  # fmt: skip
+        else:
+            from sr.train import deploy
+
+            result: str | None
+            if a.action == "shadow":
+                result = deploy.enter_shadow(conn, a.id, a.actor, a.role, a.note)
+            elif a.action == "submit":
+                result = deploy.submit(conn, a.id, a.evaluation, a.actor, a.role, a.note)
+            elif a.action == "approve":
+                result = deploy.approve(conn, a.id, a.actor, a.note or "", a.role)
+            elif a.action == "reject":
+                result = deploy.reject(conn, a.id, a.actor, a.note or "", a.role)
+            else:
+                result = deploy.rollback(conn, a.id, a.actor, a.note or "", a.role)
+            out = {"action": a.action, "result": result}
+        print(json.dumps(out, indent=2, default=str))
+        return 0
+    finally:
+        conn.close()
 
 
 def cmd_dockets(a: argparse.Namespace) -> int:

@@ -104,6 +104,18 @@ def refresh_after(conn: Conn, ctx: LiveContext, prediction_ids: list[str], now: 
     refresh_rollups(conn, now)
 
 
+def _shadow_partner(conn: Conn, model_version_id: str) -> str | None:
+    """The model a shadow model ran next to (when nothing is deployed yet, the newest live-line model)."""
+    r = conn.execute(
+        """select lr.model_version_id from predictions p join prediction_runs r on r.run_id = p.run_id
+             join predictions lp on lp.prediction_id = p.shadow_of_prediction_id
+             join prediction_runs lr on lr.run_id = lp.run_id
+            where r.model_version_id = %s order by p.published_at desc limit 1""",
+        (model_version_id,),
+    ).fetchone()
+    return None if r is None else str(r["model_version_id"])
+
+
 def make_handlers(ctx: LiveContext) -> dict[str, Callable[[Conn, Job, datetime], Any]]:
     def snapshot(conn: Conn, job: Job, now: datetime) -> None:
         p = job.payload
@@ -343,7 +355,44 @@ def make_handlers(ctx: LiveContext) -> dict[str, Callable[[Conn, Job, datetime],
         v = verify_submission(conn, sid, ctx.fetcher, now)
         ctx.log.append({"job": "ingest_doc", "submission_id": sid, "status": v.status})
 
+    def shadow_score(conn: Conn, job: Job, now: datetime) -> None:
+        """DP 3.05: score every model in shadow against the live model on its settled shadow forecasts (one
+        immutable evaluation each; unsettled windows are never included) and check the live model for regression.
+        Payload: {target_id?, dataset_version_id?} (a dataset adds its holdout rows)."""
+        from sr.eval.evaluation import evaluate_candidate
+        from sr.forecast.shadow import shadow_models
+        from sr.train.deploy import check_live_regression, deployed_model
+
+        p = job.payload
+        for target in [p["target_id"]] if p.get("target_id") else ["regular_60m", "regular_60m_move"]:
+            live = deployed_model(conn, target)
+            for mid in shadow_models(conn, target):
+                comparator = live or _shadow_partner(conn, mid)
+                if comparator is None:
+                    continue
+                try:
+                    ev = evaluate_candidate(conn, mid, comparator, p.get("dataset_version_id"), now)
+                    ctx.log.append({"job": "shadow_score", "model_version_id": mid, "evaluation_id": ev.evaluation_id,
+                                    "gate_result": ev.gate.result})  # fmt: skip
+                except ValueError as e:  # nothing settled yet
+                    ctx.log.append({"job": "shadow_score", "model_version_id": mid, "skipped": str(e)})
+        chk = check_live_regression(conn, now)
+        if chk is not None:
+            ctx.log.append({"job": "shadow_score", "regression": chk})
+
+    def train(conn: Conn, job: Job, now: datetime) -> None:
+        """POST /api/admin/training-runs -> one training run (DP 3.07); same inputs return the existing run."""
+        from sr.train.train import run_training
+
+        p = job.payload
+        r = run_training(conn, p["dataset_version_id"], recipe=p.get("recipe", "market_logit"), now=now)
+        ctx.log.append(
+            {"job": "train", "training_run_id": r.training_run_id, "status": r.status, "reused": r.reused}
+        )
+
     return {
+        "train": train,
+        "shadow_score": shadow_score,
         "ingest_doc": ingest,
         "onboarding_step": onboarding,
         "pipeline_step": pipeline,

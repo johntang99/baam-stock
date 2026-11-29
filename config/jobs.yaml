@@ -11,3 +11,5 @@ worker:
 dead_letter:
   alert_severity: warning    # a job that used up its attempts opens a pipeline_failed alert
   alert_kind: pipeline_failed
+shadow_score:                # DP 3.05: one job per session (sr schedule --enqueue): score models in shadow, check the live one
+  after_close_min: 90        # regular_60m windows end by the close; settlement + late quotes need a margin

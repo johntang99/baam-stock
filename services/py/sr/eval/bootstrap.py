@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Hashable, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
@@ -78,3 +79,56 @@ def paired_block_bootstrap(
     """CI of mean(candidate − comparator) on the common sample (e.g. per-prediction Brier)."""
     d = np.asarray(candidate, dtype=float) - np.asarray(comparator, dtype=float)
     return block_bootstrap(d, day_keys, seed, n_resamples=n_resamples)
+
+
+# ---------------------------------------------------------------- event-cluster blocks (DP 3.04; D-19; OQ-72)
+def merge_macro_clusters(first_known: dict[str, Any], window_min: float) -> dict[str, str]:
+    """{cluster_id: merged id}: clusters whose first known times are within `window_min` minutes of each other
+    (chained, e.g. one macro shock hitting two companies minutes apart) become one cluster (D-19 macro_shock)."""
+    items = sorted(first_known.items(), key=lambda kv: kv[1])
+    out: dict[str, str] = {}
+    head, last = None, None
+    for cid, t in items:
+        if head is None or last is None or (t - last).total_seconds() / 60 > window_min:
+            head = cid
+        out[cid] = head
+        last = t
+    return out
+
+
+def block_keys(
+    session_dates: Sequence[Hashable],
+    clusters: Sequence[Hashable | None],
+    merged: dict[str, str] | None = None,
+) -> list[str]:
+    """Resampling unit per row: its (merged) event cluster when it has one, else its trading day. Rows of one
+    cluster stay together across days and securities; other rows are grouped by day (D-30 + D-19)."""
+    m = merged or {}
+    return [
+        f"evc:{m.get(str(c), str(c))}" if c is not None and str(c) not in ("", "nan", "None") else f"day:{d}"
+        for d, c in zip(session_dates, clusters, strict=True)
+    ]
+
+
+def n_clusters(clusters: Sequence[Hashable | None], merged: dict[str, str] | None = None) -> int:
+    m = merged or {}
+    return len(
+        {m.get(str(c), str(c)) for c in clusters if c is not None and str(c) not in ("", "nan", "None")}
+    )
+
+
+def index_bootstrap(
+    n_rows: int,
+    keys: Sequence[Hashable],
+    stat: Callable[[np.ndarray], float],
+    seed: int,
+    n_resamples: int,
+    level: float,
+) -> tuple[float, float, float]:
+    """Block bootstrap of any statistic of row indices: (estimate, ci_low, ci_high)."""
+    if n_rows == 0:
+        return float("nan"), float("nan"), float("nan")
+    rng = np.random.default_rng(seed)
+    samples = np.array([stat(resample_indices(keys, rng)) for _ in range(n_resamples)])
+    a = (1 - level) / 2
+    return stat(np.arange(n_rows)), float(np.nanquantile(samples, a)), float(np.nanquantile(samples, 1 - a))

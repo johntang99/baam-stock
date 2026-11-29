@@ -83,6 +83,21 @@ def enqueue_session(
     return n
 
 
+def enqueue_shadow_score(conn: Conn, session_date: date) -> tuple[str, bool] | None:
+    """DP 3.05: one shadow_score job per session, `after_close_min` after the close (the last windows have settled)."""
+    s = get_calendar().session(session_date)
+    if s.close_at is None:
+        return None
+    at = s.close_at + timedelta(minutes=int(load("jobs")["shadow_score"]["after_close_min"]))
+    return enqueue(
+        conn,
+        "shadow_score",
+        {"session_date": session_date.isoformat()},
+        f"shadow_score|{session_date.isoformat()}",
+        at,
+    )
+
+
 def enqueue_event_snapshot(conn: Conn, security_id: str, event_id: str, as_of: datetime) -> tuple[str, bool]:
     t = ensure_utc(as_of, "as_of").floor("1s").to_pydatetime()
     return enqueue(

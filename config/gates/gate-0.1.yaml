@@ -1,0 +1,41 @@
+# Deployment gate (D-21 gate_config v0; S3 §6 / §8.4; DP 3.06; AC-19..AC-21; OQ-72).
+# An evaluation compares a candidate with the live model (or the market baseline when nothing is live yet) on the
+# rows both forecast (common coverage). Every condition below that fails is listed in failed_conditions; any failure
+# -> gate_result = fail. Too few common rows -> inconclusive. Passing the gate only allows a researcher to SUBMIT;
+# a reviewer still approves every deployment by hand (nothing goes live automatically).
+gate_config_version: gate-0.1
+regular_60m:
+  holdout_sessions_min: 60                    # independent trading days in the holdout part of the evaluation
+  shadow_sessions_min: 20                     # settled live shadow sessions (checked again on submit)
+  brier_paired_improvement_ci_upper_lt: 0.0   # paired Brier difference (candidate - comparator): CI upper < 0
+  max_coverage_drop_pp: 10                    # candidate coverage may be at most 10 pp below the comparator's
+  max_key_group_degradation_brier: 0.005      # no key group may get worse by more than this (mean paired Brier)
+  key_groups: [security, slot, has_event]     # group_key prefixes checked for degradation
+  key_group_min_rows: 30                      # smaller groups are reported but not gated
+  min_common_rows: 30                         # fewer -> inconclusive (D-44 / MP §7.1: n < 30 gives counts only)
+regular_60m_move:
+  holdout_sessions_min: 60
+  shadow_sessions_min: 20
+  pinball_paired_improvement_ci_upper_lt: 0.0  # mean pinball (p50/p80/p90) candidate - comparator: CI upper < 0
+  p80_coverage_band: [0.77, 0.83]               # MP §12 v1: nominal 80 % interval within [77 %, 83 %]
+  max_width_over_har_pct: 20                    # AC-28 P3: wider than har_vol by > 20 % -> "区间过宽" (reported)
+  max_coverage_drop_pp: 10
+  min_common_rows: 30
+# company parameters (D-36): a market_sector_company model must improve on the holdout AND in shadow against the
+# market_sector model, with the same conditions as above
+company_offset:
+  require_holdout_and_shadow_improvement: true
+approval:
+  require_distinct_reviewer: true             # the submitter cannot approve their own model
+bootstrap:
+  n_resamples: 2000                           # D-30
+  ci: 0.95
+  block: trading_day_or_event_cluster         # rows of one event cluster form one block across days and securities
+  macro_shock_merge_min: 30                   # events on different securities within 30 min merge into one cluster
+# after launch (AC-22): the live direction model's settled primary forecasts over the last N sessions are compared with
+# its class_frequency baseline on the same forecasts; BSS CI upper < 0 -> gate_regression alert (critical). Rolling
+# back stays a reviewer's decision (deployment_rollback); nothing is rolled back or deployed automatically.
+regression:
+  window_sessions: 20
+  min_rows: 30
+  bss_ci_upper_lt: 0.0

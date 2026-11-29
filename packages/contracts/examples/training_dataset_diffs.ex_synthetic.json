@@ -1,0 +1,36 @@
+{
+  "schema_version": "contract-0.7.8",
+  "diff_id": "dsd_synthetic_0001",
+  "base_dataset_version_id": "ds_regular_60m_20261129_v1",
+  "dataset_version_id": "ds_regular_60m_20261206_v1",
+  "counts": {
+    "added": 1872,
+    "removed": 0,
+    "corrected": 3,
+    "filtered": 12,
+    "unfiltered": 1,
+    "unchanged": 118200
+  },
+  "by_reason": {
+    "no_sync_start_quote": 9,
+    "news_time_unknown": 3
+  },
+  "split_changes": {
+    "holdout": {
+      "from": "2026-07-02..2026-11-27",
+      "to": "2026-07-02..2026-12-04"
+    }
+  },
+  "samples": [
+    {
+      "kind": "corrected",
+      "security_id": "sec_nvda",
+      "sample_ts": "2026-12-02T15:30:00Z",
+      "fields": [
+        "relative_return_pp",
+        "label"
+      ]
+    }
+  ],
+  "created_at": "2026-12-06T11:00:00Z"
+}

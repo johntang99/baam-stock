@@ -60,6 +60,16 @@
         "rejected",
         "rolled_back"
       ]
+    },
+    "param_summary": {
+      "anyOf": [
+        {
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [

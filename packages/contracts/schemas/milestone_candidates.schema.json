@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://baam-stock.local/contracts/milestone_candidates.schema.json",
   "title": "milestone_candidates",
-  "description": "DC §3.4 (contract-0.7.7, migration 0010): milestone candidates proposed from court docket entries (order/judgment/verdict); written to event_milestones only after a person accepts (AC-47)",
+  "description": "DC §3.4 (contract-0.7.8, migration 0010): milestone candidates proposed from court docket entries (order/judgment/verdict); written to event_milestones only after a person accepts (AC-47)",
   "x-tabled": true,
   "type": "object",
   "properties": {

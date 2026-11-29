@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## Phase 3 · 3.01–3.07 training back office, comparison, shadow and approvals (AC-19–AC-22); contract-0.7.8 — 2026-11-29
+- **contract-0.7.8** (append-only), migration `0013_training_admin.sql`:
+  - `model_evaluations` and `model_deployments` become tables; new `model_review_events` and `training_dataset_diffs`;
+  - `predictions.shadow_of_prediction_id`, `model_versions.param_summary`;
+  - lifecycle functions `model_enter_shadow`, `model_submit_for_approval`, `model_approve`, `model_reject`,
+    `deployment_rollback`, `request_training_run`; view `shadow_scored`; researcher+ read policies.
+- **3.01** `sr/train/dataset_diff.py` (`sr dataset-diff A B`): added / removed / corrected / filtered / unfiltered counts,
+  exclusion reasons, split changes, samples.
+- **3.02–3.03** `sr/features/event_feats.py`, `sr/train/models/{market_event,hierarchical}.py`, `sr/train/candidates.py`:
+  `market_event_logit`, GBDT direction comparator, market / + sector / + company layers with shrinkage
+  (`config/train_candidates.yaml`); `sr train --recipe`.
+- **3.04** `sr/eval/{compare,calibration,gate,evaluation}.py`: common coverage, paired differences with day / event-cluster
+  block bootstrap, calibration curves, confusion matrices, group breakdown, `interval_width`; gate from
+  `config/gates/gate-0.1.yaml`; `sr evaluate`.
+- **3.05** `sr/forecast/shadow.py`: shadow forecasts next to every live / replay forecast, scored only after settlement;
+  `shadow_score` job once per session.
+- **3.06** `sr/train/deploy.py`, `sr model …`: submit / approve (second person) / reject / rollback; post-launch
+  `gate_regression` alert (rollback stays manual).
+- **3.07** `/admin` pages and `/api/admin/*` routes (DC §6).
+- Tests: `test_training_admin.py` (13), `e2e/admin.spec.ts` (8). OQ-72.
+
 ## Phase 2 · 2.16 acceptance — 2026-11-29
 - `docs/acceptance/phase2.md`: every Phase 2 criterion (AC-17, AC-18, AC-32, AC-34 to AC-36, AC-43 to AC-50, AC-54,
   AC-58 to AC-61) passes on synthetic data. Still needed: real data, deployment and the operations choices listed there.

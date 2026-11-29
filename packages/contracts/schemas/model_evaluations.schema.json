@@ -2,8 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://baam-stock.local/contracts/model_evaluations.schema.json",
   "title": "model_evaluations",
-  "description": "DC §3.8 (schema only in P0)",
-  "x-tabled": false,
+  "description": "DC §3.8 (schema only in P0); tabled in contract-0.7.8 (migration 0013)",
+  "x-tabled": true,
   "type": "object",
   "properties": {
     "schema_version": {
@@ -77,6 +77,12 @@
       "items": {
         "type": "string"
       }
+    },
+    "target_id": {
+      "$ref": "common.schema.json#/$defs/target_id"
+    },
+    "created_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
     }
   },
   "required": [
@@ -90,7 +96,9 @@
     "n_event_clusters",
     "gate_config_version",
     "gate_result",
-    "failed_conditions"
+    "failed_conditions",
+    "target_id",
+    "created_at"
   ],
   "additionalProperties": false
 }

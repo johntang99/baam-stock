@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/training_dataset_diffs.schema.json",
+  "title": "training_dataset_diffs",
+  "description": "DC §3.8 (contract-0.7.8); row-level comparison of two dataset versions (DP 3.01)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "diff_id": {
+      "type": "string",
+      "pattern": "^dsd_"
+    },
+    "base_dataset_version_id": {
+      "type": "string"
+    },
+    "dataset_version_id": {
+      "type": "string"
+    },
+    "counts": {
+      "type": "object",
+      "properties": {
+        "added": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "removed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "corrected": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "filtered": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unfiltered": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unchanged": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "added",
+        "removed",
+        "corrected",
+        "filtered",
+        "unfiltered",
+        "unchanged"
+      ],
+      "additionalProperties": false
+    },
+    "by_reason": {
+      "type": "object"
+    },
+    "split_changes": {
+      "type": "object"
+    },
+    "samples": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "created_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "diff_id",
+    "base_dataset_version_id",
+    "dataset_version_id",
+    "counts",
+    "by_reason",
+    "split_changes",
+    "samples",
+    "created_at"
+  ],
+  "additionalProperties": false
+}

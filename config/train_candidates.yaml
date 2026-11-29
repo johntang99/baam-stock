@@ -1,0 +1,23 @@
+# Candidate model families for regular_60m (DP 3.02-3.03; S3 §8.2; D-24, D-36; OQ-72).
+# All start from the market_logit features in config/train.yaml. Same dataset + config + seed -> same model.
+version: cand-0.1
+event_features:                      # sr/features/event_feats.py; an event counts from its first evidence available_at
+  version: evf-0.1
+  names: [event_active, event_log_minutes_since, event_count_72h]
+  active_hours: 72                   # event_active = 1 if an event became known within the last 72 h
+  none_minutes: 14400                # minutes-since value when no event is known (10 days), before log1p
+market_event_logit:
+  C: 1.0
+  max_iter: 2000
+gbdt_direction:                      # comparator only (D-24): HistGradientBoostingClassifier on the same inputs
+  max_iter: 200
+  learning_rate: 0.05
+  max_leaf_nodes: 15
+  min_samples_leaf: 40
+hierarchical:                        # three parameter layers (S3 §8.2): market, + sector offset, + company offset
+  base: market_event_logit           # the market layer's inputs (market + event features)
+  # shrinkage: offsets are indicator columns scaled by these factors before an L2 fit, so a smaller factor pulls the
+  # offset harder towards 0 (ridge penalty grows with 1 / scale^2)
+  sector_scale: 0.5
+  company_scale: 0.25
+  sector_field: industry             # config/universe.yaml field used as the sector

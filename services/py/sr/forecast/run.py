@@ -37,6 +37,8 @@ from sr.train.models.har_vol import HarVol
 from sr.train.models.move_quantile import MoveQuantile
 from sr.train.train import MarketLogit, design
 
+DIRECTION_FAMILIES = ("market_logit", "market_event_logit", "gbdt")
+
 
 class ArtifactMismatch(RuntimeError):
     """A model artifact on disk does not match the SHA-256 registered in model_versions."""
@@ -44,7 +46,7 @@ class ArtifactMismatch(RuntimeError):
 
 @dataclass
 class LoadedModels:
-    direction: MarketLogit
+    direction: Any  # MarketLogit (market_logit / market_event_logit) or GbdtDirection
     direction_id: str
     direction_status: str
     calibration_version: str
@@ -75,15 +77,23 @@ def load_models(conn: Conn, direction_model_version_id: str, move_model_version_
         return dict(r)
 
     d = mv(direction_model_version_id)
-    if d["model_family"] != "market_logit":
-        raise ValueError(f"{direction_model_version_id} is {d['model_family']}, not market_logit")
-    art = json.loads(_artifact(d))
+    if d["target_id"] != "regular_60m" or d["model_family"] not in DIRECTION_FAMILIES:
+        raise ValueError(
+            f"{direction_model_version_id} is {d['model_family']}, not a regular_60m direction model"
+        )
+    raw = _artifact(d)
+    if d["model_family"] == "gbdt":
+        art = pickle.loads(raw)
+        direction: Any = art["model"]
+    else:
+        art = json.loads(raw)
+        direction = MarketLogit.from_dict(art)
     base = conn.execute(
         "select model_version_id from model_versions where training_run_id = %s and model_family = 'class_frequency'",
         (d["training_run_id"],),
     ).fetchone()
     m = mv(move_model_version_id)
-    if m["model_family"] != "gbdt":
+    if m["model_family"] != "gbdt" or m["target_id"] != "regular_60m_move":
         raise ValueError(f"{move_model_version_id} is {m['model_family']}, not gbdt")
     q = pickle.loads(_artifact(m))["model"]
     h = conn.execute(
@@ -94,7 +104,7 @@ def load_models(conn: Conn, direction_model_version_id: str, move_model_version_
         raise KeyError("training run is missing its class_frequency or har_vol companion model")
     har = HarVol.from_dict(json.loads(_artifact(dict(h))))
     return LoadedModels(
-        MarketLogit.from_dict(art),
+        direction,
         d["model_version_id"],
         d["status"],
         d["calibration_version"],
@@ -209,6 +219,22 @@ def no_model_reason(snap: dict[str, Any], target_id: str, published_at: datetime
         if not av.available:
             return av.abstain_reason or "window_insufficient"
     return "model_not_validated"
+
+
+def direction_inputs(
+    conn: Conn, row: pd.DataFrame, security_id: str, inputs_at: datetime, features: list[str]
+) -> pd.DataFrame:
+    """The derived inputs a candidate family reads (event features as known at inputs_at, group indicators)."""
+    if not any(f.startswith(("event_", "grp_")) for f in features):
+        return row
+    from sr.features.event_feats import event_times
+    from sr.train.candidates import augment
+
+    r = row.assign(security_id=security_id, sample_ts=pd.Timestamp(inputs_at))
+    times = (
+        event_times(conn, [security_id], inputs_at) if any(f.startswith("event_") for f in features) else None
+    )
+    return augment(r, features, times)
 
 
 def tier(model_status: str) -> str:
@@ -385,7 +411,8 @@ def forecast_snapshot(
         if reason is not None:
             p |= {"status": "abstained", "abstain_reason": reason}
         elif direction:
-            probs = models.direction.proba(design(row, models.direction.features))[0]
+            xrow = direction_inputs(conn, row, sec, inputs_at, models.direction.features)
+            probs = models.direction.proba(design(xrow, models.direction.features))[0]
             base = np.asarray([models.class_frequency[c] for c in CLASSES])
             p |= {
                 "probabilities": {c: round(float(v), 6) for c, v in zip(CLASSES, probs, strict=True)},

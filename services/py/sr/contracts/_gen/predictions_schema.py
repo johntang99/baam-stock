@@ -66,6 +66,10 @@ class Locked(BaseModel):
     feature_set_version: str
 
 
+class ShadowOfPredictionId(RootModel[str]):
+    root: str = Field(..., pattern="^pred_")
+
+
 class Predictions(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -101,3 +105,4 @@ class Predictions(BaseModel):
     t0_benchmark_quote_ids: list[str]
     target_end_at: common_schema.Timestamp | None = None
     published_at: common_schema.Timestamp | None = None
+    shadow_of_prediction_id: ShadowOfPredictionId | None = None

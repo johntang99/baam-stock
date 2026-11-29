@@ -3,7 +3,7 @@
 // closing as two separate milestones; one event-outcome question and one conditional forecast hang off it.
 import type { EventMilestones, Events, EventSecurityLinks, PredictionSettlements, Predictions, PredictionTargets } from "contracts";
 
-const SV = "contract-0.7.7" as const;
+const SV = "contract-0.7.8" as const;
 export const DEAL_EVENT_ID = "evt_fixture_deal_001";
 const DEADLINE = "2027-01-01T04:59:00.000Z"; // 2026-12-31 23:59 ET
 const LOCKED_SCENARIO = {

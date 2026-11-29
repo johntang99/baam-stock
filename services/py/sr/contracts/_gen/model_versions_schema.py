@@ -38,3 +38,4 @@ class ModelVersions(BaseModel):
     publish_threshold: dict[str, Any] | None = None
     artifact_sha256: str | None = None
     status: Status
+    param_summary: dict[str, Any] | None = None

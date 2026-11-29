@@ -29,6 +29,7 @@ import type {
   UserSubmissions,
 } from "contracts";
 
+import { supabaseAdmin } from "./admin-supabase.ts";
 import { dispositions, decodeCursor, mask, PAGE_SIZE, window } from "../collection.ts";
 import type { CollectionQuery } from "../collection.ts";
 import type { SubmissionInput } from "../submissions.ts";
@@ -111,6 +112,7 @@ export function supabaseSource(db: SupabaseClient): DataSource {
   }
 
   return {
+    ...supabaseAdmin(db),
     kind: "supabase",
     synthetic: false,
     listSecurities: () => summaries(),
@@ -118,7 +120,12 @@ export function supabaseSource(db: SupabaseClient): DataSource {
       return (await summaries(ticker))[0] ?? null;
     },
     async predictions(f: PredictionFilter) {
-      let q = db.from("predictions").select("*").order("published_at", { ascending: false }).limit(f.limit ?? 100);
+      let q = db
+        .from("predictions")
+        .select("*")
+        .is("shadow_of_prediction_id", null) // shadow forecasts live on the admin shadow page only (DP 3.05)
+        .order("published_at", { ascending: false })
+        .limit(f.limit ?? 100);
       if (f.security_id) q = q.eq("security_id", f.security_id);
       if (f.status) q = q.eq("status", f.status);
       if (f.target_id) q = q.in("target_row_id", await targetRows(f.target_id));

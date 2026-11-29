@@ -42,3 +42,5 @@ class ModelEvaluations(BaseModel):
     gate_config_version: str
     gate_result: GateResult
     failed_conditions: list[str]
+    target_id: common_schema.TargetId | None = None
+    created_at: common_schema.Timestamp | None = None

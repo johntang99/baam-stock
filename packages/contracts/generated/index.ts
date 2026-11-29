@@ -1,5 +1,5 @@
 /* AUTO-GENERATED from packages/contracts/schemas by scripts/gen-ts.mjs. Do not edit. */
-export type SchemaVersion = "contract-0.7.7"
+export type SchemaVersion = "contract-0.7.8"
 /**
  * UTC ISO-8601 with Z suffix (DC §1)
  */
@@ -652,7 +652,7 @@ created_at: Timestamp
 export type Audience = ("internal" | "selected_v1" | "selected_v2" | "selected_v3")
 
 /**
- * DC §3.8 (schema only in P0)
+ * DC §3.8 (schema only in P0); tabled in contract-0.7.8 (migration 0013)
  */
 
 export interface ModelDeployments {
@@ -695,6 +695,22 @@ n_event_clusters: number
 gate_config_version: string
 gate_result: ("pass" | "fail" | "inconclusive")
 failed_conditions: string[]
+target_id: TargetId
+created_at: Timestamp
+}
+
+export interface ModelReviewEvents {
+schema_version?: SchemaVersion
+review_event_id: string
+model_version_id: string
+action: ("enter_shadow" | "submit" | "approve" | "reject" | "rollback" | "retire")
+actor: string
+note?: (string | null)
+evaluation_id?: (string | null)
+deployment_id?: (string | null)
+from_status: ("candidate" | "shadow" | "pending_approval" | "live" | "retired" | "rejected" | "rolled_back")
+to_status: ("candidate" | "shadow" | "pending_approval" | "live" | "retired" | "rejected" | "rolled_back")
+at: Timestamp
 }
 
 export type ModelFamily = ("class_frequency" | "always_flat" | "persistence" | "har_vol" | "market_logit" | "market_event_logit" | "gbdt" | "two_stage")
@@ -726,6 +742,9 @@ publish_threshold?: {
 }
 artifact_sha256?: string
 status: ("candidate" | "shadow" | "pending_approval" | "live" | "retired" | "rejected" | "rolled_back")
+param_summary?: ({
+
+} | null)
 }
 
 export interface OnboardingAudit {
@@ -995,6 +1014,7 @@ t0_quote_id?: (string | null)
 t0_benchmark_quote_ids: string[]
 target_end_at?: (Timestamp | null)
 published_at?: (Timestamp | null)
+shadow_of_prediction_id?: (string | null)
 }
 /**
  * keys = class enum; sum = 1 ± 1e-6 (checked by validator, not expressible in JSON Schema)
@@ -1130,6 +1150,31 @@ source: string
 calendar_version: string
 }
 
+export interface TrainingDatasetDiffs {
+schema_version?: SchemaVersion
+diff_id: string
+base_dataset_version_id: string
+dataset_version_id: string
+counts: {
+added: number
+removed: number
+corrected: number
+filtered: number
+unfiltered: number
+unchanged: number
+}
+by_reason: {
+
+}
+split_changes: {
+
+}
+samples: {
+
+}[]
+created_at: Timestamp
+}
+
 export interface TrainingDatasetVersions {
 schema_version?: SchemaVersion
 dataset_version_id: string
@@ -1245,4 +1290,4 @@ supplement_run_id?: (string | null)
 visibility: ("submitter_and_reviewers" | "shared")
 }
 
-export const SCHEMA_VERSION = "contract-0.7.7" as const;
+export const SCHEMA_VERSION = "contract-0.7.8" as const;
