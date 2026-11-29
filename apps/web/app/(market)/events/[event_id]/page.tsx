@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { attempt, Failed } from "@/components/States";
+import { ValuationRow } from "@/components/ValuationRow";
 import { etDateTime, label, MILESTONE_LABEL, MILESTONE_STATUS_LABEL } from "@/lib/format";
 import { first, pageContext, type SearchParams } from "@/lib/page";
 
@@ -78,6 +79,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               <small className="muted">{etDateTime(a.published_at ?? null)}</small>
             </h3>
             <p>解释状态：{ex.status ?? "—"}</p>
+            <ValuationRow explanation={a.market_explanation} />
             <ul>
               {(ex.observed_facts ?? []).map((s, i) => (
                 <li key={`f${i}`}>{s.text}</li>

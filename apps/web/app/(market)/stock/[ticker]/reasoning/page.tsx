@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { attempt, Empty, Failed } from "@/components/States";
 import { StepBar } from "@/components/StepBar";
+import { ValuationRow } from "@/components/ValuationRow";
 import { CHANNEL_LABEL, TRACE_KIND_LABEL } from "@/lib/collection";
 import type { ReasoningView } from "@/lib/data/types";
 import { etDateTime, etSeconds, label } from "@/lib/format";
@@ -122,6 +123,7 @@ export default async function Reasoning({ params, searchParams }: { params: Prom
                   <h2>
                     {a.event_identity ?? a.event_id} <small className="muted">v{a.analysis_version} · {a.analysis_kind}</small>
                   </h2>
+                  <ValuationRow explanation={a.market_explanation} />
                   <h3>推理链</h3>
                   {trace.length === 0 ? (
                     <Empty>这个分析版本没有推理链记录。</Empty>

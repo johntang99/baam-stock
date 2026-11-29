@@ -211,6 +211,16 @@ export function reasoningFixture(snapshot: SecurityStateSnapshots, base: EventAn
       counter_evidence: [cite("同行篮子同时上涨 0.39%，大部分涨幅属行业共同波动", 8, [], QUOTES)],
       unexplained: [],
       concurrent_events: [cite("云客户追加订单（媒体报道，晚于异动开始）", 6, [NEWS_EVIDENCE], [])],
+      // AC-42 display: SYNTHETIC valuation background (no licensed source exists yet, D-16)
+      valuation_context: {
+        as_of: "2026-12-01T13:00:00.000Z",
+        fwd_pe: 38.2,
+        fwd_pe_pctile_3y: 0.85,
+        peer_median_fwd_pe: 24.6,
+        ev_sales_ntm: null,
+        source_id: "src_valuation_synthetic",
+        note: "远期市盈率处于近 3 年 85 分位（虚构）",
+      },
     },
     reasoning_trace: trace,
   } as unknown as EventAnalysisVersions;

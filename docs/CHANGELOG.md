@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## Phase 2 · 2.16 acceptance — 2026-11-29
+- `docs/acceptance/phase2.md`: every Phase 2 criterion (AC-17, AC-18, AC-32, AC-34 to AC-36, AC-43 to AC-50, AC-54,
+  AC-58 to AC-61) passes on synthetic data. Still needed: real data, deployment and the operations choices listed there.
+- New `services/py/tests/test_phase2_acceptance.py` covers the clauses without their own test:
+  - AC-34: new evidence gives a new snapshot and forecasts published before t0;
+  - AC-35: live single-security p95 ≤ 90 s;
+  - AC-61: supplement p95 ≤ 30 s over six runs.
+- The Phase 1 on-screen parts are done:
+  - AC-40: monitor card check;
+  - AC-42: valuation background row (`components/ValuationRow.tsx`) on the ② page and event page, shown only with a
+    source and always with its as_of.
+
+  New e2e test `phase1-ui.spec.ts`.
+
 ## Phase 2 · 2.27–2.29 user submissions, verification and "继续分析" (AC-59–AC-61); contract-0.7.7 — 2026-11-29
 - **contract-0.7.7** (append-only): `data_sources.kind` gains `user_submission` (source `src_user_submission`).
 - Migration `0012_user_submissions.sql`:
