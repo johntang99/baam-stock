@@ -1,0 +1,18 @@
+{
+  "schema_version": "contract-0.7.6",
+  "exp_id": "exp_nvda_revenue_fy2027q4_v2",
+  "company_id": "co_nvda",
+  "metric": "revenue",
+  "fiscal_period": "FY2027Q4",
+  "value": null,
+  "range_low": 63700000000.0,
+  "range_high": 66300000000.0,
+  "unit": "USD",
+  "accounting_basis": "gaap",
+  "expectation_type": "company_guidance",
+  "snapshot_as_of": "2026-11-19T21:20:00.000Z",
+  "snapshot_precision": "minute",
+  "available_at": "2026-11-19T21:21:00.000Z",
+  "source_id": "src_sec_edgar",
+  "revision_of_exp_id": "exp_nvda_revenue_fy2027q4_v1"
+}

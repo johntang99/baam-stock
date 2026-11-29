@@ -6,7 +6,13 @@ from pathlib import Path
 
 from sr.config import load, repo_root
 
-_EXT = {"text/html": "html", "text/plain": "txt", "application/json": "json", "application/pdf": "pdf"}
+_EXT = {
+    "text/html": "html",
+    "text/plain": "txt",
+    "application/json": "json",
+    "application/pdf": "pdf",
+    "application/xml": "xml",
+}
 
 
 class LocalDocStorage:

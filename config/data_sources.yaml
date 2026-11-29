@@ -5,3 +5,5 @@ sources:
   - {source_id: src_sec_edgar_form4,   kind: insider_filing, provider: sec_edgar,      license_scope: public, verification_status: proposed, time_precision_default: s,  notes: "D-15; Phase 2 adapter"}
   - {source_id: src_company_ir,        kind: company_ir,  provider: company_ir_rss,    license_scope: public, verification_status: proposed, time_precision_default: minute, notes: "D-15; per-company feeds configured at onboarding"}
   - {source_id: src_federal_register,  kind: policy,      provider: federal_register,  license_scope: public, verification_status: proposed, time_precision_default: s,  notes: "D-15"}
+  - {source_id: src_alfred,            kind: macro,       provider: alfred_stlouisfed, license_scope: public, verification_status: proposed, time_precision_default: minute, notes: "D-15; DP 2.19 macro first releases (ALFRED vintages); live needs FRED_API_KEY"}
+  - {source_id: src_courtlistener,     kind: court,       provider: courtlistener_recap, license_scope: public, verification_status: proposed, time_precision_default: day, notes: "D-15; DP 2.20 dockets; live needs COURTLISTENER_API_TOKEN"}

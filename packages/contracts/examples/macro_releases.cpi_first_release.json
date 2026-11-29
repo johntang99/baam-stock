@@ -1,0 +1,13 @@
+{
+  "schema_version": "contract-0.7.6",
+  "release_id": "mrel_cpiaucsl_2026-10_20261112",
+  "series_id": "CPIAUCSL",
+  "reference_period": "2026-10",
+  "vintage_date": "2026-11-12",
+  "value": 327.104,
+  "is_first_release": true,
+  "release_at": "2026-11-12T13:30:00.000Z",
+  "consensus_value": null,
+  "source_id": "src_alfred",
+  "available_at": "2026-11-12T13:30:00.000Z"
+}

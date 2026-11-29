@@ -1,0 +1,26 @@
+# Court dockets (DP 2.20; DC docket_entries, milestone_candidates; D-15; AC-47; OQ-67). docket-0.1
+version: docket-0.1
+source_id: src_courtlistener
+# CourtListener / RECAP v4. Live calls need COURTLISTENER_API_TOKEN (interface only, never committed).
+# Archive mode reads <archive>/www.courtlistener.com/dockets/<docket_id>.json.
+entries_url: "https://www.courtlistener.com/api/rest/v4/docket-entries/?docket={docket_id}&order_by=entry_number"
+archive_url: "https://www.courtlistener.com/dockets/{docket_id}.json"
+token_env: COURTLISTENER_API_TOKEN
+poll_every_min: 30
+# Cases to watch (synthetic in tests). identity: the event identity key is case_key(court, case_number).
+cases: []
+# entry_type from the docket text, first matching rule wins (case-insensitive, matched at the start of the text).
+entry_type_rules:
+  - {type: verdict, pattern: "^(jury )?verdict"}
+  - {type: judgment, pattern: "^(final |amended )?judgment"}
+  - {type: appeal_notice, pattern: "^notice of appeal"}
+  - {type: settlement, pattern: "^(joint )?(stipulation|notice) of (voluntary )?(dismissal|settlement)|^settlement"}
+  - {type: opinion, pattern: "^(memorandum )?opinion"}
+  - {type: order, pattern: "^(oral |minute )?order"}
+  - {type: motion, pattern: "^(joint |emergency )?motion"}
+  - {type: complaint, pattern: "^(amended )?complaint"}
+# DC: order / judgment / verdict propose milestone candidates; a reviewer must accept them (AC-47).
+candidate_milestone_by_entry_type:
+  order: order
+  judgment: verdict
+  verdict: verdict

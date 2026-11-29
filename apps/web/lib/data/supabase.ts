@@ -10,6 +10,7 @@ import type {
   EventSecurityLinks,
   Events,
   Jobs,
+  MilestoneCandidates,
   OnboardingAudit,
   OnboardingRequests,
   PipelineRunSteps,
@@ -23,6 +24,7 @@ import type {
 
 import { DataError } from "./types.ts";
 import type {
+  CandidateDecision,
   DataSource,
   EventFilter,
   OnboardingAction,
@@ -246,6 +248,29 @@ export function supabaseSource(db: SupabaseClient): DataSource {
       const r = await db.rpc("ack_alert", { p_alert_id: id });
       if (r.error) throw mapError(r.error);
       return { acknowledged_at: r.data ? String(r.data) : null };
+    },
+    async milestoneCandidates(status?: string) {
+      let q = db.from("milestone_candidates").select("*").order("proposed_at", { ascending: false }).limit(200);
+      if (status) q = q.eq("status", status);
+      const cs = rows<MilestoneCandidates>(await q);
+      if (cs.length === 0) return [];
+      const ds = rows<{ docket_entry_id: string; court: string; case_number: string; entry_no: number; title: string }>(
+        await db.from("docket_entries").select("docket_entry_id, court, case_number, entry_no, title").in("docket_entry_id", cs.map((c) => c.docket_entry_id)),
+      );
+      return cs.map((c) => {
+        const d = ds.find((x) => x.docket_entry_id === c.docket_entry_id);
+        return { ...c, court: d?.court ?? "—", case_number: d?.case_number ?? "—", entry_no: d?.entry_no ?? 0, title: d?.title ?? "" };
+      });
+    },
+    async reviewCandidate(_viewer: Viewer, id: string, decision: CandidateDecision, eventId?: string, note?: string) {
+      const r = await db.rpc("review_milestone_candidate", {
+        p_candidate_id: id,
+        p_decision: decision,
+        p_event_id: eventId ?? null,
+        p_note: note ?? null,
+      });
+      if (r.error) throw mapError(r.error);
+      return { milestone_id: r.data ? String(r.data) : null };
     },
     async requeueJob(_viewer: Viewer, id: string) {
       const r = await db.rpc("requeue_dead_job", { p_job_id: id });

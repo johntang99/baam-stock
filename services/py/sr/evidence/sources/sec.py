@@ -6,6 +6,7 @@ Phase 1 reads archives (ArchiveTransport); live polling needs SEC_EDGAR_USER_AGE
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -32,9 +33,10 @@ class SecEdgarSource:
         arrival_mode: ArrivalMode = "archived",
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         forms: list[str] | None = None,
+        source_id: str | None = None,  # e.g. src_sec_edgar_form4 for the Form 4 feed (DP 2.21)
     ) -> None:
         self.cfg: dict[str, Any] = load("evidence")["sec_edgar"]
-        self.source_id: str = self.cfg["source_id"]
+        self.source_id: str = source_id or self.cfg["source_id"]
         self.ciks = ciks
         self.transport = transport
         self.arrival_mode = arrival_mode
@@ -60,10 +62,13 @@ class SecEdgarSource:
                 if accepted <= since:
                     continue
                 accession = recent["accessionNumber"][i]
+                primary = recent["primaryDocument"][i]
+                if form in ("4", "4/A"):  # the listed document is the XSL rendering; the XML sits beside it
+                    primary = re.sub(r"^xslF345X\d+/", "", primary)
                 url = self.cfg["archive_url"].format(
                     cik_int=int(cik),
                     accession_nodash=accession.replace("-", ""),
-                    primary_document=recent["primaryDocument"][i],
+                    primary_document=primary,
                 )
                 try:
                     out.append(
@@ -100,7 +105,7 @@ class SecEdgarSource:
             external_ref=accession,
             title=f"{form} {name}",
             content=content,
-            content_type="text/html",
+            content_type="application/xml" if url.endswith(".xml") else "text/html",
             received_at=received,
             arrival_mode=self.arrival_mode,
             canonical_url=url,

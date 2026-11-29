@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/milestone_candidates.schema.json",
+  "title": "milestone_candidates",
+  "description": "DC §3.4 (contract-0.7.6, migration 0010): milestone candidates proposed from court docket entries (order/judgment/verdict); written to event_milestones only after a person accepts (AC-47)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "candidate_id": {
+      "type": "string",
+      "pattern": "^mcand_"
+    },
+    "docket_entry_id": {
+      "type": "string"
+    },
+    "event_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "milestone_type": {
+      "type": "string",
+      "enum": [
+        "agreement_signed",
+        "shareholder_vote",
+        "regulatory_filing",
+        "regulatory_clearance",
+        "closing",
+        "termination",
+        "complaint_filed",
+        "hearing",
+        "order",
+        "verdict",
+        "appeal",
+        "settlement",
+        "official_statement",
+        "proposed_rule",
+        "comment_period_end",
+        "rule_published",
+        "rule_effective",
+        "enforcement_action",
+        "license_applied",
+        "license_granted",
+        "license_denied",
+        "shipment_confirmed",
+        "board_announcement",
+        "guidance_update"
+      ]
+    },
+    "proposed_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending_review",
+        "accepted",
+        "rejected"
+      ]
+    },
+    "reason": {
+      "type": "string"
+    },
+    "reviewed_by": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reviewed_at": {
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/timestamp"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "review_note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "milestone_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "created_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "candidate_id",
+    "docket_entry_id",
+    "milestone_type",
+    "proposed_at",
+    "status",
+    "reason",
+    "created_at"
+  ],
+  "additionalProperties": false
+}

@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## Phase 2 · 2.19–2.21 macro, court dockets, Form 4, expectation chain (AC-46–AC-48); contract-0.7.6 — 2026-11-28
+- **contract-0.7.6** (append-only, migration `0010_sources_p2.sql`): `macro_releases`, `insider_transactions`,
+  `docket_entries`, `expectation_snapshots` become tables (fields unchanged); new `milestone_candidates` with
+  `review_milestone_candidate()` (reviewer+). New data sources `src_alfred`, `src_courtlistener`.
+- **2.19** `sr/evidence/sources/alfred.py`, `sr/macro/releases.py` (`config/macro.yaml`): ALFRED vintages, first
+  release kept, revisions as new rows, point-in-time readers that refuse future vintages; `sr macro-backfill`.
+- **2.20** `sr/evidence/sources/courtlistener.py`, `sr/events/dockets.py` (`config/dockets.yaml`): deduplicated docket
+  entries, order/judgment/verdict → milestone candidates awaiting review, source outages recorded as `source_down`;
+  `sr dockets`; page `/ops/milestones` and API `/api/ops/milestone-candidates` (+ `/{id}/review`).
+- **2.21** `sr/evidence/form4.py`, `sr/evidence/insider.py` (`config/insider.yaml`): Form 4 parsing (10b5-1 via
+  checkbox or footnote), transactions stored with EDGAR acceptance time, features/evidence from P/S outside plans
+  only, A/M/F display-only; `sr/events/expectation_store.py`: revision chain with point-in-time reads.
+- Synthetic fixtures (虚构): ALFRED CPI body, CourtListener docket, Form 4 XML; `FRED_API_KEY` and
+  `COURTLISTENER_API_TOKEN` placeholders in `.env.example` (live use only). OQ-67.
+
 ## Phase 2 · 2.17–2.18 event outcome settlement and conditional forecasts (AC-43–AC-45) — 2026-11-28
 - **2.17** `sr/settle/event_outcome.py` + `config/event_outcome.yaml` (eo-0.1): event questions settle on official
   confirmation of a resolving milestone (company 8-K, regulator release, court order), recording

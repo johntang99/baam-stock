@@ -66,6 +66,19 @@ def main(argv: list[str] | None = None) -> int:
     ql.add_argument("--from", dest="start", required=True, type=date.fromisoformat)
     ql.add_argument("--to", dest="end", required=True, type=date.fromisoformat)
     ql.add_argument("--json", action="store_true")
+    mb = sub.add_parser("macro-backfill", help="ALFRED vintages -> macro_releases (DP 2.19)")
+    mb.add_argument("--series", required=True, help="comma-separated, e.g. CPIAUCSL,PAYEMS")
+    mb.add_argument("--from", dest="start", required=True, type=date.fromisoformat)
+    mb.add_argument("--to", dest="end", required=True, type=date.fromisoformat)
+    mb.add_argument(
+        "--archive",
+        default=None,
+        help="read captured bodies from this directory (default: live, FRED_API_KEY)",
+    )
+    dk = sub.add_parser("dockets", help="poll the configured court dockets once (DP 2.20)")
+    dk.add_argument(
+        "--archive", default=None, help="read captured bodies from this directory (default: live)"
+    )
     for name in PHASE1:
         sub.add_parser(name, help="Phase 1 (not implemented yet)")
     a = ap.parse_args(argv)
@@ -81,6 +94,10 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_worker(a)
     if a.cmd == "quality":
         return cmd_quality(a)
+    if a.cmd == "macro-backfill":
+        return cmd_macro_backfill(a)
+    if a.cmd == "dockets":
+        return cmd_dockets(a)
     if a.cmd == "calendar":
         x = get_calendar().session(a.date)
         print(
@@ -346,3 +363,56 @@ def cmd_quality(a: argparse.Namespace) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+def _transport(archive: str | None, user_agent_env: str | None, rate: float) -> Any:
+    from sr.evidence.sources.transport import ArchiveTransport, LiveTransport
+
+    if archive:
+        return ArchiveTransport(archive)
+    return LiveTransport(user_agent_env, rate, user_agent="baam-stock-research/0.1")
+
+
+def cmd_macro_backfill(a: argparse.Namespace) -> int:
+    from sr.config import load
+    from sr.db import connect
+    from sr.evidence.sources.alfred import AlfredSource
+    from sr.macro.releases import backfill
+
+    src = AlfredSource(
+        _transport(a.archive, None, float(load("macro")["max_requests_per_s"])), archive=bool(a.archive)
+    )
+    conn = connect()
+    try:
+        res = backfill(conn, src, a.series.split(","), a.start, a.end)
+    finally:
+        conn.close()
+    for s, r in res.items():
+        print(f"{s}: inserted {r.inserted}, existing {r.existing}, first releases {r.first_releases}")
+    return 0
+
+
+def cmd_dockets(a: argparse.Namespace) -> int:
+    from datetime import UTC, datetime
+
+    from sr.config import load
+    from sr.db import connect
+    from sr.events.dockets import Case, poll_case
+    from sr.evidence.sources.courtlistener import CourtListenerSource
+
+    cfg = load("dockets")
+    src = CourtListenerSource(_transport(a.archive, None, 1.0), archive=bool(a.archive))
+    conn = connect()
+    rc = 0
+    try:
+        for c in cfg["cases"]:
+            r = poll_case(
+                conn, src, Case(c["court"], c["case_number"], str(c["docket_id"])), datetime.now(UTC)
+            )
+            print(
+                f"{c['court']} {c['case_number']}: {r.status}, {len(r.new_entries)} new, {len(r.candidates)} candidates {r.detail}"
+            )
+            rc = rc or int(r.status != "ok")
+    finally:
+        conn.close()
+    return rc

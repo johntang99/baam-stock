@@ -59,8 +59,15 @@ def policy_analyzer(conn: Conn, doc_version_id: str, now: datetime) -> list[str]
     return [out.event_id] if out.event_id else []
 
 
+def form4_analyzer(conn: Conn, doc_version_id: str, now: datetime) -> list[str]:
+    from sr.evidence.insider import form4_analyzer as run
+
+    return run(conn, doc_version_id, now)
+
+
 DEFAULT_ANALYZERS: dict[str, Analyzer] = {
-    "policy": policy_analyzer
+    "policy": policy_analyzer,
+    "insider_filing": form4_analyzer,  # DP 2.21: Form 4 -> insider_transactions
 }  # earnings needs the approved LLM run (1.18)
 
 

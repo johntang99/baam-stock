@@ -17,6 +17,7 @@ import type {
   SecurityStateSnapshots,
 } from "contracts";
 
+import { caseFixture, reviewFixture } from "./fixture-dockets.ts";
 import { dealFixture } from "./fixture-events.ts";
 
 import { createOnboarding, detail, onboardingAction } from "./fixture-onboarding.ts";
@@ -25,6 +26,7 @@ import type { OpsStore } from "./fixture-ops.ts";
 import type { OnbStore } from "./fixture-onboarding.ts";
 import { DataError, ROLE_RANK, STEP_LABELS } from "./types.ts";
 import type {
+  CandidateRow,
   DataSource,
   EventDetail,
   EventFilter,
@@ -67,6 +69,7 @@ interface Store {
   analyses: EventAnalysisVersions[];
   milestones: EventMilestones[];
   targets: PredictionTargets[];
+  candidates: CandidateRow[];
   runs: Map<string, { run: PipelineRuns; createdMs: number; cancelledAtStep: number | null }>;
   onb: OnbStore["onb"];
   ops: OpsStore;
@@ -119,16 +122,18 @@ function build(): Store {
   }
   predictions.push(pevent);
   const deal = dealFixture();
+  const lit = caseFixture();
   predictions.push(...deal.predictions);
   return {
     securities,
     predictions,
     settlements: [stl, ...deal.settlements],
-    events: [ex<Events>("events.ex82_policy_export"), deal.event],
-    links: [...["nvda", "amd", "mu"].map((k) => ex<EventSecurityLinks>(`event_security_links.ex82_${k}`)), ...deal.links],
+    events: [ex<Events>("events.ex82_policy_export"), deal.event, lit.event],
+    links: [...["nvda", "amd", "mu"].map((k) => ex<EventSecurityLinks>(`event_security_links.ex82_${k}`)), ...deal.links, ...lit.links],
     analyses: [ex<EventAnalysisVersions>("event_analysis_versions.ex82_nvda_flash")],
     milestones: deal.milestones,
     targets: deal.targets,
+    candidates: lit.candidates,
     runs: new Map(),
     onb: new Map(),
     ops: buildOps(),
@@ -310,6 +315,12 @@ export function fixtureSource(now: () => number = Date.now): DataSource {
     },
     async ackAlert(viewer, id) {
       return ack(s.ops, viewer, id);
+    },
+    async milestoneCandidates(status?: string) {
+      return s.candidates.filter((c) => !status || c.status === status);
+    },
+    async reviewCandidate(viewer, id, decision, eventId, note) {
+      return reviewFixture(s.candidates, s.milestones, viewer, id, decision, eventId, note);
     },
     async requeueJob(viewer, id) {
       return requeue(s.ops, viewer, id);

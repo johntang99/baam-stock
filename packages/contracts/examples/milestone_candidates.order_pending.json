@@ -1,0 +1,15 @@
+{
+  "schema_version": "contract-0.7.6",
+  "candidate_id": "mcand_order_synthetic_57",
+  "docket_entry_id": "dkt_d.del._1-26-cv-00123_57",
+  "event_id": null,
+  "milestone_type": "order",
+  "proposed_at": "2026-12-03T05:00:00.000Z",
+  "status": "pending_review",
+  "reason": "docket entry 57 entry_type=order (synthetic)",
+  "reviewed_by": null,
+  "reviewed_at": null,
+  "review_note": null,
+  "milestone_id": null,
+  "created_at": "2026-12-03T22:11:00.000Z"
+}

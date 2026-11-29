@@ -1,0 +1,15 @@
+# Form 4 insider transactions (DP 2.21; DC insider_transactions; AC-48; OQ-67). insider-0.1
+version: insider-0.1
+source_id: src_sec_edgar_form4
+forms: ["4", "4/A"]
+# DC: only open-market P (purchase) / S (sale) outside a Rule 10b5-1 plan go into evidence and features;
+# A (grant), M (exercise), F (tax withholding), G (gift) … are shown only. is_10b5_1 unknown (older forms
+# without the checkbox or a footnote) is treated as "not shown to be a plan" and counted, flagged in the evidence.
+feature_codes: [P, S]
+feature_window_days: 90
+# a footnote on the transaction that mentions a 10b5-1 plan marks it as a plan trade
+plan_footnote_pattern: "10b5-1"
+officer_titles:
+  - {pattern: "chief executive|^ceo\\b", role: CEO}
+  - {pattern: "chief financial|^cfo\\b", role: CFO}
+  - {pattern: "chief operating|^coo\\b", role: COO}

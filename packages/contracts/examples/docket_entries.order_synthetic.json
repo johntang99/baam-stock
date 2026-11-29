@@ -1,0 +1,15 @@
+{
+  "schema_version": "contract-0.7.6",
+  "docket_entry_id": "dkt_d.del._1-26-cv-00123_57",
+  "event_id": null,
+  "court": "D.Del.",
+  "case_number": "1:26-cv-00123",
+  "entry_no": 57,
+  "entry_type": "order",
+  "filed_at": "2026-12-03T05:00:00.000Z",
+  "entered_at": null,
+  "title": "ORDER granting motion to stay (synthetic, 虚构)",
+  "doc_version_id": null,
+  "source_id": "src_courtlistener",
+  "available_at": "2026-12-03T22:10:00.000Z"
+}

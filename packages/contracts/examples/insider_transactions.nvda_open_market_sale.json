@@ -1,0 +1,15 @@
+{
+  "schema_version": "contract-0.7.6",
+  "txn_id": "itx_0009999901-26-000123_1",
+  "security_id": "sec_nvda",
+  "insider_name": "Synthetic Insider A (虚构)",
+  "insider_role": "Director",
+  "transaction_code": "S",
+  "is_10b5_1": false,
+  "shares": 12000,
+  "price": 181.25,
+  "transaction_date": "2026-11-20",
+  "filed_at": "2026-11-23T21:14:05.000Z",
+  "accession_no": "0009999901-26-000123",
+  "available_at": "2026-11-23T21:15:10.000Z"
+}

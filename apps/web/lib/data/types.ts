@@ -8,6 +8,7 @@ import type {
   EventSecurityLinks,
   Events,
   Jobs,
+  MilestoneCandidates,
   OnboardingAudit,
   OnboardingRequests,
   PipelineRunSteps,
@@ -113,6 +114,10 @@ export type OnboardingAction =
 
 export type DataErrorKind = "timeout" | "failure" | "forbidden" | "invalid" | "not_found" | "unauthenticated";
 
+// DP 2.20: a docket milestone candidate with its docket entry (AC-47)
+export type CandidateRow = MilestoneCandidates & { court: string; case_number: string; entry_no: number; title: string };
+export type CandidateDecision = "accepted" | "rejected";
+
 export class DataError extends Error {
   kind: DataErrorKind; // a plain field: Node's type stripping (unit tests) has no parameter properties
   constructor(kind: DataErrorKind, message: string) {
@@ -143,6 +148,8 @@ export interface DataSource {
   sourceHealth(): Promise<DataSourceHealth[]>; // latest row per source
   jobs(status?: string, limit?: number): Promise<{ counts: Record<string, number>; rows: Jobs[] }>;
   alerts(openOnly: boolean): Promise<Alerts[]>;
+  milestoneCandidates(status?: string): Promise<CandidateRow[]>;
+  reviewCandidate(viewer: Viewer, id: string, decision: CandidateDecision, eventId?: string, note?: string): Promise<{ milestone_id: string | null }>;
   ackAlert(viewer: Viewer, id: string): Promise<{ acknowledged_at: string | null }>;
   requeueJob(viewer: Viewer, id: string): Promise<{ status: string }>;
 }

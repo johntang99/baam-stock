@@ -2,8 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://baam-stock.local/contracts/docket_entries.schema.json",
   "title": "docket_entries",
-  "description": "DC §3.4 court dockets (schema only, table in Phase 2)",
-  "x-tabled": false,
+  "description": "DC §3.4 court dockets (schema only, table in Phase 2) (contract-0.7.6: tabled, migration 0010; DP 2.20)",
+  "x-tabled": true,
   "type": "object",
   "properties": {
     "schema_version": {

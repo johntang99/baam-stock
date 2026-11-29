@@ -1,0 +1,11 @@
+{
+  "_note": "SYNTHETIC (虚构) CourtListener-format docket entries for tests; fictional case and parties.",
+  "count": 5,
+  "results": [
+    {"id": 1, "entry_number": 1, "date_filed": "2026-10-01", "date_entered": "2026-10-01T19:02:00Z", "description": "COMPLAINT for patent infringement filed by Fictional Plaintiff LLC against Synthetic Semiconductor Co."},
+    {"id": 2, "entry_number": 12, "date_filed": "2026-11-03", "date_entered": null, "description": "MOTION to Stay Pending Inter Partes Review filed by Synthetic Semiconductor Co."},
+    {"id": 3, "entry_number": 15, "date_filed": "2026-11-20", "date_entered": "2026-11-20T21:30:00Z", "description": "ORDER granting 12 Motion to Stay. Signed by Judge Example (synthetic)."},
+    {"id": 4, "entry_number": null, "date_filed": "2026-11-21", "date_entered": null, "description": "Remark (unnumbered)"},
+    {"id": 5, "entry_number": 16, "date_filed": "2026-12-01", "date_entered": null, "description": "MEMORANDUM OPINION regarding the stay (synthetic)."}
+  ]
+}

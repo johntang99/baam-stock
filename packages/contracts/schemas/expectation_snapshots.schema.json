@@ -2,8 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://baam-stock.local/contracts/expectation_snapshots.schema.json",
   "title": "expectation_snapshots",
-  "description": "DC §3.4 (schema only in P0)",
-  "x-tabled": false,
+  "description": "DC §3.4 (schema only in P0) (contract-0.7.6: tabled, migration 0010; DP 2.21)",
+  "x-tabled": true,
   "type": "object",
   "properties": {
     "schema_version": {

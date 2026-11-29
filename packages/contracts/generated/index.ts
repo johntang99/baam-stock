@@ -1,5 +1,5 @@
 /* AUTO-GENERATED from packages/contracts/schemas by scripts/gen-ts.mjs. Do not edit. */
-export type SchemaVersion = "contract-0.7.5"
+export type SchemaVersion = "contract-0.7.6"
 /**
  * UTC ISO-8601 with Z suffix (DC §1)
  */
@@ -633,6 +633,22 @@ session_type: SessionType
 bar_version: number
 }
 
+export interface MilestoneCandidates {
+schema_version?: SchemaVersion
+candidate_id: string
+docket_entry_id: string
+event_id?: (string | null)
+milestone_type: ("agreement_signed" | "shareholder_vote" | "regulatory_filing" | "regulatory_clearance" | "closing" | "termination" | "complaint_filed" | "hearing" | "order" | "verdict" | "appeal" | "settlement" | "official_statement" | "proposed_rule" | "comment_period_end" | "rule_published" | "rule_effective" | "enforcement_action" | "license_applied" | "license_granted" | "license_denied" | "shipment_confirmed" | "board_announcement" | "guidance_update")
+proposed_at: Timestamp
+status: ("pending_review" | "accepted" | "rejected")
+reason: string
+reviewed_by?: (string | null)
+reviewed_at?: (Timestamp | null)
+review_note?: (string | null)
+milestone_id?: (string | null)
+created_at: Timestamp
+}
+
 export type Audience = ("internal" | "selected_v1" | "selected_v2" | "selected_v3")
 
 /**
@@ -1229,4 +1245,4 @@ supplement_run_id?: (string | null)
 visibility: ("submitter_and_reviewers" | "shared")
 }
 
-export const SCHEMA_VERSION = "contract-0.7.5" as const;
+export const SCHEMA_VERSION = "contract-0.7.6" as const;

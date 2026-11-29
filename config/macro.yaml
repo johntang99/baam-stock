@@ -1,0 +1,15 @@
+# Macro first releases (DP 2.19; DC macro_releases; D-15; AC-46; OQ-67). macro-0.1
+version: macro-0.1
+source_id: src_alfred
+# ALFRED (St. Louis Fed vintage archive). Live calls need FRED_API_KEY (free, but a key: interface only, never
+# committed). Archive mode reads <archive>/api.stlouisfed.org/alfred/<series_id>.json (same JSON body).
+observations_url: "https://api.stlouisfed.org/fred/series/observations?series_id={series_id}&realtime_start={start}&realtime_end={end}&file_type=json&api_key={api_key}"
+archive_url: "https://api.stlouisfed.org/alfred/{series_id}.json"
+api_key_env: FRED_API_KEY
+max_requests_per_s: 2
+# Official release time of each series on its vintage date (ET). A vintage becomes available at that time,
+# never earlier (archived backfill: available_at = release_at; live: max(release_at, received_at)).
+series:
+  CPIAUCSL: {name: "CPI-U, all items (SA)", release_time_et: "08:30", unit: index}
+  PAYEMS: {name: "Nonfarm payrolls", release_time_et: "08:30", unit: thousands}
+  FEDFUNDS: {name: "Effective federal funds rate (monthly)", release_time_et: "16:15", unit: pct}

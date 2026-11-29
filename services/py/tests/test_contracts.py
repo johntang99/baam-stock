@@ -48,7 +48,7 @@ def examples() -> list[Path]:
 
 # ---------------- schemas & examples ----------------
 def test_schema_version_is_current() -> None:
-    assert SV == "contract-0.7.5"
+    assert SV == "contract-0.7.6"
     import sr
 
     assert sr.SCHEMA_VERSION == SV
@@ -58,8 +58,8 @@ def test_all_schemas_are_valid_draft_2020_12() -> None:
     for s in ALL.values():
         Draft202012Validator.check_schema(s)
     assert (
-        len(ENTITIES) == 50 and len(TABLED) == 42
-    )  # 0.7.3: + model_versions; 0.7.4: + forecast_vs_actual, forecast_accuracy_rollups; 0.7.5: + onboarding_audit
+        len(ENTITIES) == 51 and len(TABLED) == 47
+    )  # 0.7.3: + model_versions; 0.7.4: + forecast_vs_actual, forecast_accuracy_rollups; 0.7.5: + onboarding_audit; 0.7.6: + macro_releases, insider_transactions, docket_entries, expectation_snapshots, milestone_candidates
 
 
 @pytest.mark.parametrize("path", examples(), ids=lambda p: p.name)

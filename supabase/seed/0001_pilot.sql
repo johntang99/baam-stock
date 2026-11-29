@@ -6,7 +6,9 @@ insert into data_sources (source_id, kind, provider, license_scope, verification
   ('src_sec_edgar', 'filing', 'sec_edgar', 'public', 'proposed', 's', 'D-15; Phase 1 adapter'),
   ('src_sec_edgar_form4', 'insider_filing', 'sec_edgar', 'public', 'proposed', 's', 'D-15; Phase 2 adapter'),
   ('src_company_ir', 'company_ir', 'company_ir_rss', 'public', 'proposed', 'minute', 'D-15; per-company feeds configured at onboarding'),
-  ('src_federal_register', 'policy', 'federal_register', 'public', 'proposed', 's', 'D-15');
+  ('src_federal_register', 'policy', 'federal_register', 'public', 'proposed', 's', 'D-15'),
+  ('src_alfred', 'macro', 'alfred_stlouisfed', 'public', 'proposed', 'minute', 'D-15; DP 2.19 macro first releases (ALFRED vintages); live needs FRED_API_KEY'),
+  ('src_courtlistener', 'court', 'courtlistener_recap', 'public', 'proposed', 'day', 'D-15; DP 2.20 dockets; live needs COURTLISTENER_API_TOKEN');
 
 insert into companies (company_id, legal_name, cik, sector, industry, fiscal_calendar, row_version) values
   ('co_nvda', 'NVIDIA Corporation', null, 'Information Technology', 'Semiconductors', '{"fy_end_month": 1, "week_based": true}'::jsonb, 1),

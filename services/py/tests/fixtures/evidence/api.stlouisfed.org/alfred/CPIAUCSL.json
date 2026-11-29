@@ -1,0 +1,15 @@
+{
+  "_note": "SYNTHETIC (虚构) ALFRED-format body for tests; values are invented, not real CPI.",
+  "realtime_start": "2026-09-01",
+  "realtime_end": "2026-12-31",
+  "observation_start": "2026-08-01",
+  "observations": [
+    {"realtime_start": "2026-09-11", "realtime_end": "2026-10-14", "date": "2026-08-01", "value": "325.900"},
+    {"realtime_start": "2026-10-15", "realtime_end": "9999-12-31", "date": "2026-08-01", "value": "325.950"},
+    {"realtime_start": "2026-10-15", "realtime_end": "2026-11-11", "date": "2026-09-01", "value": "326.500"},
+    {"realtime_start": "2026-11-12", "realtime_end": "9999-12-31", "date": "2026-09-01", "value": "326.600"},
+    {"realtime_start": "2026-11-12", "realtime_end": "2026-12-09", "date": "2026-10-01", "value": "327.104"},
+    {"realtime_start": "2026-12-10", "realtime_end": "9999-12-31", "date": "2026-10-01", "value": "327.200"},
+    {"realtime_start": "2026-12-10", "realtime_end": "9999-12-31", "date": "2026-11-01", "value": "."}
+  ]
+}
