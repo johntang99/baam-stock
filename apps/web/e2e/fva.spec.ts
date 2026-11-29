@@ -33,6 +33,7 @@ test("chart table view lists forecast and actual by minute (accessibility)", asy
 test("hover shows every series at the nearest minute", async ({ page }) => {
   await page.goto("/stock/NVDA");
   const chart = page.getByTestId("fva-settled").getByTestId("fva-chart");
+  await expect(chart).toBeVisible(); // boundingBox does not wait
   const box = (await chart.boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.96, box.y + box.height / 2); // inside the plot area, nearest 60 min
   await expect(page.getByTestId("fva-settled").getByRole("status")).toContainText("t0 + 60 分");

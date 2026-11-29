@@ -81,3 +81,23 @@ tr.superseded a[data-testid="superseded-link"] { opacity: 1; font-weight: 600; }
 .fva-legend .key-forecast { border-top: 2px dashed var(--series-forecast); }
 .fva-legend .key-actual { border-color: var(--series-actual); }
 .fva-tip { position: absolute; top: 4px; transform: translateX(-50%); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.5rem; font-size: 0.8rem; pointer-events: none; white-space: nowrap; }
+/* DP 2.26 three-step bar, collection list, reasoning trace */
+.steps { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: stretch; margin: 0.6rem 0 1rem; }
+.stepx { display: flex; flex-direction: column; gap: 0.1rem; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0.45rem 0.7rem; color: var(--fg); font-size: 0.88rem; flex: 1 1 12rem; }
+.stepx.overview { flex: 0 0 auto; justify-content: center; }
+.stepx.active { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
+.steps .arrow { align-self: center; color: var(--muted); }
+.matrix td.num, .matrix th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.matrix a { display: block; }
+.filters { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; margin: 0.6rem 0; }
+.filters label { display: grid; font-size: 0.82rem; color: var(--muted); }
+.filters select, .filters input { font: inherit; padding: 0.25rem 0.4rem; border: 1px solid var(--line); border-radius: 6px; max-width: 14rem; }
+.items li, .trace li { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 0.45rem 0.6rem; margin-bottom: 0.35rem; list-style: none; overflow-wrap: anywhere; }
+.items, .trace { padding: 0; margin: 0; }
+.items li.focus, .quotes tr.focus { outline: 3px solid var(--accent); background: #eef3ff; }
+.items .times { font-size: 0.8rem; color: var(--muted); }
+.items li.restricted { border-style: dashed; color: var(--muted); }
+.trace .refs a { margin-right: 0.5rem; font-size: 0.85rem; }
+.pager { display: flex; gap: 1rem; align-items: center; margin: 0.6rem 0; }
+@media (max-width: 480px) { .steps .arrow { display: none; } .stepx { flex-basis: 100%; } }
+.matrix th { white-space: nowrap; }

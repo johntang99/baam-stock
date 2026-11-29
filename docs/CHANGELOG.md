@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## Phase 2 · 2.26 stock detail three-step view (AC-58) — 2026-11-29
+- The stock page has a three-step bar: 概览 · ① 信息采集 → ② 分析与推理 → ③ 预测. Step 1's numbers come straight from
+  `collection_runs.counts`.
+- New page `/stock/<T>/collection`:
+  - the channel × category matrix (cells link to the filtered list);
+  - disposition buckets;
+  - filters and title search;
+  - the full item list, 50 items a page, with reasons and the four times;
+  - restricted items shown as a placeholder only.
+- New page `/stock/<T>/reasoning`: the reasoning trace step by step and the explanation statements. Each citation
+  jumps to its collection item (on whichever page it sits, highlighted) or to the quote it cites.
+- New APIs `GET /api/securities/{id}/collection` and `GET /api/snapshots/{id}/reasoning`. Collection items stay
+  researcher+.
+- Fixed a React hydration error on the stock page: the 2.25 chart's SVG `<title>` rendered as split text.
+- New e2e tests `steps.spec.ts` (540-item paging, 390px, screenshots) and `hydration.spec.ts`. OQ-70.
+
 ## Phase 2 · 2.24–2.25 live schedule slots and the forecast-vs-actual card (AC-54) — 2026-11-29
 - **2.24** `sr/jobs/slots.py`, with `config/live.yaml` `slots`:
   - a prewarm job 120 s before each slot;

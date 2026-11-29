@@ -5,16 +5,18 @@ import { ForecastVsActualCard } from "@/components/ForecastVsActualCard";
 import { QualityBadge } from "@/components/QualityBadge";
 import { RunButton } from "@/components/RunButton";
 import { attempt, Empty, Failed } from "@/components/States";
+import { StepBar } from "@/components/StepBar";
 import { DisplayState, ExpiredBadge, rowClass } from "@/components/Validity";
 import { CLASS_LABEL, etDateTime, label, pct, pp, STATUS_LABEL, TARGET_LABEL } from "@/lib/format";
 import { pageContext, type SearchParams } from "@/lib/page";
+import { stepData } from "@/lib/steps";
 
 export const dynamic = "force-dynamic";
 
-// Stock detail (DP 2.07, 2.22, 2.25): snapshot (quality, expiry), forecast vs actual card, latest predictions, events; the "运行" button starts a live run (DP 2.08).
+// Stock detail (DP 2.07, 2.22, 2.25, 2.26): the three-step bar (① collection → ② reasoning → ③ predictions), snapshot (quality, expiry), forecast vs actual card, latest predictions, events; the "运行" button starts a live run (DP 2.08).
 export default async function Stock({ params, searchParams }: { params: Promise<{ ticker: string }>; searchParams: SearchParams }) {
   const { ticker } = await params;
-  const { db } = await pageContext(searchParams);
+  const { db, viewer } = await pageContext(searchParams);
   const sr = await attempt(() => db.security(ticker));
   if (!sr.ok) return <Failed error={sr.error} retry={`/stock/${ticker}`} />;
   const s = sr.data;
@@ -26,6 +28,7 @@ export default async function Stock({ params, searchParams }: { params: Promise<
   ]);
   const sn = s.snapshot;
   const vs = pr.ok ? await db.validity(pr.data.map((p) => p.prediction_id)).catch(() => ({}) as Record<string, never>) : {};
+  const steps = await stepData(db, viewer, s, pr.ok ? Object.values(vs).filter((v) => v.display_state === "current").length : undefined);
   return (
     <main>
       <div className="row">
@@ -34,6 +37,7 @@ export default async function Stock({ params, searchParams }: { params: Promise<
         </h1>
         <RunButton securityId={s.security_id} />
       </div>
+      <StepBar ticker={s.ticker} active="overview" d={steps} />
       {sn ? (
         <section className="card">
           <dl className="kv">
@@ -61,7 +65,7 @@ export default async function Stock({ params, searchParams }: { params: Promise<
       )}
       <h2>预测与实际</h2>
       {!fr.ok ? <Failed error={fr.error} retry={`/stock/${ticker}`} /> : <ForecastVsActualCard view={fr.data ?? { rows: [], rollups: [] }} />}
-      <h2>最近预测</h2>
+      <h2 id="predictions">③ 最近预测</h2>
       {!pr.ok ? (
         <Failed error={pr.error} retry={`/stock/${ticker}`} />
       ) : pr.data.length === 0 ? (

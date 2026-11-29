@@ -51,7 +51,7 @@ export function FvaChart({ forecast, actual, minutes, title }: { forecast: FPoin
       </div>
       <div style={{ position: "relative" }}>
         <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-labelledby={tid} data-testid="fva-chart">
-          <title id={tid}>{title}：预测与实际相对收益（pp）随 t0 后分钟变化；数值见表格视图</title>
+          <title id={tid}>{`${title}：预测与实际相对收益（pp）随 t0 后分钟变化；数值见表格视图`}</title>
           {ticks.map((v) => (
             <g key={v}>
               <line x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} className={v === 0 ? "axis-zero" : "grid"} />

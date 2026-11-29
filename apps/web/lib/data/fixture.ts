@@ -20,6 +20,8 @@ import type {
 import { caseFixture, reviewFixture } from "./fixture-dockets.ts";
 import { dealFixture } from "./fixture-events.ts";
 import { fvaFixture } from "./fixture-fva.ts";
+import { collectionFixture, reasoningFixture } from "./fixture-collection.ts";
+import { page as collectionPage } from "../collection.ts";
 
 import { createOnboarding, detail, onboardingAction } from "./fixture-onboarding.ts";
 import { ack, buildOps, requeue } from "./fixture-ops.ts";
@@ -29,7 +31,9 @@ import { displayStates, snapshotExpired } from "../validity.ts";
 import { DataError, ROLE_RANK, STEP_LABELS } from "./types.ts";
 import type {
   CandidateRow,
+  CollectionView,
   DataSource,
+  ReasoningView,
   FvaView,
   EventDetail,
   EventFilter,
@@ -76,6 +80,8 @@ interface Store {
   runs: Map<string, { run: PipelineRuns; createdMs: number; cancelledAtStep: number | null }>;
   onb: OnbStore["onb"];
   ops: OpsStore;
+  collections: Map<string, ReturnType<typeof collectionFixture>>; // security_id -> run + items (DP 2.26)
+  reasoning: Map<string, ReasoningView>; // snapshot_id -> step 2 view
 }
 
 function build(): Store {
@@ -117,6 +123,14 @@ function build(): Store {
           ? "监测来源范围内暂未发现新催化剂；基准不可计算，仅显示绝对涨跌。"
           : `监测来源范围内暂未发现新催化剂；相对 ${p.rel > 0 ? "+" : ""}${p.rel.toFixed(2)}pp 未找到专属原因。`,
       dedupe_key: `sec_${k}|2026-12-01T15:18:44Z|2026-12-01T15:19:59Z`,
+      // DP 2.26: NVDA's snapshot carries one event analysis with a reasoning trace (SYNTHETIC)
+      ...(p.ticker === "NVDA"
+        ? {
+            event_analysis_ids: ["eav_fx_nvda_20261201_1520"],
+            new_catalyst_found: true,
+            explanation_summary: "出口管制规则文本公开（虚构）；相对 +0.22pp，大部分涨幅属行业共同波动。",
+          }
+        : {}),
     };
     return { security_id: `sec_${k}`, ticker: p.ticker, legal_name: p.legal_name, coverage_tier: "pilot", snapshot, snapshot_expired: false };
   });
@@ -158,6 +172,11 @@ function build(): Store {
   predictions.push(pevent);
   const deal = dealFixture();
   const lit = caseFixture();
+  const collections = new Map(PILOT.map((p) => [`sec_${p.ticker.toLowerCase()}`, collectionFixture(p.ticker, p.ticker === "NVDA" ? 540 : 36)]));
+  const nvda = securities.find((x) => x.ticker === "NVDA")!.snapshot!;
+  const reasoning = new Map([
+    [nvda.snapshot_id, reasoningFixture(nvda, ex<EventAnalysisVersions>("event_analysis_versions.ex82_nvda_flash"), collections.get("sec_nvda")!.items)],
+  ]);
   predictions.push(...deal.predictions);
   return {
     securities,
@@ -172,6 +191,8 @@ function build(): Store {
     runs: new Map(),
     onb: new Map(),
     ops: buildOps(),
+    collections,
+    reasoning,
   };
 }
 
@@ -245,6 +266,16 @@ export function fixtureSource(now: () => number = Date.now, clock: string = FIXT
     async forecastVsActual(securityId: string): Promise<FvaView> {
       const f = fvaFixture(s.securities.map((x) => x.security_id));
       return { rows: f.rows.filter((r) => r.security_id === securityId), rollups: f.rollups.filter((r) => r.security_id === securityId) };
+    },
+    async collection(securityId: string, q, runId?: string): Promise<CollectionView | null> {
+      const c = s.collections.get(securityId);
+      if (!c || (runId && c.run.collection_run_id !== runId)) return null;
+      return { run: c.run, ...collectionPage(c.items, q) };
+    },
+    async reasoning(snapshotId: string) {
+      const x = s.securities.find((v) => v.snapshot?.snapshot_id === snapshotId);
+      if (!x?.snapshot) return null;
+      return s.reasoning.get(snapshotId) ?? { snapshot: x.snapshot, analyses: [], refs: { evidence: {}, quotes: {}, items: {} } };
     },
     async validity(ids: string[]) {
       const all = displayStates(s.predictions, at);

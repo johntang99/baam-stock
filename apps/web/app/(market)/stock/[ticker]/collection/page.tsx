@@ -1,0 +1,282 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { attempt, Empty, Failed } from "@/components/States";
+import { StepBar } from "@/components/StepBar";
+import { BUCKETS, CATEGORIES, CATEGORY_LABEL, CHANNEL_LABEL, CHANNELS, DISPOSITION_LABEL, matrixOf, type CollectionQuery } from "@/lib/collection";
+import { etDateTime, etSeconds, label } from "@/lib/format";
+import { first, pageContext, type SearchParams } from "@/lib/page";
+import { stepData } from "@/lib/steps";
+
+export const dynamic = "force-dynamic";
+
+const FILTER_KEYS = ["channel", "category", "disposition", "q"] as const;
+
+function href(ticker: string, f: CollectionQuery, extra: Record<string, string | undefined> = {}): string {
+  const p = new URLSearchParams();
+  for (const k of FILTER_KEYS) if (f[k]) p.set(k, f[k]!);
+  for (const [k, v] of Object.entries(extra)) if (v) p.set(k, v);
+  const s = p.toString();
+  return `/stock/${ticker}/collection${s ? `?${s}` : ""}`;
+}
+
+// ① 信息采集 (DP 2.26; D-45; AC-58): what this run retrieved — channel x category matrix from collection_runs.counts,
+// filters, and the full item list (kept, duplicate, excluded, pending, failed) with reasons and the four times.
+export default async function Collection({ params, searchParams }: { params: Promise<{ ticker: string }>; searchParams: SearchParams }) {
+  const { ticker } = await params;
+  const sp = await searchParams;
+  const { db, viewer } = await pageContext(searchParams);
+  const sr = await attempt(() => db.security(ticker));
+  if (!sr.ok) return <Failed error={sr.error} retry={`/stock/${ticker}/collection`} />;
+  const s = sr.data;
+  if (!s) notFound();
+  const f: CollectionQuery = {};
+  for (const k of FILTER_KEYS) {
+    const v = first(sp[k])?.trim();
+    if (v) f[k] = v.slice(0, 100);
+  }
+  const focus = first(sp.item);
+  const d = await stepData(db, viewer, s);
+  const head = (
+    <>
+      <h1>
+        {s.ticker} <small className="muted">① 信息采集</small>
+      </h1>
+      <StepBar ticker={s.ticker} active="collection" d={d} />
+    </>
+  );
+  if (!d.canSeeCollection)
+    return (
+      <main>
+        {head}
+        <Empty>采集条目只对研究员及以上角色开放。</Empty>
+      </main>
+    );
+  const cr = await attempt(() => db.collection(s.security_id, { ...f, cursor: first(sp.cursor), focus }));
+  if (!cr.ok)
+    return (
+      <main>
+        {head}
+        <Failed error={cr.error} retry={`/stock/${ticker}/collection`} />
+      </main>
+    );
+  const v = cr.data;
+  if (!v)
+    return (
+      <main>
+        {head}
+        <Empty>这家公司还没有采集记录。</Empty>
+      </main>
+    );
+  const counts = v.run.counts as Record<string, number>;
+  const raw = v.run.counts as Record<string, unknown>;
+  const byChannel = (raw.by_channel ?? {}) as Record<string, number>;
+  const byCategory = (raw.by_category ?? {}) as Record<string, number>;
+  const matrix = matrixOf(raw);
+  const chans = CHANNELS.filter((c) => byChannel[c]);
+  const cats = CATEGORIES.filter((c) => byCategory[c]);
+  const shownFilters = focus && v.focus_found ? {} : f;
+  return (
+    <main>
+      {head}
+      <section className="card">
+        <dl className="kv">
+          <dt>采集运行</dt>
+          <dd>
+            <code>{v.run.collection_run_id}</code>
+          </dd>
+          <dt>检索区间</dt>
+          <dd>
+            {etDateTime(v.run.window_from)} → {etDateTime(v.run.window_to)}（按可用时间）
+          </dd>
+          <dt>来源</dt>
+          <dd>
+            {v.run.sources_polled.map((p) => (
+              <span key={`${p.source_id}-${p.channel}`} className={`badge ${p.status === "ok" ? "" : "warn"}`} style={{ marginRight: 4 }}>
+                {label(CHANNEL_LABEL, p.channel)} {p.items_fetched}
+                {p.status !== "ok" ? ` · ${p.status}` : ""}
+              </span>
+            ))}
+          </dd>
+        </dl>
+      </section>
+
+      <h2>处置</h2>
+      <p className="filters" data-testid="buckets">
+        <Link href={href(s.ticker, {})} className="badge" data-testid="bucket-all">
+          全部 {counts.fetched ?? 0}
+        </Link>
+        {BUCKETS.map((b) => (
+          <Link key={b.key} href={href(s.ticker, { disposition: b.filter })} className="badge" data-testid={`bucket-${b.key}`}>
+            {b.label} {counts[b.key] ?? 0}
+          </Link>
+        ))}
+      </p>
+
+      <h2>渠道 × 类别</h2>
+      <div className="table-wrap">
+        <table className="matrix" data-testid="matrix">
+          <thead>
+            <tr>
+              <th scope="col">渠道 \ 类别</th>
+              {cats.map((c) => (
+                <th key={c} scope="col" className="num">
+                  {label(CATEGORY_LABEL, c)}
+                </th>
+              ))}
+              <th scope="col" className="num">
+                合计
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {chans.map((ch) => (
+              <tr key={ch}>
+                <th scope="row">{label(CHANNEL_LABEL, ch)}</th>
+                {cats.map((c) => {
+                  const n = matrix[ch]?.[c] ?? 0;
+                  return (
+                    <td key={c} className="num">
+                      {n ? (
+                        <Link href={href(s.ticker, { channel: ch, category: c })} data-testid={`cell-${ch}-${c}`} aria-label={`${label(CHANNEL_LABEL, ch)} · ${label(CATEGORY_LABEL, c)}：${n} 条`}>
+                          {n}
+                        </Link>
+                      ) : (
+                        <span className="muted">·</span>
+                      )}
+                    </td>
+                  );
+                })}
+                <td className="num">
+                  <Link href={href(s.ticker, { channel: ch })} data-testid={`row-total-${ch}`}>
+                    {byChannel[ch]}
+                  </Link>
+                </td>
+              </tr>
+            ))}
+            <tr>
+              <th scope="row">合计</th>
+              {cats.map((c) => (
+                <td key={c} className="num">
+                  <Link href={href(s.ticker, { category: c })} data-testid={`col-total-${c}`}>
+                    {byCategory[c]}
+                  </Link>
+                </td>
+              ))}
+              <td className="num">{counts.fetched ?? 0}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>条目</h2>
+      <form className="filters" method="get" action={`/stock/${s.ticker}/collection`} data-testid="filters">
+        <label>
+          渠道
+          <select name="channel" defaultValue={shownFilters.channel ?? ""}>
+            <option value="">全部</option>
+            {CHANNELS.map((c) => (
+              <option key={c} value={c}>
+                {label(CHANNEL_LABEL, c)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          类别
+          <select name="category" defaultValue={shownFilters.category ?? ""}>
+            <option value="">全部</option>
+            {CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {label(CATEGORY_LABEL, c)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          处置
+          <select name="disposition" defaultValue={shownFilters.disposition ?? ""}>
+            <option value="">全部</option>
+            <option value="excluded">排除（全部）</option>
+            {Object.entries(DISPOSITION_LABEL).map(([k, l]) => (
+              <option key={k} value={k}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          搜索标题
+          <input type="search" name="q" defaultValue={shownFilters.q ?? ""} />
+        </label>
+        <button type="submit">筛选</button>
+        <Link href={href(s.ticker, {})}>清除</Link>
+      </form>
+      {focus && !v.focus_found && <p className="error">引用的条目 {focus} 不在本次采集中。</p>}
+      <p>
+        共 <strong data-testid="item-total">{v.total}</strong> 条
+        {v.total > 0 ? `，第 ${v.offset + 1}–${v.offset + v.items.length} 条` : ""}
+        {focus && v.focus_found ? "（已定位到引用的条目，筛选已清除）" : ""}
+      </p>
+      {v.items.length === 0 ? (
+        <Empty>没有符合筛选条件的条目。</Empty>
+      ) : (
+        <ul className="items" data-testid="items">
+          {v.items.map((i) => {
+            const restricted = i.disposition === "excluded_restricted";
+            return (
+              <li
+                key={i.item_id}
+                id={`item-${i.item_id}`}
+                data-testid={`item-${i.item_id}`}
+                className={`${restricted ? "restricted" : ""}${i.item_id === focus ? " focus" : ""}`}
+                aria-current={i.item_id === focus ? "true" : undefined}
+              >
+                <div>
+                  <span className={`badge ${i.disposition === "kept" ? "ok" : i.disposition === "fetch_failed" ? "bad" : i.disposition === "pending_review" ? "warn" : ""}`}>
+                    {label(DISPOSITION_LABEL, i.disposition)}
+                  </span>{" "}
+                  <span className="badge">{label(CHANNEL_LABEL, i.channel)}</span> <span className="badge">{label(CATEGORY_LABEL, i.category)}</span>{" "}
+                  <span data-testid="item-title">{i.title}</span>
+                </div>
+                {!restricted && i.snippet && <div className="muted">{i.snippet}</div>}
+                {(i.exclusion_reason || i.duplicate_of) && (
+                  <div className="muted">
+                    {i.exclusion_reason ? `原因：${i.exclusion_reason}` : ""}
+                    {i.duplicate_of && (
+                      <>
+                        重复于 <Link href={href(s.ticker, {}, { item: i.duplicate_of }) + `#item-${i.duplicate_of}`}>{i.duplicate_of}</Link>
+                      </>
+                    )}
+                  </div>
+                )}
+                {!restricted && (
+                  <div className="times">
+                    发生 {etSeconds(i.occurred_at)} · 来源发布 {etSeconds(i.source_published_at)} · 收到 {etSeconds(i.received_at)} · 可用 {etSeconds(i.available_at)}
+                    {i.linked_evidence_ids.length > 0 ? ` · 证据 ${i.linked_evidence_ids.join(", ")}` : ""}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <nav className="pager" aria-label="分页">
+        {v.prev_cursor !== null ? (
+          <Link href={href(s.ticker, shownFilters, { cursor: v.prev_cursor })} data-testid="page-prev">
+            ← 上一页
+          </Link>
+        ) : (
+          <span className="muted">← 上一页</span>
+        )}
+        {v.next_cursor !== null ? (
+          <Link href={href(s.ticker, shownFilters, { cursor: v.next_cursor })} data-testid="page-next">
+            下一页 →
+          </Link>
+        ) : (
+          <span className="muted">下一页 →</span>
+        )}
+      </nav>
+    </main>
+  );
+}

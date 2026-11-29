@@ -4,7 +4,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   Alerts,
+  CollectionItems,
+  CollectionRuns,
   DataSourceHealth,
+  EventEvidence,
   EventAnalysisVersions,
   EventMilestones,
   EventSecurityLinks,
@@ -21,8 +24,12 @@ import type {
   PredictionSettlements,
   PredictionTargets,
   Predictions,
+  ReferenceQuotes,
   SecurityStateSnapshots,
 } from "contracts";
+
+import { dispositions, decodeCursor, mask, PAGE_SIZE, window } from "../collection.ts";
+import type { CollectionQuery } from "../collection.ts";
 
 import { snapshotExpired } from "../validity.ts";
 import type { Validity } from "../validity.ts";
@@ -34,6 +41,7 @@ import type {
   OnboardingAction,
   OnboardingTier,
   PredictionFilter,
+  ReasoningView,
   RunRequest,
   SecuritySummary,
   Viewer,
@@ -138,6 +146,80 @@ export function supabaseSource(db: SupabaseClient): DataSource {
         await db.from("forecast_accuracy_rollups").select("*").eq("security_id", securityId).eq("group_key", "all"),
       );
       return { rows: fva, rollups };
+    },
+    async collection(securityId: string, q: CollectionQuery, runId?: string) {
+      // collection_runs / collection_items are researcher+ (0007): a viewer sees no run
+      let rq = db.from("collection_runs").select("*").eq("security_id", securityId);
+      if (runId) rq = rq.eq("collection_run_id", runId);
+      const run = one<CollectionRuns>(await rq.order("window_to", { ascending: false }).order("started_at", { ascending: false }).limit(1));
+      if (!run) return null;
+      const items = () => db.from("collection_items").select("*", { count: "exact" }).eq("collection_run_id", run.collection_run_id);
+      let offset = decodeCursor(q.cursor);
+      let query = items();
+      let focus_found = false;
+      if (q.focus) {
+        const before = await db
+          .from("collection_items")
+          .select("item_id", { count: "exact", head: true })
+          .eq("collection_run_id", run.collection_run_id)
+          .lt("item_id", q.focus);
+        const hit = one<{ item_id: string }>(await db.from("collection_items").select("item_id").eq("collection_run_id", run.collection_run_id).eq("item_id", q.focus));
+        if (before.error) throw mapError(before.error);
+        focus_found = hit !== null;
+        if (focus_found) offset = Math.floor((before.count ?? 0) / PAGE_SIZE) * PAGE_SIZE;
+      } else {
+        if (q.channel) query = query.eq("channel", q.channel);
+        if (q.category) query = query.eq("category", q.category);
+        const d = dispositions(q.disposition);
+        if (d) query = query.in("disposition", d);
+        if (q.q) query = query.neq("disposition", "excluded_restricted").ilike("title", `%${q.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+      }
+      const r = await query.order("item_id").range(offset, offset + PAGE_SIZE - 1);
+      const list = rows<CollectionItems>(r).map(mask);
+      return { run, ...window(list, r.count ?? list.length, offset, PAGE_SIZE, focus_found) };
+    },
+    async reasoning(snapshotId: string): Promise<ReasoningView | null> {
+      const snapshot = one<SecurityStateSnapshots>(await db.from("security_state_snapshots").select("*").eq("snapshot_id", snapshotId));
+      if (!snapshot) return null;
+      const ids = snapshot.event_analysis_ids ?? [];
+      const analyses = ids.length ? rows<EventAnalysisVersions>(await db.from("event_analysis_versions").select("*").in("analysis_id", ids)) : [];
+      const evIds = [...new Set(analyses.map((a) => a.event_id))];
+      const evs = evIds.length ? rows<{ event_id: string; identity_key: string }>(await db.from("events").select("event_id, identity_key").in("event_id", evIds)) : [];
+      const want = { evidence: new Set<string>(), quotes: new Set<string>(), items: new Set<string>() };
+      for (const a of analyses) {
+        for (const st of (a.reasoning_trace ?? []) as { inputs?: Record<string, string[]> }[]) {
+          for (const e of st.inputs?.evidence_ids ?? []) want.evidence.add(e);
+          for (const x of st.inputs?.quote_ids ?? []) want.quotes.add(x);
+          for (const x of st.inputs?.item_ids ?? []) want.items.add(x);
+        }
+      }
+      const eids = [...want.evidence];
+      const evidence = eids.length
+        ? rows<Pick<EventEvidence, "evidence_id" | "claim" | "verification_status">>(
+            await db.from("event_evidence").select("evidence_id, claim, verification_status").in("evidence_id", eids),
+          )
+        : [];
+      type Short = Pick<CollectionItems, "item_id" | "title" | "channel" | "disposition" | "linked_evidence_ids">;
+      const cols = "item_id, title, channel, disposition, linked_evidence_ids";
+      const byItem = want.items.size ? rows<Short>(await db.from("collection_items").select(cols).in("item_id", [...want.items])) : [];
+      const byEv = eids.length ? rows<Short>(await db.from("collection_items").select(cols).overlaps("linked_evidence_ids", eids).order("item_id")) : [];
+      const quotes = want.quotes.size ? rows<ReferenceQuotes>(await db.from("reference_quotes").select("*").in("quote_id", [...want.quotes])) : [];
+      const items: ReasoningView["refs"]["items"] = {};
+      for (const i of [...byItem, ...byEv]) {
+        const m = mask(i as CollectionItems);
+        items[i.item_id] = { item_id: m.item_id, title: m.title, channel: m.channel, disposition: m.disposition };
+      }
+      return {
+        snapshot,
+        analyses: analyses.map((a) => ({ ...a, event_identity: evs.find((e) => e.event_id === a.event_id)?.identity_key ?? null })),
+        refs: {
+          evidence: Object.fromEntries(
+            evidence.map((e) => [e.evidence_id, { ...e, item_ids: byEv.filter((i) => i.linked_evidence_ids.includes(e.evidence_id)).map((i) => i.item_id) }]),
+          ),
+          quotes: Object.fromEntries(quotes.map((x) => [x.quote_id, x])),
+          items,
+        },
+      };
     },
     async validity(ids: string[]) {
       if (ids.length === 0) return {};

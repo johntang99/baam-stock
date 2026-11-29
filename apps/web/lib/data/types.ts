@@ -2,7 +2,10 @@
 // generated contract types; nothing here redefines a contract field.
 import type {
   Alerts,
+  CollectionItems,
+  CollectionRuns,
   DataSourceHealth,
+  EventEvidence,
   EventAnalysisVersions,
   EventMilestones,
   EventSecurityLinks,
@@ -19,8 +22,11 @@ import type {
   PredictionSettlements,
   PredictionTargets,
   Predictions,
+  ReferenceQuotes,
   SecurityStateSnapshots,
 } from "contracts";
+
+import type { CollectionQuery, Page } from "../collection.ts";
 
 import type { Validity } from "../validity.ts";
 
@@ -55,6 +61,21 @@ export interface PredictionDetail {
 export interface FvaView {
   rows: ForecastVsActual[];
   rollups: ForecastAccuracyRollups[];
+}
+
+// Step 1 (DP 2.26; D-45): the security's latest collection run (or the one asked for) and one page of its items.
+export type CollectionView = Page & { run: CollectionRuns };
+
+// Step 2 (DP 2.26; D-46; DC GET /api/snapshots/{id}/reasoning): the snapshot's event analyses with their reasoning
+// traces, and every cited id expanded (evidence -> the collection items that carry it, quotes, items).
+export interface ReasoningView {
+  snapshot: SecurityStateSnapshots;
+  analyses: (EventAnalysisVersions & { event_identity: string | null })[];
+  refs: {
+    evidence: Record<string, Pick<EventEvidence, "evidence_id" | "claim" | "verification_status"> & { item_ids: string[] }>;
+    quotes: Record<string, ReferenceQuotes>;
+    items: Record<string, Pick<CollectionItems, "item_id" | "title" | "channel" | "disposition">>;
+  };
 }
 
 export interface EventRow {
@@ -149,6 +170,8 @@ export interface DataSource {
   prediction(id: string): Promise<PredictionDetail | null>;
   validity(ids: string[]): Promise<Record<string, Validity>>; // display_state per prediction (DP 2.22)
   forecastVsActual(securityId: string): Promise<FvaView>; // DP 2.25
+  collection(securityId: string, q: CollectionQuery, runId?: string): Promise<CollectionView | null>; // DP 2.26
+  reasoning(snapshotId: string): Promise<ReasoningView | null>; // DP 2.26
   events(f: EventFilter): Promise<EventRow[]>;
   event(id: string, version?: number): Promise<EventDetail | null>;
   requestRun(viewer: Viewer, req: RunRequest): Promise<{ pipeline_run_id: string; created: boolean }>;

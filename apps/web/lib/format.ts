@@ -21,6 +21,15 @@ export function etTime(iso: string | null | undefined): string {
   return Number.isNaN(d.getTime()) ? "—" : `${ET_TIME.format(d)} ET`;
 }
 
+const ET_SEC = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+
+/** hh:mm:ss ET (collection item times, DP 2.26). */
+export function etSeconds(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "—" : `${ET_SEC.format(d)} ET`;
+}
+
 export function pct(v: number | null | undefined, digits = 2): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return "—";
   return `${v > 0 ? "+" : ""}${v.toFixed(digits)}%`;
