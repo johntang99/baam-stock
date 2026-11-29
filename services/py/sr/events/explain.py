@@ -85,6 +85,46 @@ def evidence_for(conn: Conn, event_id: str, analysis_as_of: datetime) -> list[Ev
     return out
 
 
+_USER_STEP = {
+    "verified_primary": ("evidence_fact", "用户补充（原始来源已核实）：{}", "medium"),
+    "media_level": ("evidence_fact", "用户补充（仅媒体来源，不能单独构成已观察事实）：{}", "low"),
+    "duplicate": ("gap", "用户补充与已有条目重复：{}", None),
+    "unverified": ("gap", "用户提供，未证实：{}（不进入模型输入）", None),
+    "fetch_failed": ("gap", "用户提供的链接无法打开，未证实：{}（不进入模型输入）", None),
+}
+
+
+def _with_user_steps(trace: list[dict[str, Any]], items: list[Any]) -> list[dict[str, Any]]:
+    """User items go before the conclusion step, citing their collection items (D-48, MP §7.2 rule 4)."""
+    body, last = trace[:-1], trace[-1:]
+    for it in items:
+        kind, text, conf = _USER_STEP.get(it.status, _USER_STEP["unverified"])
+        body.append(
+            {
+                "step": len(body) + 1,
+                "kind": kind,
+                "inputs": {"item_ids": [it.item_id]},
+                "rule": "用户补充：核验通过才可作为证据"
+                if kind == "evidence_fact"
+                else "未证实的用户信息只列入缺口",
+                "conclusion": text.format(it.title),
+                "confidence": conf,
+            }
+        )
+    if not any(it.status in ("verified_primary", "media_level") for it in items):
+        body.append(
+            {
+                "step": len(body) + 1,
+                "kind": "gap",
+                "inputs": {"item_ids": [it.item_id for it in items]},
+                "rule": None,
+                "conclusion": "用户补充均未证实，结论不因此改变",
+                "confidence": None,
+            }
+        )
+    return body + [{**s, "step": len(body) + 1 + i} for i, s in enumerate(last)]
+
+
 def anchor_at(evidence: list[EvidenceInfo]) -> datetime:
     """Earliest public time of the evidence: a precise source time, else our availability (OQ-43)."""
     coarse = set(load("reasoning")["timing"]["coarse_precisions"])
@@ -159,8 +199,12 @@ def publish_explanation(
     weights: dict[str, float] | None = None,
     vendor_source_id: str | None = None,
     valuation: dict[str, Any] | None = None,
+    user_items: list[Any] | None = None,
+    supplement_run_id: str | None = None,
 ) -> ExplainOutcome:
-    """`quotes`: evaluated 1-second quotes visible at analysis_as_of (see quotes_for)."""
+    """`quotes`: evaluated 1-second quotes visible at analysis_as_of (see quotes_for).
+    `user_items` / `supplement_run_id` (DP 2.28; D-48): a supplement run's user submissions enter the reasoning
+    trace — verified ones as cited evidence steps, unverified ones only as gaps (never model input)."""
     evidence = evidence_for(conn, event_id, analysis_as_of)
     basket = list(weights) if weights else basket_for(security_id)
     reaction = compute_reaction(
@@ -187,6 +231,8 @@ def publish_explanation(
         resolver or PgResolver(conn),
         gaps=gaps or None,
     )
+    if user_items:
+        trace = _with_user_steps(trace, user_items)
     ready = reaction.market_reaction["relative_return_pp"] is not None
     unconfirmed = [] if confirmed else [e for e in evidence if e.verification_status == "media_report"]
     for (
@@ -222,6 +268,9 @@ def publish_explanation(
         readiness["stock_reaction"] = stock_reaction(category, market_inputs_ready=ready)
         mv = dict(payload.get("model_versions") or {})
         mv |= {"reaction": reaction.detail["version"], "reasoning": load("reasoning")["version"]}
+        mv.pop("supplement_run_id", None)  # a main-line version never inherits a supplement marker
+        if supplement_run_id is not None:  # visibility (migration 0012) and the before/after comparison
+            mv |= {"supplement_run_id": supplement_run_id, "submissions": load("submissions")["version"]}
         return {
             "analysis_kind": "flash",  # the first analysis of an event built here is a flash (DC analysis_kind)
             **payload,

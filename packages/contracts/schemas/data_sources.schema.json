@@ -25,7 +25,8 @@
         "expectation",
         "macro",
         "options",
-        "llm"
+        "llm",
+        "user_submission"
       ]
     },
     "provider": {

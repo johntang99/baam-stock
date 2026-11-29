@@ -143,7 +143,7 @@ export function collectionFixture(ticker: string, n: number): { run: CollectionR
       linked_evidence_ids: evidence,
       occurred_at: null,
       source_published_at: disposition === "fetch_failed" ? null : iso(published),
-      source_published_precision: disposition === "fetch_failed" ? null : "second",
+      source_published_precision: disposition === "fetch_failed" ? null : "s",
       received_at: iso(at - 400),
       available_at: iso(at),
     } as CollectionItems);

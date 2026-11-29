@@ -94,10 +94,13 @@ tr.superseded a[data-testid="superseded-link"] { opacity: 1; font-weight: 600; }
 .filters select, .filters input { font: inherit; padding: 0.25rem 0.4rem; border: 1px solid var(--line); border-radius: 6px; max-width: 14rem; }
 .items li, .trace li { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 0.45rem 0.6rem; margin-bottom: 0.35rem; list-style: none; overflow-wrap: anywhere; }
 .items, .trace { padding: 0; margin: 0; }
-.items li.focus, .quotes tr.focus { outline: 3px solid var(--accent); background: #eef3ff; }
+.items li.focus, .trace li.focus, .quotes tr.focus { outline: 3px solid var(--accent); background: #eef3ff; }
 .items .times { font-size: 0.8rem; color: var(--muted); }
 .items li.restricted { border-style: dashed; color: var(--muted); }
 .trace .refs a { margin-right: 0.5rem; font-size: 0.85rem; }
 .pager { display: flex; gap: 1rem; align-items: center; margin: 0.6rem 0; }
 @media (max-width: 480px) { .steps .arrow { display: none; } .stepx { flex-basis: 100%; } }
 .matrix th { white-space: nowrap; }
+/* DP 2.29 supplement comparison */
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+@media (max-width: 640px) { .compare { grid-template-columns: 1fr; } }

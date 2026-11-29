@@ -1,0 +1,47 @@
+# User submissions (DP 2.27-2.29; D-47, D-48; MP §7.2; OQ-71). Not trusted by default.
+version: subm-0.1
+source_id: src_user_submission
+categories:
+  # multi-label suggestion from config/collection.yaml keywords: confidence = base + per_hit x hits (capped)
+  base: 0.35
+  per_hit: 0.15
+  cap: 0.95
+  threshold: 0.6            # final_categories = user choice ∪ suggestions >= threshold (DC user_submissions)
+limits:
+  max_text_chars: 20000
+  max_url_chars: 2048
+  max_fetch_bytes: 5000000
+  fetch_timeout_s: 10
+  supplement_every_s: 120   # one supplement run per user per security per 2 minutes (D-48)
+domains:
+  # original sources: a link here is its own origin (verified_primary once content and time check out)
+  primary:
+    - sec.gov
+    - federalregister.gov
+    - bis.gov
+    - bis.doc.gov
+    - ustr.gov
+    - federalreserve.gov
+    - bls.gov
+    - courtlistener.com
+    - investor.nvidia.com
+    - nvidianews.nvidia.com
+    - ir.amd.com
+    - investors.broadcom.com
+    - investors.micron.com
+  # established media: media_level unless an original source is traced from the page
+  media:
+    - reuters.com
+    - bloomberg.com
+    - wsj.com
+    - ft.com
+    - cnbc.com
+    - apnews.com
+    - nytimes.com
+    - barrons.com
+    - marketwatch.com
+    - theinformation.com
+    - digitimes.com
+    - nikkei.com
+content_match:
+  min_shared_terms: 3       # media page vs traced origin: shared numbers / long words

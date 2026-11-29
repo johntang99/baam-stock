@@ -24,9 +24,11 @@ import type {
   Predictions,
   ReferenceQuotes,
   SecurityStateSnapshots,
+  UserSubmissions,
 } from "contracts";
 
 import type { CollectionQuery, Page } from "../collection.ts";
+import type { SubmissionInput } from "../submissions.ts";
 
 import type { Validity } from "../validity.ts";
 
@@ -76,6 +78,14 @@ export interface ReasoningView {
     quotes: Record<string, ReferenceQuotes>;
     items: Record<string, Pick<CollectionItems, "item_id" | "title" | "channel" | "disposition">>;
   };
+}
+
+// "继续分析" (DP 2.28-2.29; D-48): a supplement run, its submissions, and the analysis / predictions before and after.
+export interface SupplementView {
+  run: PipelineRuns;
+  submissions: UserSubmissions[];
+  before: { analysis: EventAnalysisVersions | null; predictions: Predictions[] };
+  after: { analysis: EventAnalysisVersions | null; predictions: Predictions[] };
 }
 
 export interface EventRow {
@@ -172,6 +182,11 @@ export interface DataSource {
   forecastVsActual(securityId: string): Promise<FvaView>; // DP 2.25
   collection(securityId: string, q: CollectionQuery, runId?: string): Promise<CollectionView | null>; // DP 2.26
   reasoning(snapshotId: string): Promise<ReasoningView | null>; // DP 2.26
+  submissions(securityId: string): Promise<UserSubmissions[]>; // DP 2.29: own (viewer) / all (researcher+)
+  submission(id: string): Promise<UserSubmissions | null>;
+  submit(viewer: Viewer, securityId: string, input: SubmissionInput): Promise<{ submission_id: string; created: boolean; status: string }>;
+  requestSupplement(viewer: Viewer, securityId: string, submissionIds: string[], force: boolean): Promise<{ pipeline_run_id: string; created: boolean }>;
+  supplement(runId: string): Promise<SupplementView | null>;
   events(f: EventFilter): Promise<EventRow[]>;
   event(id: string, version?: number): Promise<EventDetail | null>;
   requestRun(viewer: Viewer, req: RunRequest): Promise<{ pipeline_run_id: string; created: boolean }>;

@@ -5,7 +5,7 @@ import type { EventMilestones, Events, EventSecurityLinks } from "contracts";
 import { DataError, ROLE_RANK } from "./types.ts";
 import type { CandidateDecision, CandidateRow, Viewer } from "./types.ts";
 
-const SV = "contract-0.7.6" as const;
+const SV = "contract-0.7.7" as const;
 export const CASE_EVENT_ID = "evt_fixture_case_001";
 
 export function caseFixture(): { event: Events; links: EventSecurityLinks[]; candidates: CandidateRow[] } {

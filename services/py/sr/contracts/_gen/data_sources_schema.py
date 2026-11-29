@@ -21,6 +21,7 @@ class Kind(StrEnum):
     macro = "macro"
     options = "options"
     llm = "llm"
+    user_submission = "user_submission"
 
 
 class LicenseScope(StrEnum):

@@ -1,5 +1,5 @@
 /* AUTO-GENERATED from packages/contracts/schemas by scripts/gen-ts.mjs. Do not edit. */
-export type SchemaVersion = "contract-0.7.6"
+export type SchemaVersion = "contract-0.7.7"
 /**
  * UTC ISO-8601 with Z suffix (DC §1)
  */
@@ -204,7 +204,7 @@ note?: (string | null)
 export interface DataSources {
 schema_version?: SchemaVersion
 source_id: string
-kind: ("market_data" | "filing" | "insider_filing" | "company_ir" | "news" | "policy" | "court" | "expectation" | "macro" | "options" | "llm")
+kind: ("market_data" | "filing" | "insider_filing" | "company_ir" | "news" | "policy" | "court" | "expectation" | "macro" | "options" | "llm" | "user_submission")
 provider: string
 license_scope: ("public" | "licensed_internal" | "licensed_display" | "restricted")
 verification_status: ("proposed" | "sample_verified" | "contracted" | "retired")
@@ -1245,4 +1245,4 @@ supplement_run_id?: (string | null)
 visibility: ("submitter_and_reviewers" | "shared")
 }
 
-export const SCHEMA_VERSION = "contract-0.7.6" as const;
+export const SCHEMA_VERSION = "contract-0.7.7" as const;

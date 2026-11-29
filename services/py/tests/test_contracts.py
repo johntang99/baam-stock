@@ -48,7 +48,7 @@ def examples() -> list[Path]:
 
 # ---------------- schemas & examples ----------------
 def test_schema_version_is_current() -> None:
-    assert SV == "contract-0.7.6"
+    assert SV == "contract-0.7.7"
     import sr
 
     assert sr.SCHEMA_VERSION == SV

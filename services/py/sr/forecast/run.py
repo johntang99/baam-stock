@@ -319,7 +319,7 @@ def forecast_snapshot(
         sm = (
             sampling_for(conn, {**snap, "_trigger_type": trigger_type}, target_id, trow, trigger_at)
             if force_recompute_tag is None
-            else Sampling("on_demand", False)
+            else Sampling("user_supplement" if trigger_type == "user_supplement" else "on_demand", False)
         )
         direction = target_id == "regular_60m"
         modelled = target_id in ("regular_60m", "regular_60m_move")

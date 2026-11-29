@@ -217,9 +217,15 @@ def run_pipeline(
     trigger_type: str = "on_demand",
     requested_by: str | None = None,
     reuse_policy: str = "reuse_if_unchanged",
+    base_run_id: str | None = None,
+    submission_ids: list[str] | None = None,
 ) -> PipelineResult:
-    if mode not in ("replay", "dry_run", "live"):
-        raise ValueError(f"mode {mode!r} is not supported in Phase 1")
+    if mode not in ("replay", "dry_run", "live", "supplement"):
+        raise ValueError(f"mode {mode!r} is not supported")
+    if mode == "supplement":  # D-48: incremental, always recomputed, never primary
+        if not base_run_id or not submission_ids:
+            raise ValueError("a supplement run needs base_run_id and submission_ids")
+        trigger_type, reuse_policy = "user_supplement", "force_recompute"
     unknown = [t for t in target_ids if t not in TARGET_ROWS]
     if unknown:
         raise ValueError(f"targets {unknown} are not built yet (supported: {list(TARGET_ROWS)})")
@@ -264,21 +270,36 @@ def run_pipeline(
         if mode != "dry_run":
             conn.execute(
                 """insert into pipeline_runs (pipeline_run_id, security_ids, target_ids, trigger_type, requested_by, mode, as_of,
-                       status, reuse_policy, started_at, idempotency_key)
+                       status, reuse_policy, started_at, idempotency_key, base_run_id, submission_ids, sla_ms)
                    values (%s, %s, %s::target_id[], %s::pipeline_trigger_type, %s, %s::pipeline_mode, %s, 'running',
-                           %s::reuse_policy, %s, %s)""",
-                (pid, security_ids, target_ids, trigger_type, requested_by, mode, t, reuse_policy, t, key),
-            )
+                           %s::reuse_policy, %s, %s, %s, %s, %s)""",
+                (
+                    pid, security_ids, target_ids, trigger_type, requested_by, mode, t, reuse_policy, t, key,
+                    base_run_id, submission_ids or [], 30000 if mode == "supplement" else 90000,
+                ),
+            )  # fmt: skip
+            if mode == "supplement":
+                conn.execute(
+                    "update user_submissions set supplement_run_id = %s where submission_id = any(%s)",
+                    (pid, submission_ids),
+                )
     run = _Run(conn, pid, persist=mode != "dry_run", prior=prior, check_cancel=mode != "dry_run")
     outputs: dict[str, Any] = {"snapshot_ids": [], "prediction_ids": [], "abstained": [], "reused": False}
+    if mode == "supplement":
+        outputs |= {
+            "base_run_id": base_run_id,
+            "submission_ids": list(submission_ids or []),
+            "analysis_ids": [],
+        }
     failed = False
 
     def body() -> None:
         nonlocal failed
         for i, sec in enumerate(security_ids):
             if not _one_security(
-                conn, run, i, sec, target_ids, mode, t, ctx, trigger_type, reuse_policy, pid, outputs
-            ):
+                conn, run, i, sec, target_ids, mode, t, ctx, trigger_type, reuse_policy, pid, outputs,
+                submission_ids if mode == "supplement" else None,
+            ):  # fmt: skip
                 failed = True
 
     if mode == "dry_run":
@@ -376,6 +397,7 @@ def _one_security(
     reuse_policy: str,
     pid: str,
     outputs: dict[str, Any],
+    submission_ids: list[str] | None = None,
 ) -> bool:
     base = i * len(STEPS)
     state: dict[str, Any] = {}
@@ -385,7 +407,8 @@ def _one_security(
         if not ctx.sources:
             return "skipped", {"reason": "no_sources_configured"}
         last = conn.execute(
-            "select max(window_to) as w from collection_runs where security_id = %s and window_to <= %s",
+            """select max(window_to) as w from collection_runs where security_id = %s and window_to <= %s
+               and collection_run_id not like 'col\\_sub\\_%%'""",  # user-submission runs are not system watermarks
             (sec, t),
         ).fetchone()
         wf = last["w"] if last and last["w"] else t - timedelta(days=1)
@@ -403,13 +426,21 @@ def _one_security(
         }
 
     def analyze() -> tuple[str, dict[str, Any]]:
+        items = None
+        if submission_ids is not None:  # supplement (D-48): the user items as visible at as_of
+            from sr.submissions.verify import user_items
+
+            items = user_items(conn, submission_ids, t)
         evs = conn.execute(
             """select distinct l.event_id from event_security_links l join event_evidence e on e.event_id = l.event_id
                 where l.security_id = %s and e.available_at <= %s order by 1""",
             (sec, t),
         ).fetchall()
         if not evs:
-            return "skipped", {"reason": "no_events_with_evidence"}
+            detail: dict[str, Any] = {"reason": "no_events_with_evidence"}
+            if items is not None:
+                detail["user_items"] = [{"item_id": x.item_id, "status": x.status} for x in items]
+            return "skipped", detail
         _, w = benchmark_version(conn, sec, get_session_date(t))
         ids = []
         for ev in evs:
@@ -417,9 +448,14 @@ def _one_security(
 
             anchor = anchor_at(evidence_for(conn, ev["event_id"], t))
             q = quotes_for(ctx.provider, sec, list(w), t, anchor)
-            out = publish_explanation(conn, ev["event_id"], sec, t, pub_at, q, weights=w)
+            out = publish_explanation(
+                conn, ev["event_id"], sec, t, pub_at, q, weights=w,
+                user_items=items, supplement_run_id=pid if items is not None else None,
+            )  # fmt: skip
             if out.publish.analysis_id:
                 ids.append(out.publish.analysis_id)
+        if items is not None:
+            outputs["analysis_ids"] += ids
         return "succeeded", {"analysis_ids": ids}
 
     def snapshot() -> tuple[str, dict[str, Any]]:

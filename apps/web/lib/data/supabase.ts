@@ -26,10 +26,12 @@ import type {
   Predictions,
   ReferenceQuotes,
   SecurityStateSnapshots,
+  UserSubmissions,
 } from "contracts";
 
 import { dispositions, decodeCursor, mask, PAGE_SIZE, window } from "../collection.ts";
 import type { CollectionQuery } from "../collection.ts";
+import type { SubmissionInput } from "../submissions.ts";
 
 import { snapshotExpired } from "../validity.ts";
 import type { Validity } from "../validity.ts";
@@ -43,6 +45,7 @@ import type {
   PredictionFilter,
   ReasoningView,
   RunRequest,
+  SupplementView,
   SecuritySummary,
   Viewer,
 } from "./types.ts";
@@ -91,6 +94,7 @@ export function supabaseSource(db: SupabaseClient): DataSource {
           .from("security_state_snapshots")
           .select("*")
           .eq("security_id", s.security_id)
+          .neq("trigger_type", "user_supplement") // a supplement snapshot is never the security's current state (DP 2.28)
           .order("analysis_as_of", { ascending: false })
           .limit(1),
       );
@@ -149,7 +153,8 @@ export function supabaseSource(db: SupabaseClient): DataSource {
     },
     async collection(securityId: string, q: CollectionQuery, runId?: string) {
       // collection_runs / collection_items are researcher+ (0007): a viewer sees no run
-      let rq = db.from("collection_runs").select("*").eq("security_id", securityId);
+      // user-submission runs (col_sub_…) are never a security's step-1 run (DP 2.27)
+      let rq = db.from("collection_runs").select("*").eq("security_id", securityId).not("collection_run_id", "like", "col\\_sub\\_%");
       if (runId) rq = rq.eq("collection_run_id", runId);
       const run = one<CollectionRuns>(await rq.order("window_to", { ascending: false }).order("started_at", { ascending: false }).limit(1));
       if (!run) return null;
@@ -220,6 +225,53 @@ export function supabaseSource(db: SupabaseClient): DataSource {
           items,
         },
       };
+    },
+    async submissions(securityId: string) {
+      return rows<UserSubmissions>(
+        await db.from("user_submissions").select("*").contains("security_ids", [securityId]).order("submitted_at", { ascending: false }).limit(50),
+      );
+    },
+    async submission(id: string) {
+      return one<UserSubmissions>(await db.from("user_submissions").select("*").eq("submission_id", id));
+    },
+    async submit(_viewer: Viewer, securityId: string, input: SubmissionInput) {
+      const r = await db.rpc("submit_user_submission", {
+        p_security_id: securityId,
+        p_input_kind: input.input_kind,
+        p_url: input.url ?? null,
+        p_text: input.text ?? null,
+        p_user_categories: input.user_categories,
+        p_user_note: input.user_note ?? null,
+      });
+      const x = one<{ submission_id: string; created: boolean; status: string }>(r);
+      if (!x) throw new DataError("failure", "no submission returned");
+      return x;
+    },
+    async requestSupplement(_viewer: Viewer, securityId: string, submissionIds: string[], force: boolean) {
+      const x = one<{ pipeline_run_id: string; created: boolean }>(
+        await db.rpc("request_supplement_run", { p_security_id: securityId, p_submission_ids: submissionIds, p_force: force }),
+      );
+      if (!x) throw new DataError("failure", "no run returned");
+      return x;
+    },
+    async supplement(runId: string): Promise<SupplementView | null> {
+      const run = one<PipelineRuns>(await db.from("pipeline_runs").select("*").eq("pipeline_run_id", runId).eq("mode", "supplement"));
+      if (!run) return null;
+      const submissions = run.submission_ids.length
+        ? rows<UserSubmissions>(await db.from("user_submissions").select("*").in("submission_id", run.submission_ids))
+        : [];
+      const afterA = one<EventAnalysisVersions>(
+        await db.from("event_analysis_versions").select("*").eq("model_versions->>supplement_run_id", runId).order("analysis_version", { ascending: false }).limit(1),
+      );
+      const beforeA = afterA?.supersedes_analysis_id
+        ? one<EventAnalysisVersions>(await db.from("event_analysis_versions").select("*").eq("analysis_id", afterA.supersedes_analysis_id))
+        : null;
+      const runIds = rows<{ run_id: string }>(await db.from("prediction_runs").select("run_id").eq("trigger_ref", runId)).map((r) => r.run_id);
+      const after = runIds.length ? rows<Predictions>(await db.from("predictions").select("*").in("run_id", runIds)) : [];
+      const base = run.base_run_id ? one<PipelineRuns>(await db.from("pipeline_runs").select("outputs").eq("pipeline_run_id", run.base_run_id)) : null;
+      const baseIds = ((base?.outputs as { prediction_ids?: string[] } | undefined)?.prediction_ids ?? []).slice(0, 20);
+      const before = baseIds.length ? rows<Predictions>(await db.from("predictions").select("*").in("prediction_id", baseIds)) : [];
+      return { run, submissions, before: { analysis: beforeA, predictions: before }, after: { analysis: afterA, predictions: after } };
     },
     async validity(ids: string[]) {
       if (ids.length === 0) return {};

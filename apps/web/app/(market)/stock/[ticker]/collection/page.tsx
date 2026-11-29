@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { attempt, Empty, Failed } from "@/components/States";
 import { StepBar } from "@/components/StepBar";
+import { SubmissionPanel } from "@/components/SubmissionPanel";
 import { BUCKETS, CATEGORIES, CATEGORY_LABEL, CHANNEL_LABEL, CHANNELS, DISPOSITION_LABEL, matrixOf, type CollectionQuery } from "@/lib/collection";
 import { etDateTime, etSeconds, label } from "@/lib/format";
 import { first, pageContext, type SearchParams } from "@/lib/page";
@@ -36,13 +37,14 @@ export default async function Collection({ params, searchParams }: { params: Pro
     if (v) f[k] = v.slice(0, 100);
   }
   const focus = first(sp.item);
-  const d = await stepData(db, viewer, s);
+  const [d, subs] = await Promise.all([stepData(db, viewer, s), db.submissions(s.security_id).catch(() => [])]);
   const head = (
     <>
       <h1>
         {s.ticker} <small className="muted">① 信息采集</small>
       </h1>
       <StepBar ticker={s.ticker} active="collection" d={d} />
+      <SubmissionPanel securityId={s.security_id} ticker={s.ticker} initial={subs} />
     </>
   );
   if (!d.canSeeCollection)

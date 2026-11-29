@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import type {
+  CollectionItems,
   EventAnalysisVersions,
   EventMilestones,
   Events,
@@ -21,6 +22,9 @@ import { caseFixture, reviewFixture } from "./fixture-dockets.ts";
 import { dealFixture } from "./fixture-events.ts";
 import { fvaFixture } from "./fixture-fva.ts";
 import { collectionFixture, reasoningFixture } from "./fixture-collection.ts";
+import { afterAnalysis, afterPredictions, createSubmission, terminalAt, viewSubmission } from "./fixture-submissions.ts";
+import type { SubRecord } from "./fixture-submissions.ts";
+import { continuable } from "../submissions.ts";
 import { page as collectionPage } from "../collection.ts";
 
 import { createOnboarding, detail, onboardingAction } from "./fixture-onboarding.ts";
@@ -32,6 +36,7 @@ import { DataError, ROLE_RANK, STEP_LABELS } from "./types.ts";
 import type {
   CandidateRow,
   CollectionView,
+  SupplementView,
   DataSource,
   ReasoningView,
   FvaView,
@@ -82,6 +87,8 @@ interface Store {
   ops: OpsStore;
   collections: Map<string, ReturnType<typeof collectionFixture>>; // security_id -> run + items (DP 2.26)
   reasoning: Map<string, ReasoningView>; // snapshot_id -> step 2 view
+  subs: Map<string, SubRecord>; // user submissions (DP 2.27-2.29)
+  subItems: CollectionItems[]; // their collection items (own runs, never in a security's step-1 counts)
 }
 
 function build(): Store {
@@ -193,6 +200,8 @@ function build(): Store {
     ops: buildOps(),
     collections,
     reasoning,
+    subs: new Map(),
+    subItems: [],
   };
 }
 
@@ -276,6 +285,77 @@ export function fixtureSource(now: () => number = Date.now, clock: string = FIXT
       const x = s.securities.find((v) => v.snapshot?.snapshot_id === snapshotId);
       if (!x?.snapshot) return null;
       return s.reasoning.get(snapshotId) ?? { snapshot: x.snapshot, analyses: [], refs: { evidence: {}, quotes: {}, items: {} } };
+    },
+    async submissions(securityId: string) {
+      return [...s.subs.values()]
+        .filter((r) => r.sub.security_ids.includes(securityId))
+        .map((r) => viewSubmission(r, now(), stepMs()))
+        .reverse();
+    },
+    async submission(id: string) {
+      const r = s.subs.get(id);
+      return r ? viewSubmission(r, now(), stepMs()) : null;
+    },
+    async submit(viewer, securityId, input) {
+      const c = s.collections.get(securityId);
+      if (!c) throw new DataError("invalid", "unknown or non-covered security");
+      return createSubmission(s.subs, c.items, s.subItems, viewer, securityId, input, now(), clock);
+    },
+    async requestSupplement(viewer, securityId, ids, force) {
+      const t = now();
+      if (ids.length === 0) throw new DataError("invalid", "submissions required");
+      for (const id of ids) {
+        const r = s.subs.get(id);
+        if (!r || !r.sub.security_ids.includes(securityId) || (r.sub.submitted_by !== viewer.userId && ROLE_RANK[viewer.role] < ROLE_RANK.researcher))
+          throw new DataError("invalid", "unknown submission");
+        const v = continuable(viewSubmission(r, t, stepMs()), force);
+        if (!v.ok) throw new DataError("invalid", `cannot continue with ${id}: ${v.why}`);
+      }
+      for (const e of s.runs.values()) {
+        const st = progress(e, t).run.status;
+        if (e.run.mode === "supplement" && e.run.requested_by === viewer.userId && e.run.security_ids.includes(securityId) && t - e.createdMs < 120_000 && st !== "failed" && st !== "cancelled")
+          return { pipeline_run_id: e.run.pipeline_run_id, created: false }; // one per user per security per 2 minutes (D-48)
+      }
+      const id = `pr_FIXTURE${String(s.runs.size + 1).padStart(4, "0")}`;
+      const run: PipelineRuns = {
+        pipeline_run_id: id,
+        security_ids: [securityId],
+        target_ids: ["regular_60m", "regular_60m_move"],
+        trigger_type: "user_supplement",
+        requested_by: viewer.userId,
+        mode: "supplement",
+        base_run_id: `pr_FIXTURE_BASE_${securityId}`,
+        submission_ids: ids,
+        as_of: new Date(t).toISOString(),
+        status: "queued",
+        reuse_policy: "force_recompute",
+        outputs: {},
+        sla_ms: 30000,
+        idempotency_key: `supplement|${securityId}|${viewer.userId}|${t}`,
+      };
+      s.runs.set(id, { run, createdMs: t, cancelledAtStep: null });
+      for (const sid of ids) s.subs.get(sid)!.sub.supplement_run_id = id;
+      return { pipeline_run_id: id, created: true };
+    },
+    async supplement(runId: string): Promise<SupplementView | null> {
+      const e = s.runs.get(runId);
+      if (!e || e.run.mode !== "supplement") return null;
+      const d = progress(e, now());
+      const sec = e.run.security_ids[0];
+      const subs = e.run.submission_ids.map((x) => s.subs.get(x)).filter((r): r is SubRecord => !!r && terminalAt(r, now(), stepMs())).map((r) => r.sub);
+      const snap = s.securities.find((x) => x.security_id === sec)?.snapshot;
+      const beforeA = (snap && s.reasoning.get(snap.snapshot_id)?.analyses[0]) || null;
+      const beforeP = s.predictions.filter((p) => p.security_id === sec && !p.supersedes_prediction_id && p.target_row_id.startsWith("tgt_regular_60m")).slice(0, 2);
+      const done = d.run.status === "succeeded" || d.run.status === "partial";
+      const titles = Object.fromEntries(subs.map((x) => [x.submission_id, s.subItems.find((i) => i.item_id === x.item_id)?.title ?? x.submission_id]));
+      return {
+        run: done ? { ...d.run, outputs: { ...d.run.outputs, base_run_id: e.run.base_run_id, submission_ids: e.run.submission_ids } } : d.run,
+        submissions: subs,
+        before: { analysis: beforeA, predictions: beforeP },
+        after: done
+          ? { analysis: beforeA ? afterAnalysis(beforeA, subs, titles, runId) : null, predictions: afterPredictions(beforeP, subs, runId) }
+          : { analysis: null, predictions: [] },
+      };
     },
     async validity(ids: string[]) {
       const all = displayStates(s.predictions, at);

@@ -93,7 +93,10 @@ export default async function Stock({ params, searchParams }: { params: Promise<
                   <td>
                     <DisplayState v={vs[p.prediction_id]} />
                   </td>
-                  <td>{p.predicted_class ? label(CLASS_LABEL, p.predicted_class) : p.abstain_reason ?? "幅度区间"}</td>
+                  <td>
+                    {p.predicted_class ? label(CLASS_LABEL, p.predicted_class) : p.abstain_reason ?? "幅度区间"}
+                    {p.sampling_rule === "user_supplement" && <span className="badge warn"> 含用户补充</span>}
+                  </td>
                 </tr>
               ))}
             </tbody>

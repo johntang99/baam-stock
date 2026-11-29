@@ -1,5 +1,38 @@
 # CHANGELOG
 
+## Phase 2 · 2.27–2.29 user submissions, verification and "继续分析" (AC-59–AC-61); contract-0.7.7 — 2026-11-29
+- **contract-0.7.7** (append-only): `data_sources.kind` gains `user_submission` (source `src_user_submission`).
+- Migration `0012_user_submissions.sql`:
+  - `submit_user_submission()` (idempotent, rate-limited);
+  - `request_supplement_run()` (base = the latest finished live run; one per user per security per 2 minutes);
+  - `supplement_visible()` and policies keeping supplement results private until their inputs are verified.
+- **2.27** `sr/submissions/`:
+  - multi-label category suggestions;
+  - verification with seven checks: link, MNPI screen, duplicate, domain, origin tracing, content, time;
+  - statuses verified_primary / media_level / unverified / duplicate / rejected_restricted / fetch_failed;
+  - `missed_by_system`;
+  - a guarded live fetcher.
+
+  The item is written to step 1 with `available_at` = submission time. The worker runs it as an `ingest_doc` job.
+- **2.28** Orchestrator mode `supplement`:
+  - incremental collection from the system watermark;
+  - its own snapshot;
+  - a new analysis version per event (supersedes the original), with user items in the trace (unverified only as gaps);
+  - `user_supplement` forecasts that are never primary.
+
+  The main line ignores supplement rows.
+- **2.29** On the ① page:
+  - "＋ 添加信息" (link or text, categories, note);
+  - verification progress and check details;
+  - "继续分析 →".
+
+  A new page `/stock/<T>/supplement/<run>` compares before and after. New APIs:
+  - `POST/GET /api/securities/{id}/submissions`
+  - `GET /api/submissions/{id}`
+  - `POST /api/pipeline-runs` with `mode: supplement`
+  - `GET /api/pipeline-runs/{id}/supplement`
+- Tests: `test_submissions.py` (8), web unit tests `submissions.test.ts`, e2e `submissions.spec.ts`. OQ-71.
+
 ## Phase 2 · 2.26 stock detail three-step view (AC-58) — 2026-11-29
 - The stock page has a three-step bar: 概览 · ① 信息采集 → ② 分析与推理 → ③ 预测. Step 1's numbers come straight from
   `collection_runs.counts`.

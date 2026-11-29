@@ -119,12 +119,14 @@ def evidence_watermark(
     item = conn.execute(
         """select max(ci.available_at) as wm from collection_items ci
              join collection_runs cr using (collection_run_id)
-            where cr.security_id = %s and ci.available_at <= %s and ci.disposition <> 'excluded_after_asof'""",
+            where cr.security_id = %s and ci.available_at <= %s and ci.disposition <> 'excluded_after_asof'
+              and cr.collection_run_id not like 'col\\_sub\\_%%'""",
         (security_id, a),
     ).fetchone()
     run = conn.execute(
         """select collection_run_id, window_to, counts, sources_polled from collection_runs
-            where security_id = %s and window_to <= %s order by window_to desc limit 1""",
+            where security_id = %s and window_to <= %s and collection_run_id not like 'col\\_sub\\_%%'
+            order by window_to desc limit 1""",
         (security_id, a),
     ).fetchone()
     issues: list[dict[str, Any]] = []
@@ -137,7 +139,8 @@ def evidence_watermark(
         return run["window_to"], issues, run["collection_run_id"]
     prev = conn.execute(
         """select evidence_watermark from security_state_snapshots
-            where security_id = %s and analysis_as_of <= %s order by analysis_as_of desc limit 1""",
+            where security_id = %s and analysis_as_of <= %s and trigger_type <> 'user_supplement'
+            order by analysis_as_of desc limit 1""",
         (security_id, a),
     ).fetchone()
     issues.append({"issue": "no_collection_run"})
@@ -146,8 +149,12 @@ def evidence_watermark(
     return datetime.combine(session_date, time(0, 0), tzinfo=ET).astimezone(a.tzinfo), issues, None
 
 
-def current_analyses(conn: Conn, security_id: str, as_of: datetime, since: datetime) -> list[dict[str, Any]]:
-    """Latest analysis per linked event, published by as_of, with analysis_as_of after `since` (OQ-44)."""
+def current_analyses(
+    conn: Conn, security_id: str, as_of: datetime, since: datetime, supplement_run_id: str | None = None
+) -> list[dict[str, Any]]:
+    """Latest analysis per linked event, published by as_of, with analysis_as_of after `since` (OQ-44).
+    Supplement analysis versions (DP 2.28) count only for their own supplement snapshot, never the main line; there
+    the run's own analysis counts even though it is stamped with the publish lag (it is an input of the same run)."""
     a = ensure_utc(as_of, "as_of").to_pydatetime()
     return list(
         conn.execute(
@@ -156,9 +163,18 @@ def current_analyses(conn: Conn, security_id: str, as_of: datetime, since: datet
                  from event_analysis_versions v
                  join event_security_links l on l.event_id = v.event_id and l.security_id = v.security_id
                  join events e on e.event_id = v.event_id
-                where v.security_id = %s and v.published_at <= %s and v.analysis_as_of > %s
+                where v.security_id = %s and v.analysis_as_of <= %s and v.analysis_as_of > %s
+                  and (v.published_at <= %s or v.model_versions ->> 'supplement_run_id' = %s)
+                  and (v.model_versions ->> 'supplement_run_id' is null or v.model_versions ->> 'supplement_run_id' = %s)
                 order by v.event_id, v.analysis_version desc""",
-            (security_id, a, ensure_utc(since, "since").to_pydatetime()),
+            (
+                security_id,
+                a,
+                ensure_utc(since, "since").to_pydatetime(),
+                a,
+                supplement_run_id,
+                supplement_run_id,
+            ),
         ).fetchall()
     )
 
@@ -166,7 +182,7 @@ def current_analyses(conn: Conn, security_id: str, as_of: datetime, since: datet
 def _previous_snapshot(conn: Conn, security_id: str, as_of: datetime) -> dict[str, Any] | None:
     return conn.execute(
         """select * from security_state_snapshots where security_id = %s and analysis_as_of < %s
-            order by analysis_as_of desc limit 1""",
+              and trigger_type <> 'user_supplement' order by analysis_as_of desc limit 1""",
         (security_id, ensure_utc(as_of, "as_of").to_pydatetime()),
     ).fetchone()
 
@@ -244,6 +260,9 @@ def build_snapshot(
     state = market_state(as_of.to_pydatetime(), session, latest_raw)
 
     key = dedupe_key(security_id, ev_wm, market_wm)
+    supplement = trigger.trigger_ref if trigger.trigger_type == "user_supplement" else None
+    if supplement:  # DP 2.28: a supplement run always gets its own snapshot, never merged into the main line
+        key += f"|user_supplement|{supplement}"
     found = conn.execute("select * from security_state_snapshots where dedupe_key = %s", (key,)).fetchone()
     if found is not None:
         return SnapshotResult(
@@ -268,7 +287,7 @@ def build_snapshot(
     # events in force since the previous regular close
     prev_session = cal.previous_open_session(session.session_date)
     since = prev_session.close_at or (as_of.to_pydatetime() - timedelta(days=1))
-    analyses = current_analyses(conn, security_id, as_of.to_pydatetime(), since)
+    analyses = current_analyses(conn, security_id, as_of.to_pydatetime(), since, supplement)
     sm = cfg["summary"]
     if analyses:
         latest = max(analyses, key=lambda r: r["analysis_as_of"])

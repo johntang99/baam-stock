@@ -88,6 +88,9 @@ class LiveContext:
         default_factory=dict
     )  # (security, slot time) -> context
     fva: bool = True  # rebuild forecast_vs_actual + rollups after publishing / settling (DP 2.24-2.25)
+    fetcher: Any = (
+        None  # sr.submissions.fetch.LinkFetcher for user submissions (DP 2.27); None -> live, guarded
+    )
 
 
 def refresh_after(conn: Conn, ctx: LiveContext, prediction_ids: list[str], now: datetime) -> None:
@@ -265,7 +268,7 @@ def make_handlers(ctx: LiveContext) -> dict[str, Callable[[Conn, Job, datetime],
         r = conn.execute(
             """select pipeline_run_id, security_ids, target_ids::text[] as target_ids, mode::text as mode, as_of,
                       status::text as status, trigger_type::text as trigger_type, requested_by,
-                      reuse_policy::text as reuse_policy
+                      reuse_policy::text as reuse_policy, base_run_id, submission_ids
                  from pipeline_runs where pipeline_run_id = %s""",
             (job.payload["pipeline_run_id"],),
         ).fetchone()
@@ -283,6 +286,8 @@ def make_handlers(ctx: LiveContext) -> dict[str, Callable[[Conn, Job, datetime],
             trigger_type=r["trigger_type"],
             requested_by=r["requested_by"],
             reuse_policy=r["reuse_policy"],
+            base_run_id=r["base_run_id"],
+            submission_ids=list(r["submission_ids"] or []) or None,
         )
         ctx.log.append({"job": "pipeline_step", "pipeline_run_id": res.pipeline_run_id, "status": res.status})
         if res.status == "failed":  # the worker retries with backoff; the next try resumes at the failed step
@@ -324,7 +329,22 @@ def make_handlers(ctx: LiveContext) -> dict[str, Callable[[Conn, Job, datetime],
                 (oid, f"onb|{oid}|{res.stage_after}|auto"),
             )
 
+    def ingest(conn: Conn, job: Job, now: datetime) -> None:
+        """`ingest_doc` with a `submission_id`: verify a user submission (DP 2.27, migration 0012)."""
+        from sr.submissions.fetch import HttpLinkFetcher
+        from sr.submissions.verify import verify_submission
+
+        sid = job.payload.get("submission_id")
+        if not sid:
+            raise ValueError("ingest_doc payload needs a submission_id")
+        if ctx.fetcher is None:
+            lim = load("submissions")["limits"]
+            ctx.fetcher = HttpLinkFetcher(float(lim["fetch_timeout_s"]), int(lim["max_fetch_bytes"]))
+        v = verify_submission(conn, sid, ctx.fetcher, now)
+        ctx.log.append({"job": "ingest_doc", "submission_id": sid, "status": v.status})
+
     return {
+        "ingest_doc": ingest,
         "onboarding_step": onboarding,
         "pipeline_step": pipeline,
         "build_snapshot": snapshot,
