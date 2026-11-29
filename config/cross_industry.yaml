@@ -1,0 +1,43 @@
+# Cross-industry reading of one event (DP 2.23; D-42; DC industry_templates.exposure_dimensions; AC-50; OQ-68).
+# The same event is read separately for every security by that company's industry template (in force at as_of):
+# template -> event category -> rule. A security whose template has no rule for the category gets `needs_review`
+# (never a copy of another industry's reading). Direction stays `unknown` unless a rule says otherwise
+# (S2: direction needs company disclosure and analysis, never a keyword guess).
+version: xind-0.1
+rules:
+  semiconductor:
+    policy_export:
+      kind: direct_exposure
+      exposure_dimension: export_controls
+      channel: revenue_exposure
+      exposure: "收入敞口：受管制产品对相关地区的销售"
+      horizon: pending_company_disclosure
+  bank:
+    policy_export:
+      kind: no_direct_exposure
+      exposure_dimension: credit
+      channel: no_direct_exposure
+      exposure: "无直接敞口：出口管制不直接作用于银行收入；间接渠道为对受管制企业的信贷（客户信用）"
+      horizon: pending_analysis
+    macro_rates:
+      kind: direct_exposure
+      exposure_dimension: interest_rates
+      channel: net_interest_income
+      exposure: "利率敞口：净利息收入与息差"
+      horizon: pending_analysis
+  biotech:
+    policy_export:
+      kind: no_direct_exposure
+      exposure_dimension: null
+      channel: no_direct_exposure
+      exposure: "无直接敞口：出口管制不涉及审批与专利"
+      horizon: pending_analysis
+default:
+  kind: needs_review
+  exposure_dimension: null
+  channel: needs_review
+  exposure: "该行业模板未定义此类事件的解读，需人工判断"
+  horizon: pending_analysis
+# Securities outside the pilot list that are read for every event of these categories (tests of the templates).
+# They are `inactive`: never in the first-release list, the monitor, predictions or scoring (D-03).
+test_securities: [sec_test_bank, sec_test_biotech]

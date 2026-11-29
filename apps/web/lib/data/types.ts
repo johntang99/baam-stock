@@ -20,6 +20,8 @@ import type {
   SecurityStateSnapshots,
 } from "contracts";
 
+import type { Validity } from "../validity.ts";
+
 export type Role = "viewer" | "researcher" | "reviewer" | "admin";
 export const ROLE_RANK: Record<Role, number> = { viewer: 1, researcher: 2, reviewer: 3, admin: 4 };
 
@@ -35,6 +37,7 @@ export interface SecuritySummary {
   legal_name: string;
   coverage_tier: string;
   snapshot: SecurityStateSnapshots | null;
+  snapshot_expired: boolean; // now > snapshot.valid_until (DP 2.22, D-41)
 }
 
 export interface PredictionDetail {
@@ -42,6 +45,7 @@ export interface PredictionDetail {
   run: PredictionRuns | null;
   target: PredictionTargets | null; // event question / condition (DP 2.17-2.18)
   settlements: PredictionSettlements[];
+  validity: Validity | null; // derived display_state (DC §3.7), null when not yet published
 }
 
 export interface EventRow {
@@ -134,6 +138,7 @@ export interface DataSource {
   security(ticker: string): Promise<SecuritySummary | null>;
   predictions(f: PredictionFilter): Promise<Predictions[]>;
   prediction(id: string): Promise<PredictionDetail | null>;
+  validity(ids: string[]): Promise<Record<string, Validity>>; // display_state per prediction (DP 2.22)
   events(f: EventFilter): Promise<EventRow[]>;
   event(id: string, version?: number): Promise<EventDetail | null>;
   requestRun(viewer: Viewer, req: RunRequest): Promise<{ pipeline_run_id: string; created: boolean }>;

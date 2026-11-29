@@ -1,0 +1,18 @@
+# Template test companies (DP 2.23; D-42; D-03; OQ-68). SYNTHETIC / 虚构: fictional companies with no ticker,
+# CIK or market data. coverage_tier = inactive, so they never enter the first-release list or scoring.
+version: testco-0.1
+companies:
+  - company_id: co_test_bank
+    security_id: sec_test_bank
+    legal_name: "测试银行（虚构）"
+    sector: Financials
+    industry: Banks
+    industry_template: bank
+    exchange: XNYS
+  - company_id: co_test_biotech
+    security_id: sec_test_biotech
+    legal_name: "测试生物医药（虚构）"
+    sector: Health Care
+    industry: Biotechnology
+    industry_template: biotech
+    exchange: XNAS

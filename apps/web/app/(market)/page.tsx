@@ -2,13 +2,15 @@ import Link from "next/link";
 
 import { QualityBadge } from "@/components/QualityBadge";
 import { RefreshButton } from "@/components/RefreshButton";
+import { ExpiredBadge } from "@/components/Validity";
 import { attempt, Empty, Failed } from "@/components/States";
 import { etTime, pct, pp } from "@/lib/format";
 import { pageContext, type SearchParams } from "@/lib/page";
 
 export const dynamic = "force-dynamic";
 
-// Monitoring page (DP 2.07; DC §6 GET /api/securities): one card per covered security, latest snapshot.
+// Monitoring page (DP 2.07, 2.22; DC §6 GET /api/securities): one card per covered security, latest snapshot,
+// its data quality (stale -> last valid time) and whether it is past valid_until (AC-49).
 export default async function Monitor({ searchParams }: { searchParams: SearchParams }) {
   const { db } = await pageContext(searchParams);
   const r = await attempt(() => db.listSecurities());
@@ -41,6 +43,7 @@ export default async function Monitor({ searchParams }: { searchParams: SearchPa
                     </p>
                     <div className="row">
                       <QualityBadge quality={sn.data_quality} lastValidAt={sn.last_valid_at} />
+                      {s.snapshot_expired && <ExpiredBadge validUntil={sn.valid_until} />}
                       <small className="muted">快照 {etTime(sn.analysis_as_of)}</small>
                       <RefreshButton securityId={s.security_id} />
                     </div>

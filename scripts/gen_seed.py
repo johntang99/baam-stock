@@ -192,7 +192,7 @@ def build() -> dict[str, str]:
 
     templates = (
         HEADER
-        + "-- industry_templates v1 (D-42)\n\n"
+        + f"-- industry_templates v{tpl['version']} (D-42)\n\n"
         + insert(
             "industry_templates",
             [

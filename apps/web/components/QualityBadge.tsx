@@ -1,6 +1,6 @@
 import { etTime, label, QUALITY_LABEL } from "@/lib/format";
 
-// Minimal quality marker; the full quality / validity view is DP 2.22.
+// Quality marker (DP 2.07, 2.22): stale / partial / failed show the last valid time (ET).
 export function QualityBadge({ quality, lastValidAt }: { quality: string; lastValidAt?: string | null }) {
   const cls = quality === "ok" ? "ok" : quality === "failed" ? "bad" : "warn";
   return (

@@ -22,6 +22,8 @@ import type {
   SecurityStateSnapshots,
 } from "contracts";
 
+import { snapshotExpired } from "../validity.ts";
+import type { Validity } from "../validity.ts";
 import { DataError } from "./types.ts";
 import type {
   CandidateDecision,
@@ -88,6 +90,7 @@ export function supabaseSource(db: SupabaseClient): DataSource {
         legal_name: cos.find((c) => c.company_id === s.company_id)?.legal_name ?? "",
         coverage_tier: s.coverage_tier,
         snapshot: snap,
+        snapshot_expired: snapshotExpired(snap, Date.now()),
       });
     }
     return out.sort((a, b) => a.coverage_tier.localeCompare(b.coverage_tier) * -1 || a.ticker.localeCompare(b.ticker));
@@ -115,7 +118,17 @@ export function supabaseSource(db: SupabaseClient): DataSource {
       const settlements = rows<PredictionSettlements>(
         await db.from("prediction_settlements").select("*").eq("prediction_id", id).order("settlement_version"),
       );
-      return { prediction: p, run, target, settlements };
+      const v = one<Validity>(
+        await db.from("prediction_display_state").select("display_state, superseded_by").eq("prediction_id", id),
+      );
+      return { prediction: p, run, target, settlements, validity: v };
+    },
+    async validity(ids: string[]) {
+      if (ids.length === 0) return {};
+      const r = rows<Validity & { prediction_id: string }>(
+        await db.from("prediction_display_state").select("prediction_id, display_state, superseded_by").in("prediction_id", ids),
+      );
+      return Object.fromEntries(r.map(({ prediction_id, ...v }) => [prediction_id, v]));
     },
     async events(f: EventFilter) {
       let q = db.from("events").select("*").order("first_seen_at", { ascending: false }).limit(100);

@@ -4,12 +4,13 @@ import { notFound } from "next/navigation";
 import { QualityBadge } from "@/components/QualityBadge";
 import { RunButton } from "@/components/RunButton";
 import { attempt, Empty, Failed } from "@/components/States";
+import { DisplayState, ExpiredBadge, rowClass } from "@/components/Validity";
 import { CLASS_LABEL, etDateTime, label, pct, pp, STATUS_LABEL, TARGET_LABEL } from "@/lib/format";
 import { pageContext, type SearchParams } from "@/lib/page";
 
 export const dynamic = "force-dynamic";
 
-// Stock detail (DP 2.07): snapshot, latest predictions, events; the "运行" button starts a live run (DP 2.08).
+// Stock detail (DP 2.07, 2.22): snapshot (quality, expiry), latest predictions, events; the "运行" button starts a live run (DP 2.08).
 export default async function Stock({ params, searchParams }: { params: Promise<{ ticker: string }>; searchParams: SearchParams }) {
   const { ticker } = await params;
   const { db } = await pageContext(searchParams);
@@ -22,6 +23,7 @@ export default async function Stock({ params, searchParams }: { params: Promise<
     attempt(() => db.events({ security_id: s.security_id })),
   ]);
   const sn = s.snapshot;
+  const vs = pr.ok ? await db.validity(pr.data.map((p) => p.prediction_id)).catch(() => ({}) as Record<string, never>) : {};
   return (
     <main>
       <div className="row">
@@ -43,7 +45,8 @@ export default async function Stock({ params, searchParams }: { params: Promise<
             <dd>{sn.explanation_summary}</dd>
             <dt>数据</dt>
             <dd>
-              <QualityBadge quality={sn.data_quality} lastValidAt={sn.last_valid_at} />
+              <QualityBadge quality={sn.data_quality} lastValidAt={sn.last_valid_at} />{" "}
+              {s.snapshot_expired && <ExpiredBadge validUntil={sn.valid_until} />}
             </dd>
             <dt>快照时点</dt>
             <dd>
@@ -67,17 +70,21 @@ export default async function Stock({ params, searchParams }: { params: Promise<
                 <th>目标</th>
                 <th>发布</th>
                 <th>状态</th>
+                <th>显示</th>
                 <th>判断</th>
               </tr>
             </thead>
             <tbody>
               {pr.data.map((p) => (
-                <tr key={p.prediction_id}>
+                <tr key={p.prediction_id} className={rowClass(vs[p.prediction_id])} data-testid={`row-${p.prediction_id}`}>
                   <td>
                     <Link href={`/predictions/${p.prediction_id}`}>{label(TARGET_LABEL, p.target_row_id)}</Link>
                   </td>
                   <td>{etDateTime(p.published_at ?? null)}</td>
                   <td>{label(STATUS_LABEL, p.status)}</td>
+                  <td>
+                    <DisplayState v={vs[p.prediction_id]} />
+                  </td>
                   <td>{p.predicted_class ? label(CLASS_LABEL, p.predicted_class) : p.abstain_reason ?? "幅度区间"}</td>
                 </tr>
               ))}

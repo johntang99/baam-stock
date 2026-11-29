@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## Phase 2 · 2.22–2.23 quality / validity views, industry templates and cross-industry policy reading (AC-49 P2, AC-50) — 2026-11-29
+- **2.22** Monitor cards show stale data with the last valid time (ET) and mark snapshots past `valid_until` as
+  "已过期". The predictions list, stock detail and prediction detail show the derived display state:
+  - superseded predictions are greyed out, with a link to the new version;
+  - expired ones show "已过期，待结算";
+  - settled ones show "已结算".
+- `apps/web/lib/validity.ts` mirrors the SQL views, served through `DataSource.validity()`. Migration
+  `0011_validity_grants.sql` lets signed-in roles read the 0005 views (RLS still applies). New e2e test
+  `validity.spec.ts`, with screenshots.
+- **2.23** `industry_templates` v2: event types for bank / biotech / generic and generic metrics (closes OQ-09).
+- `config/cross_industry.yaml` + `sr/events/cross_industry.py`: each security reads an event through its own
+  template. For export controls, semiconductor gets "收入敞口" and bank gets "无直接敞口".
+- Synthetic inactive test companies (`config/test_companies.yaml`) never enter the first-release list or scoring. OQ-68.
+
 ## Phase 2 · 2.19–2.21 macro, court dockets, Form 4, expectation chain (AC-46–AC-48); contract-0.7.6 — 2026-11-28
 - **contract-0.7.6** (append-only, migration `0010_sources_p2.sql`): `macro_releases`, `insider_transactions`,
   `docket_entries`, `expectation_snapshots` become tables (fields unchanged); new `milestone_candidates` with

@@ -156,3 +156,19 @@ def test_abstained_prediction_expires(conn) -> None:  # type: ignore[no-untyped-
 def test_views_respect_rls(conn, view: str) -> None:  # type: ignore[no-untyped-def]
     r = conn.execute("select reloptions from pg_class where relname = %s", (view,)).fetchone()
     assert "security_invoker=true" in (r["reloptions"] or [])
+
+
+def test_display_state_readable_by_role_through_rls(conn) -> None:  # type: ignore[no-untyped-def]
+    """DP 2.22 / migration 0011: the web roles can read the views; predictions RLS still filters the rows."""
+    from tests.test_page_runs import as_user
+
+    setup_models(conn)
+    a = make_prediction(conn, 1)  # internal_shadow tier
+    q = "select prediction_id from prediction_display_state_at(%s)"
+    with as_user(conn, "u-r", "researcher"):
+        assert [r["prediction_id"] for r in conn.execute(q, (P + timedelta(minutes=5),))] == [a]
+        conn.execute("select * from prediction_display_state").fetchall()
+        conn.execute("select * from security_snapshot_current").fetchall()
+    with as_user(conn, "u-v", "viewer"):
+        # the shadow tier is hidden from viewers
+        assert conn.execute(q, (P + timedelta(minutes=5),)).fetchall() == []

@@ -31,7 +31,11 @@ async function supabaseClient() {
 }
 
 export async function getData(scenario?: unknown): Promise<DataSource> {
-  if (isFixture()) return wrap(fixtureSource(), timeoutMs(), parseScenario(scenario));
+  if (isFixture()) {
+    const jar = await cookies();
+    const clock = jar.get("fixture_now")?.value ?? process.env.FIXTURE_NOW;
+    return wrap(fixtureSource(Date.now, clock && !Number.isNaN(Date.parse(clock)) ? clock : undefined), timeoutMs(), parseScenario(scenario));
+  }
   const { supabaseSource } = await import("./supabase.ts");
   return wrap(supabaseSource(await supabaseClient()), timeoutMs());
 }

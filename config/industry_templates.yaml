@@ -1,5 +1,7 @@
-# D-42 / DC §3.1 industry_templates v1. bank/biotech are config + tests only (not in first-release list, D-03).
-version: 1
+# D-42 / DC §3.1 industry_templates. bank/biotech are config + tests only (not in first-release list, D-03).
+# v2 (DP 2.23, OQ-68): event_types_enabled filled for bank / biotech / generic (OQ-09), generic default metrics.
+# How one event category is read per template lives in config/cross_industry.yaml.
+version: 2
 templates:
   semiconductor:
     key_metrics_default: [revenue, gross_margin_pct, datacenter_revenue, inventory_days]
@@ -8,16 +10,16 @@ templates:
     exposure_dimensions: [export_controls, customer_concentration]
   bank:
     key_metrics_default: [net_interest_income, nim_pct, cet1_ratio, provision_for_credit_losses]
-    event_types_enabled: []      # OQ-09: filled in Phase 2 (P2-17)
+    event_types_enabled: [earnings_guidance, macro_rates, capital_estimates, litigation_regulatory, executive_change, accounting_audit, m_and_a, policy_export, trading_structure]
     official_sources_default: {filings: [sec_edgar], company: [company_ir], regulators: [fed, fdic, occ]}
     exposure_dimensions: [interest_rates, capital_rules, credit]
   biotech:
     key_metrics_default: [pipeline_milestones, cash_runway_quarters, pdufa_dates]
-    event_types_enabled: []      # OQ-09
+    event_types_enabled: [earnings_guidance, license_policy, product_supply, litigation_regulatory, executive_change, accounting_audit, m_and_a, investment_contract, capital_estimates, policy_export, trading_structure]
     official_sources_default: {filings: [sec_edgar], company: [company_ir], regulators: [fda, clinicaltrials_gov]}
     exposure_dimensions: [approvals, patents]
   generic:
-    key_metrics_default: []      # OQ-09
-    event_types_enabled: []      # OQ-09
+    key_metrics_default: [revenue, operating_income, eps_diluted]
+    event_types_enabled: [earnings_guidance, executive_change, accounting_audit, m_and_a, litigation_regulatory, capital_estimates, trading_structure, macro_rates]
     official_sources_default: {filings: [sec_edgar], company: [company_ir]}
     exposure_dimensions: []

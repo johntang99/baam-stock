@@ -14,6 +14,7 @@ from typing import Any
 
 from sr.config import load
 from sr.db import Conn
+from sr.events.cross_industry import impact_record, reading, template_test_readings
 from sr.events.identity import policy_key
 from sr.events.merge import EvidenceIn, Link, attach_evidence, set_progress_status
 from sr.events.milestones import ensure_milestone
@@ -126,18 +127,32 @@ def process_policy_document(
     if rec.get("type") == "Rule" and not eff:
         gaps.append("effective_date_missing")
 
-    published = []
+    # Each security is read through its own industry template (DP 2.23, D-42): the linked securities, then the
+    # template test companies (inactive, never scored) whose template enables this category.
+    readings: list[tuple[str, list[dict[str, Any]]]] = []
     for lk in links.values():
-        impact = [
-            {
+        rd = reading(conn, lk.security_id, tpl["category"], asof)
+        if rd is None:  # no profile in force: keep the topic wording, flag it
+            imp = {
                 "fact": claim,
                 "exposure": lk.exposure_note,
                 "channel": tpl["category"],
+                "relation": lk.relation,
                 "direction": "unknown",
                 "horizon": "pending_company_disclosure",
                 "evidence_ids": [m.evidence_id],
+                "interpretation": "needs_review",
             }
-        ]
+        else:
+            imp = impact_record(rd, claim, [m.evidence_id], lk.relation, lk.exposure_note)
+        readings.append((lk.security_id, [imp]))
+    if links:
+        for rd in template_test_readings(conn, tpl["category"], asof):
+            if rd.security_id not in links:
+                readings.append((rd.security_id, [impact_record(rd, claim, [m.evidence_id])]))
+
+    published = []
+    for security_id, impact in readings:
         payload: dict[str, Any] = {
             "analysis_kind": "flash",
             "evidence_ids": [m.evidence_id],
@@ -177,14 +192,19 @@ def process_policy_document(
                 "stock_reaction": stock_reaction(tpl["category"], market_inputs_ready=False),
             },
             "rule_version": load("policy_templates")["version"],
-            "model_versions": {"template": tname, "topics": topics},
+            "model_versions": {
+                "template": tname,
+                "topics": topics,
+                "cross_industry": load("cross_industry")["version"],
+                "industry_template": impact[0].get("industry_template"),
+            },
         }
 
         def _payload(_snap: object, p: dict[str, Any] = payload) -> dict[str, Any]:
             return p
 
         published.append(
-            publish_analysis(conn, m.event_id, lk.security_id, analysis_as_of, _payload, published_at)
+            publish_analysis(conn, m.event_id, security_id, analysis_as_of, _payload, published_at)
         )
     return PolicyOutcome(
         m.event_id, tname, topics, list(links.values()), milestones, published, progress, gaps

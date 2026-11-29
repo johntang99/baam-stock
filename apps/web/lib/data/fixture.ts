@@ -24,6 +24,7 @@ import { createOnboarding, detail, onboardingAction } from "./fixture-onboarding
 import { ack, buildOps, requeue } from "./fixture-ops.ts";
 import type { OpsStore } from "./fixture-ops.ts";
 import type { OnbStore } from "./fixture-onboarding.ts";
+import { displayStates, snapshotExpired } from "../validity.ts";
 import { DataError, ROLE_RANK, STEP_LABELS } from "./types.ts";
 import type {
   CandidateRow,
@@ -84,9 +85,18 @@ function build(): Store {
   const securities: SecuritySummary[] = PILOT.map((p) => {
     const k = p.ticker.toLowerCase();
     const stale = p.quality === "stale";
+    // AVGO's latest snapshot is an older one past its valid_until at the fixture clock (DP 2.22: "已过期")
+    const old = p.ticker === "AVGO";
     const snapshot: SecurityStateSnapshots = {
       ...snap0,
-      snapshot_id: `snap_${k}_20261201_1520`,
+      ...(old
+        ? {
+            analysis_as_of: "2026-12-01T15:05:00.000Z",
+            published_at: "2026-12-01T15:05:00.600Z",
+            valid_until: "2026-12-01T15:15:00.000Z",
+          }
+        : {}),
+      snapshot_id: `snap_${k}_20261201_${old ? "1505" : "1520"}`,
       security_id: `sec_${k}`,
       benchmark_version_id: `bmv_semis_peer_ex_${k}_v1`,
       day_return_pct: p.day,
@@ -98,7 +108,7 @@ function build(): Store {
         : p.quality === "partial"
           ? [{ issue: "benchmark_unavailable" }]
           : [],
-      last_valid_at: stale ? "2026-12-01T15:10:00.600Z" : snap0.last_valid_at,
+      last_valid_at: stale ? "2026-12-01T15:10:00.600Z" : old ? "2026-12-01T15:00:00.600Z" : snap0.last_valid_at,
       // same wording as config/snapshot.yaml summary templates
       explanation_summary:
         p.quality === "partial"
@@ -106,7 +116,7 @@ function build(): Store {
           : `监测来源范围内暂未发现新催化剂；相对 ${p.rel > 0 ? "+" : ""}${p.rel.toFixed(2)}pp 未找到专属原因。`,
       dedupe_key: `sec_${k}|2026-12-01T15:18:44Z|2026-12-01T15:19:59Z`,
     };
-    return { security_id: `sec_${k}`, ticker: p.ticker, legal_name: p.legal_name, coverage_tier: "pilot", snapshot };
+    return { security_id: `sec_${k}`, ticker: p.ticker, legal_name: p.legal_name, coverage_tier: "pilot", snapshot, snapshot_expired: false };
   });
   const predictions: Predictions[] = [];
   for (const p of PILOT) {
@@ -120,6 +130,29 @@ function build(): Store {
       });
     }
   }
+  // DP 2.22 fixtures: a revised AMD forecast (the original is superseded) and an older MU forecast past its
+  // valid_until that has not been settled yet (expired). SYNTHETIC.
+  // (the examples are settled; these three are still open, so their state comes from revision / valid_until)
+  const amd = predictions.find((x) => x.prediction_id === "pred_amd_20261201_1520_60m")!;
+  amd.status = "published";
+  predictions.push({
+    ...amd,
+    prediction_id: "pred_amd_20261201_1521_60m_r2",
+    supersedes_prediction_id: amd.prediction_id,
+    is_primary: false,
+    published_at: "2026-12-01T15:21:00.800Z",
+    valid_until: "2026-12-01T16:21:02.000Z",
+    probabilities: { outperform: 0.24, flat: 0.41, underperform: 0.35 },
+  } as Predictions);
+  predictions.push({
+    ...p60,
+    prediction_id: "pred_mu_20261201_1410_60m",
+    run_id: "run_mu_20261201_1410",
+    security_id: "sec_mu",
+    status: "published",
+    published_at: "2026-12-01T14:10:00.800Z",
+    valid_until: "2026-12-01T15:10:02.000Z",
+  } as Predictions);
   predictions.push(pevent);
   const deal = dealFixture();
   const lit = caseFixture();
@@ -189,16 +222,27 @@ function progress(entry: { run: PipelineRuns; createdMs: number; cancelledAtStep
   return { run, steps };
 }
 
-export function fixtureSource(now: () => number = Date.now): DataSource {
+// The fixture data is dated 2026-12-01, so validity is judged at a fixed synthetic clock, not the real time
+// (overridable with the fixture_now cookie / FIXTURE_NOW).
+export const FIXTURE_NOW = "2026-12-01T15:22:00.000Z";
+
+export function fixtureSource(now: () => number = Date.now, clock: string = FIXTURE_NOW): DataSource {
   const s = store();
+  const at = Date.parse(clock);
+  const withExpiry = (x: SecuritySummary): SecuritySummary => ({ ...x, snapshot_expired: snapshotExpired(x.snapshot, at) });
   return {
     kind: "fixture",
     synthetic: true,
     async listSecurities() {
-      return s.securities;
+      return s.securities.map(withExpiry);
     },
     async security(ticker: string) {
-      return s.securities.find((x) => x.ticker.toLowerCase() === ticker.toLowerCase()) ?? null;
+      const x = s.securities.find((v) => v.ticker.toLowerCase() === ticker.toLowerCase());
+      return x ? withExpiry(x) : null;
+    },
+    async validity(ids: string[]) {
+      const all = displayStates(s.predictions, at);
+      return Object.fromEntries(ids.filter((i) => all.has(i)).map((i) => [i, all.get(i)!]));
     },
     async predictions(f: PredictionFilter) {
       return s.predictions
@@ -211,7 +255,8 @@ export function fixtureSource(now: () => number = Date.now): DataSource {
       const p = s.predictions.find((x) => x.prediction_id === id);
       if (!p) return null;
       const target = s.targets.find((t) => t.target_row_id === p.target_row_id) ?? null;
-      return { prediction: p, run: null, target, settlements: s.settlements.filter((x) => x.prediction_id === id) };
+      const validity = displayStates(s.predictions, at).get(id) ?? null;
+      return { prediction: p, run: null, target, settlements: s.settlements.filter((x) => x.prediction_id === id), validity };
     },
     async events(f: EventFilter): Promise<EventRow[]> {
       return s.events

@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { attempt, Failed } from "@/components/States";
+import { DisplayState } from "@/components/Validity";
 import { CLASS_LABEL, etDateTime, label, pp, STATUS_LABEL, TARGET_LABEL, TRACK_LABEL } from "@/lib/format";
 import { pageContext, type SearchParams } from "@/lib/page";
 
@@ -19,7 +21,7 @@ export default async function PredictionPage({
   const r = await attempt(() => db.prediction(prediction_id));
   if (!r.ok) return <Failed error={r.error} retry={`/predictions/${prediction_id}`} />;
   if (!r.data) notFound();
-  const { prediction: p, target: t, settlements } = r.data;
+  const { prediction: p, target: t, settlements, validity: v } = r.data;
   const probs = (p.probabilities ?? null) as Record<string, number> | null;
   const scenarios = (p.scenarios ?? null) as { outcome: string; label: string }[] | null;
   const cond = (t?.condition ?? null) as { condition_outcome?: string; trigger_deadline_at?: string; inner_target_id?: string } | null;
@@ -28,8 +30,27 @@ export default async function PredictionPage({
       <h1>
         {TARGET_LABEL[p.target_row_id] ?? (t ? `${label(TRACK_LABEL, t.track)} · ${label(TARGET_LABEL, t.target_id)}` : p.target_row_id)} <small className="muted">{p.prediction_id}</small>
       </h1>
-      <section className="card">
+      {v?.display_state === "superseded" && v.superseded_by && (
+        <p className="banner" data-testid="superseded-banner">
+          此预测已被新版替代（只读保留，不参与当前显示）。<Link href={`/predictions/${v.superseded_by}`}>查看新版 {v.superseded_by} →</Link>
+        </p>
+      )}
+      {v?.display_state === "expired" && (
+        <p className="banner warn" data-testid="expired-banner">
+          已过有效期（{etDateTime(p.valid_until ?? null)}），等待结算。
+        </p>
+      )}
+      {p.supersedes_prediction_id && (
+        <p className="muted" data-testid="supersedes-note">
+          修订自 <Link href={`/predictions/${p.supersedes_prediction_id}`}>{p.supersedes_prediction_id}</Link>
+        </p>
+      )}
+      <section className={v?.display_state === "superseded" ? "card superseded" : "card"}>
         <dl className="kv">
+          <dt>显示</dt>
+          <dd>
+            <DisplayState v={v} />
+          </dd>
           <dt>证券</dt>
           <dd>{p.security_id}</dd>
           <dt>状态</dt>
