@@ -1,0 +1,146 @@
+// Fixture deal event for DP 2.17-2.18 (AC-44, AC-45). SYNTHETIC / 虚构: a fictional acquisition by NVIDIA of a
+// fictional target. The regulator has approved it but it has not closed, so the page must show approval and
+// closing as two separate milestones; one event-outcome question and one conditional forecast hang off it.
+import type { EventMilestones, Events, EventSecurityLinks, PredictionSettlements, Predictions, PredictionTargets } from "contracts";
+
+const SV = "contract-0.7.5" as const;
+export const DEAL_EVENT_ID = "evt_fixture_deal_001";
+const DEADLINE = "2027-01-01T04:59:00.000Z"; // 2026-12-31 23:59 ET
+const LOCKED_SCENARIO = {
+  target_definition_version: "td-0.2",
+  quote_rule_version: "qr-0.1",
+  benchmark_version_id: "bmv_semis_peer_ex_nvda_v1",
+  calendar_version: "cal-2026.11",
+  model_version_id: "scenario_only",
+  calibration_version: null,
+  schema_version: SV,
+  sigma_model_version: null,
+  sigma_hat_pp: null,
+  threshold_k: null,
+  threshold_pp: null,
+  feature_set_version: "fs-0.2",
+};
+
+export function dealFixture(): {
+  event: Events;
+  links: EventSecurityLinks[];
+  milestones: EventMilestones[];
+  targets: PredictionTargets[];
+  predictions: Predictions[];
+  settlements: PredictionSettlements[];
+} {
+  const event: Events = {
+    schema_version: SV,
+    event_id: DEAL_EVENT_ID,
+    category: "m_and_a",
+    identity_key: "deal:co_nvda:co_fictional_target:2026-03-01",
+    progress_status: "pending",
+    evidence_status: "primary_confirmed",
+    analysis_status: "partial",
+    row_version: 4,
+    first_seen_at: "2026-03-01T12:01:00.000Z",
+  };
+  const ms = (id: string, t: EventMilestones["milestone_type"], status: EventMilestones["status"], at: string, body?: string): EventMilestones => ({
+    schema_version: SV,
+    milestone_id: id,
+    event_id: DEAL_EVENT_ID,
+    milestone_type: t,
+    decision_body: body ?? null,
+    expected_at: status === "occurred" ? null : at,
+    actual_at: status === "occurred" ? at : null,
+    status,
+    evidence_ids: status === "occurred" ? [`evd_fixture_${id}`] : [],
+  });
+  const milestones = [
+    ms("ms_fixture_signed", "agreement_signed", "occurred", "2026-03-01T12:00:00.000Z"),
+    ms("ms_fixture_clearance", "regulatory_clearance", "occurred", "2026-12-05T15:00:00.000Z", "监管机构（虚构）"),
+    ms("ms_fixture_closing", "closing", "scheduled", "2026-12-18T21:00:00.000Z"),
+  ];
+  const targets: PredictionTargets[] = [
+    {
+      schema_version: SV,
+      target_row_id: "tgt_evt_fixture_deal_close_v1",
+      target_id: "event_outcome",
+      target_definition_version: "td-0.2",
+      track: "event_outcome",
+      classes: ["closing_confirmed", "termination_confirmed", "no_confirmation"],
+      output_kind: "scenarios",
+      window_rule: { type: "event_deadline", grace_min: 60 },
+      event_id: DEAL_EVENT_ID,
+      question: "截止 2026-12-31 23:59 ET 前是否完成交割（虚构）",
+      deadline_at: DEADLINE,
+      deadline_tz: "America/New_York",
+      confirm_sources: ["company_8k", "regulator_release", "court_order"],
+      outcome_resolution: { resolving_milestones: ["closing", "termination"], min_confirmations: 1 },
+      no_result_rule: "截止时未出现任何解决里程碑 → no_confirmation（不是 unsettleable）；来源不可核实 → unsettleable",
+      invalid_rules_version: "inv-0.1",
+    } as PredictionTargets,
+    {
+      schema_version: SV,
+      target_row_id: "tgt_cond_fixture_deal_terminated_v1",
+      target_id: "regular_to_close",
+      target_definition_version: "td-0.2",
+      track: "conditional_scenario",
+      classes: ["outperform", "flat", "underperform"],
+      threshold_rule: { type: "vol_scaled", k: 0.25, sigma_model: "sigma-0.1", on_missing_sigma: "abstain" },
+      output_kind: "class_probs",
+      window_rule: { start: "first_sync_qualifying_after_trigger", end: "official_close" },
+      min_remaining_min: 15,
+      event_id: DEAL_EVENT_ID,
+      condition: {
+        condition_event_id: DEAL_EVENT_ID,
+        condition_outcome: "termination_confirmed",
+        trigger_deadline_at: "2026-12-20T04:59:00+00:00",
+        quote_rule_after_trigger: "触发后首个同步合格报价起算",
+        inner_target_id: "regular_to_close",
+      },
+      invalid_rules_version: "inv-0.1",
+    } as PredictionTargets,
+  ];
+  const base = {
+    schema_version: SV,
+    run_id: "run_nvda_fixture_deal",
+    security_id: "sec_nvda",
+    event_id: DEAL_EVENT_ID,
+    is_primary: false,
+    published_at: "2026-12-05T15:10:00.000Z",
+    t0_benchmark_quote_ids: [],
+  };
+  const predictions: Predictions[] = [
+    {
+      ...base,
+      prediction_id: "pred_fixture_deal_close",
+      target_row_id: "tgt_evt_fixture_deal_close_v1",
+      status: "published",
+      probabilities: null,
+      display_tier: "scenario_only",
+      abstain_reason: "model_not_validated",
+      sampling_rule: "event_first",
+      scenarios: [
+        { outcome: "closing_confirmed", label: "截止前公开确认完成交割" },
+        { outcome: "termination_confirmed", label: "截止前公开确认终止" },
+        { outcome: "no_confirmation", label: "截止前无公开确认" },
+      ],
+      valid_until: DEADLINE,
+      locked: LOCKED_SCENARIO,
+    } as Predictions,
+    {
+      ...base,
+      prediction_id: "pred_fixture_deal_terminated",
+      target_row_id: "tgt_cond_fixture_deal_terminated_v1",
+      status: "awaiting_trigger",
+      probabilities: { outperform: 0.22, flat: 0.31, underperform: 0.47 },
+      predicted_class: "underperform",
+      sigma_hat_pp: 1.4,
+      threshold_pp: 0.35,
+      display_tier: "internal_shadow",
+      sampling_rule: "on_demand",
+      valid_until: "2026-12-20T04:59:00.000Z",
+      locked: { ...LOCKED_SCENARIO, model_version_id: "mdl_fixture_event_v1", calibration_version: "cal-iso-0.1", sigma_model_version: "sigma-0.1", sigma_hat_pp: 1.4, threshold_k: 0.25, threshold_pp: 0.35 },
+    } as Predictions,
+  ];
+  const links: EventSecurityLinks[] = [
+    { schema_version: SV, event_id: DEAL_EVENT_ID, security_id: "sec_nvda", relation: "acquirer", exposure_note: "收购方（虚构交易）" } as EventSecurityLinks,
+  ];
+  return { event, links, milestones, targets, predictions, settlements: [] };
+}

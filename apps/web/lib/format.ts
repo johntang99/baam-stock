@@ -47,9 +47,59 @@ export const STATUS_LABEL: Record<string, string> = {
   abstained: "弃预测",
   unsettleable: "无法结算",
   awaiting_settlement: "待结算",
+  awaiting_trigger: "等待触发",
+  not_triggered: "未触发（不计命中率）",
   dead: "死信",
 };
-export const CLASS_LABEL: Record<string, string> = { outperform: "跑赢", flat: "持平", underperform: "跑输" };
+export const CLASS_LABEL: Record<string, string> = {
+  outperform: "跑赢",
+  flat: "持平",
+  underperform: "跑输",
+  closing_confirmed: "确认完成交割",
+  termination_confirmed: "确认终止",
+  license_confirmed: "确认获得许可",
+  denial_confirmed: "确认被拒",
+  no_confirmation: "截止前无公开确认",
+};
+
+// DC §3.4 event_milestones.milestone_type. An approval and a closing are different milestones (AC-44).
+export const MILESTONE_LABEL: Record<string, string> = {
+  agreement_signed: "签署协议",
+  shareholder_vote: "股东投票",
+  regulatory_filing: "提交监管申报",
+  regulatory_clearance: "已获监管批准",
+  closing: "完成交割",
+  termination: "交易终止",
+  complaint_filed: "起诉",
+  hearing: "听证",
+  order: "法院命令",
+  verdict: "判决",
+  appeal: "上诉",
+  settlement: "和解",
+  official_statement: "官方表态",
+  proposed_rule: "规则草案",
+  comment_period_end: "征求意见截止",
+  rule_published: "规则发布",
+  rule_effective: "规则生效",
+  enforcement_action: "执法行动",
+  license_applied: "申请许可",
+  license_granted: "获得许可",
+  license_denied: "许可被拒",
+  shipment_confirmed: "确认出货",
+  board_announcement: "董事会公告",
+  guidance_update: "指引更新",
+};
+export const MILESTONE_STATUS_LABEL: Record<string, string> = {
+  scheduled: "预计",
+  occurred: "已发生",
+  delayed: "推迟",
+  cancelled: "取消",
+};
+export const TRACK_LABEL: Record<string, string> = {
+  stock_reaction: "股价反应",
+  event_outcome: "事件结果",
+  conditional_scenario: "条件预测",
+};
 export const TARGET_LABEL: Record<string, string> = {
   tgt_regular_60m_v1: "60 分钟方向",
   tgt_regular_60m_move_v1: "60 分钟幅度",
@@ -59,6 +109,7 @@ export const TARGET_LABEL: Record<string, string> = {
   regular_60m_move: "60 分钟幅度",
   regular_to_close: "至收盘",
   next_regular_session: "下一交易时段",
+  event_outcome: "事件结果",
 };
 
 export const label = (m: Record<string, string>, k: string | null | undefined): string => (k ? (m[k] ?? k) : "—");

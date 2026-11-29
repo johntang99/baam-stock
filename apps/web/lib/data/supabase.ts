@@ -5,17 +5,18 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   Alerts,
   DataSourceHealth,
-  Jobs,
   EventAnalysisVersions,
   EventMilestones,
-  Events,
   EventSecurityLinks,
+  Events,
+  Jobs,
   OnboardingAudit,
   OnboardingRequests,
-  PipelineRuns,
   PipelineRunSteps,
+  PipelineRuns,
   PredictionRuns,
   PredictionSettlements,
+  PredictionTargets,
   Predictions,
   SecurityStateSnapshots,
 } from "contracts";
@@ -108,10 +109,11 @@ export function supabaseSource(db: SupabaseClient): DataSource {
       const p = one<Predictions>(await db.from("predictions").select("*").eq("prediction_id", id));
       if (!p) return null;
       const run = one<PredictionRuns>(await db.from("prediction_runs").select("*").eq("run_id", p.run_id));
+      const target = one<PredictionTargets>(await db.from("prediction_targets").select("*").eq("target_row_id", p.target_row_id));
       const settlements = rows<PredictionSettlements>(
         await db.from("prediction_settlements").select("*").eq("prediction_id", id).order("settlement_version"),
       );
-      return { prediction: p, run, settlements };
+      return { prediction: p, run, target, settlements };
     },
     async events(f: EventFilter) {
       let q = db.from("events").select("*").order("first_seen_at", { ascending: false }).limit(100);
@@ -135,7 +137,9 @@ export function supabaseSource(db: SupabaseClient): DataSource {
       const e = one<Events>(await db.from("events").select("*").eq("event_id", id));
       if (!e) return null;
       const links = rows<EventSecurityLinks>(await db.from("event_security_links").select("*").eq("event_id", id));
-      const milestones = rows<EventMilestones>(await db.from("event_milestones").select("*").eq("event_id", id));
+      const milestones = rows<EventMilestones>(
+        await db.from("event_milestones").select("*").eq("event_id", id).order("milestone_id"),
+      );
       const versions = rows<EventAnalysisVersions>(
         await db.from("event_analysis_versions").select("*").eq("event_id", id).order("analysis_version"),
       );

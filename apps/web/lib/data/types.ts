@@ -3,17 +3,18 @@
 import type {
   Alerts,
   DataSourceHealth,
-  Jobs,
   EventAnalysisVersions,
   EventMilestones,
-  Events,
   EventSecurityLinks,
+  Events,
+  Jobs,
   OnboardingAudit,
   OnboardingRequests,
-  PipelineRuns,
   PipelineRunSteps,
+  PipelineRuns,
   PredictionRuns,
   PredictionSettlements,
+  PredictionTargets,
   Predictions,
   SecurityStateSnapshots,
 } from "contracts";
@@ -38,6 +39,7 @@ export interface SecuritySummary {
 export interface PredictionDetail {
   prediction: Predictions;
   run: PredictionRuns | null;
+  target: PredictionTargets | null; // event question / condition (DP 2.17-2.18)
   settlements: PredictionSettlements[];
 }
 

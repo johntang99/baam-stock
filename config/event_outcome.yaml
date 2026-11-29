@@ -1,0 +1,38 @@
+# Event outcome settlement and conditional forecasts (DP 2.17-2.18; D-39; DC §3.7; OQ-66)
+version: eo-0.1
+
+# A resolving milestone settles to this outcome class. Milestones not listed here never settle a question —
+# notably regulatory_clearance: an approval is not a closing (AC-44).
+outcome_by_milestone:
+  closing: closing_confirmed
+  termination: termination_confirmed
+  license_granted: license_confirmed
+  license_denied: denial_confirmed
+  rule_published: rule_published_confirmed
+  rule_effective: rule_effective_confirmed
+  verdict: verdict_confirmed
+  settlement: settlement_confirmed
+
+# Which data source kinds count as which official confirmation source (DC outcome_resolution.confirm_sources).
+# Company press releases (company_ir) and news are not official confirmation; they can only start a manual check.
+confirm_source_by_kind:
+  filing: company_8k
+  policy: regulator_release
+  court: court_order
+# official_registry has no adapter yet; a source of that kind would be added here.
+
+# Evidence must be at least this strong to count as an official confirmation.
+confirming_verification_status: [primary_confirmed]
+
+no_result_class: no_confirmation
+
+conditional:
+  # The inner window starts at the first sync qualifying quote after the trigger's public confirmation.
+  # Triggered outside regular hours, or with fewer than the inner target's min_remaining_min left
+  # (regular_to_close: 15), the search starts at the next session's open.
+  start_rule: first_sync_qualifying_after_trigger
+  roll_to_next_open_when_remaining_below_min: true
+
+# no_confirmation is only settled this long after the deadline, so a document published just before it but
+# ingested a little later still counts; one that arrives later still appends a new settlement version.
+no_result_grace_min: 60

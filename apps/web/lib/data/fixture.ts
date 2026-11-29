@@ -6,14 +6,18 @@ import path from "node:path";
 
 import type {
   EventAnalysisVersions,
+  EventMilestones,
   Events,
   EventSecurityLinks,
   PipelineRuns,
   PipelineRunSteps,
   PredictionSettlements,
   Predictions,
+  PredictionTargets,
   SecurityStateSnapshots,
 } from "contracts";
+
+import { dealFixture } from "./fixture-events.ts";
 
 import { createOnboarding, detail, onboardingAction } from "./fixture-onboarding.ts";
 import { ack, buildOps, requeue } from "./fixture-ops.ts";
@@ -61,6 +65,8 @@ interface Store {
   events: Events[];
   links: EventSecurityLinks[];
   analyses: EventAnalysisVersions[];
+  milestones: EventMilestones[];
+  targets: PredictionTargets[];
   runs: Map<string, { run: PipelineRuns; createdMs: number; cancelledAtStep: number | null }>;
   onb: OnbStore["onb"];
   ops: OpsStore;
@@ -112,13 +118,17 @@ function build(): Store {
     }
   }
   predictions.push(pevent);
+  const deal = dealFixture();
+  predictions.push(...deal.predictions);
   return {
     securities,
     predictions,
-    settlements: [stl],
-    events: [ex<Events>("events.ex82_policy_export")],
-    links: ["nvda", "amd", "mu"].map((k) => ex<EventSecurityLinks>(`event_security_links.ex82_${k}`)),
+    settlements: [stl, ...deal.settlements],
+    events: [ex<Events>("events.ex82_policy_export"), deal.event],
+    links: [...["nvda", "amd", "mu"].map((k) => ex<EventSecurityLinks>(`event_security_links.ex82_${k}`)), ...deal.links],
     analyses: [ex<EventAnalysisVersions>("event_analysis_versions.ex82_nvda_flash")],
+    milestones: deal.milestones,
+    targets: deal.targets,
     runs: new Map(),
     onb: new Map(),
     ops: buildOps(),
@@ -195,7 +205,8 @@ export function fixtureSource(now: () => number = Date.now): DataSource {
     async prediction(id: string): Promise<PredictionDetail | null> {
       const p = s.predictions.find((x) => x.prediction_id === id);
       if (!p) return null;
-      return { prediction: p, run: null, settlements: s.settlements.filter((x) => x.prediction_id === id) };
+      const target = s.targets.find((t) => t.target_row_id === p.target_row_id) ?? null;
+      return { prediction: p, run: null, target, settlements: s.settlements.filter((x) => x.prediction_id === id) };
     },
     async events(f: EventFilter): Promise<EventRow[]> {
       return s.events
@@ -213,7 +224,7 @@ export function fixtureSource(now: () => number = Date.now): DataSource {
       const versions = s.analyses.filter((a) => a.event_id === id);
       const bySec = new Map<string, EventAnalysisVersions>();
       for (const a of versions) if (version === undefined || a.analysis_version === version) bySec.set(a.security_id, a);
-      return { event: e, links: s.links.filter((l) => l.event_id === id), milestones: [], versions, selected: [...bySec.values()] };
+      return { event: e, links: s.links.filter((l) => l.event_id === id), milestones: s.milestones.filter((m) => m.event_id === id), versions, selected: [...bySec.values()] };
     },
     async requestRun(viewer: Viewer, req: RunRequest) {
       if (ROLE_RANK[viewer.role] < ROLE_RANK.researcher && (req.mode !== "live" || req.reuse_policy !== "reuse_if_unchanged"))

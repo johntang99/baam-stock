@@ -125,7 +125,7 @@ def make_handlers(ctx: LiveContext) -> dict[str, Callable[[Conn, Job, datetime],
         )
 
     def settle_due(conn: Conn, job: Job, now: datetime) -> None:
-        from sr.settle.settle import settle, weights_for
+        from sr.settle.settle import settle, track_of, weights_for
 
         pid = job.payload["prediction_id"]
         pr = conn.execute("select * from predictions where prediction_id = %s", (pid,)).fetchone()
@@ -133,6 +133,20 @@ def make_handlers(ctx: LiveContext) -> dict[str, Callable[[Conn, Job, datetime],
             raise KeyError(pid)
         t = ensure_utc(ctx.clock(), "clock").to_pydatetime()
         w = weights_for(conn, pr["locked"]["benchmark_version_id"])
+        track = track_of(conn, pr["target_row_id"])
+        if (
+            track != "stock_reaction"
+        ):  # DP 2.17-2.18: event questions need no quotes; conditional ones after the trigger
+            from sr.settle.event_outcome import quote_window
+
+            win = quote_window(conn, dict(pr), t) if track == "conditional_scenario" else None
+            q = (
+                evaluate_quotes(ctx.store.quotes_1s([pr["security_id"], *w], win[0], win[1]))
+                if win
+                else pd.DataFrame({"received_at": pd.Series([], dtype="datetime64[ns, UTC]")})
+            )
+            settle(conn, pid, q[q["received_at"] <= pd.Timestamp(t)].reset_index(drop=True), t)
+            return
         warm = timedelta(minutes=int(load("quote_rules")["qualifying"]["median_spread_window_min"]))
         end = min(pr["published_at"] + timedelta(minutes=62), t)
         q = evaluate_quotes(ctx.store.quotes_1s([pr["security_id"], *w], pr["published_at"] - warm, end))

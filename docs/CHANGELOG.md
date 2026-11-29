@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## Phase 2 · 2.17–2.18 event outcome settlement and conditional forecasts (AC-43–AC-45) — 2026-11-28
+- **2.17** `sr/settle/event_outcome.py` + `config/event_outcome.yaml` (eo-0.1): event questions settle on official
+  confirmation of a resolving milestone (company 8-K, regulator release, court order), recording
+  `public_confirmation_at` and `legal_effective_at` separately and judging the deadline on public confirmation;
+  no resolving milestone by the deadline → `no_confirmation` (not unsettleable); official sources in conflict →
+  `manual_review` (nothing written; `resolve_manually` for the reviewer); only unofficial sources →
+  `unsettleable/source_unverifiable`. Regulatory clearance never settles a closing question (AC-44).
+- **2.18** conditional forecasts: `awaiting_trigger → awaiting_settlement` when the condition is publicly confirmed
+  before its deadline, t0 = first sync qualifying quote after the trigger (next open when outside hours or < 15 min
+  left), settled like regular_to_close with `triggered = true`; otherwise `not_triggered`, outside the hit-rate
+  denominator, counted in `trigger_rate` (`quality_summary`, `trigger_rate()`).
+- `settle()` dispatches by target track and shares one append-only writer (`append_settlement`); the worker's
+  `settle_due` handler loads quotes only where the track needs them.
+- Web: event page lists milestones separately (approval vs closing, with a note); prediction page shows the event
+  question, condition, scenarios, public / legal times and trigger time; fixture deal event (虚构) and e2e
+  `events.spec.ts`. No contract change (fields existed since contract-0.4). OQ-66.
+
 ## Phase 2 · 2.11–2.14 source health, alerts, ops pages, deployment, runbooks + drill (AC-36) — 2026-11-28
 - **2.11** `sr/ops/health.py`, `alerts.py`, `notify.py` (`config/ops.yaml`): one `data_source_health` row per source
   per minute (from the evidence poller and md-ingest), `source_down` warning at 5 min and critical at 15 min,

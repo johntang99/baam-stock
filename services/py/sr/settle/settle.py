@@ -38,12 +38,20 @@ COMPARE = (
     "outcome_class",
     "invalid_reason",
     "abs_relative_move_pp",
+    "event_outcome",  # event track (DP 2.17)
+    "settlement_evidence_ids",
+    "public_confirmation_at",
+    "legal_effective_at",
+    "triggered",  # conditional (DP 2.18)
+    "triggered_at",
 )
 
 
 @dataclass(frozen=True)
 class SettleResult:
-    status: Literal["settled", "unsettleable", "unchanged", "not_due", "not_settleable"]
+    status: Literal[
+        "settled", "unsettleable", "not_triggered", "unchanged", "not_due", "not_settleable", "manual_review"
+    ]
     settlement_id: str | None = None
     settlement_version: int | None = None
     row: dict[str, Any] | None = None
@@ -210,7 +218,7 @@ def _same(a: dict[str, Any], b: dict[str, Any]) -> bool:
     def norm(v: Any) -> Any:
         return (
             None
-            if v is None
+            if v is None or (isinstance(v, list) and not v)  # an empty array column reads back as []
             else (round(float(v), 9) if isinstance(v, (int, float)) or hasattr(v, "as_tuple") else v)
         )
 
@@ -225,13 +233,20 @@ def settle(
     settled_at: datetime | None = None,
     vendor_source_id: str | None = None,
 ) -> SettleResult:
-    """`quotes`: evaluated 1-second quotes covering [published_at, target_end_at + 30 s], received by `as_of`."""
-    assert_not_after(
-        quotes["received_at"], as_of, "settlement quotes"
-    )  # late quotes count only once received
+    """`quotes`: evaluated 1-second quotes covering [published_at, target_end_at + 30 s], received by `as_of`.
+
+    Event-outcome and conditional predictions are dispatched to sr.settle.event_outcome (DP 2.17-2.18)."""
     p = conn.execute("select * from predictions where prediction_id = %s", (prediction_id,)).fetchone()
     if p is None:
         raise KeyError(prediction_id)
+    track = track_of(conn, p["target_row_id"])
+    if track != "stock_reaction":
+        from sr.settle import event_outcome
+
+        return event_outcome.settle_track(conn, dict(p), track, quotes, as_of, settled_at, vendor_source_id)
+    assert_not_after(
+        quotes["received_at"], as_of, "settlement quotes"
+    )  # late quotes count only once received
     if p["status"] in ("abstained", "pending_evaluation", "not_triggered"):
         return SettleResult("not_settleable", detail=str(p["status"]))
     if p["t0_quote_id"] is None and p["status"] == "published":
@@ -246,11 +261,41 @@ def settle(
     fields = compute(conn, dict(p), quotes, as_of, vendor_source_id)
     if fields is None:
         return SettleResult("not_due", detail="window not over")
+    applied = fields.pop("_corporate_actions", None) or []
+    reason = _reason_text(fields, dict(p)) + (
+        f" 起算价已按公司行为调整（{', '.join(applied)}）。" if applied else ""
+    )
+    return append_settlement(
+        conn,
+        prediction_id,
+        fields,
+        settled_at or as_of,
+        reason,
+        "unsettleable" if fields["invalid_reason"] else "settled",
+    )
+
+
+def track_of(conn: Conn, target_row_id: str) -> str:
+    r = conn.execute(
+        "select track::text as track from prediction_targets where target_row_id = %s", (target_row_id,)
+    ).fetchone()
+    return str(r["track"]) if r else "stock_reaction"
+
+
+def append_settlement(
+    conn: Conn,
+    prediction_id: str,
+    fields: dict[str, Any],
+    settled_at: datetime,
+    reason_text: str,
+    status: str,
+) -> SettleResult:
+    """Append-only: an identical result returns the reporting version; a different one appends version n+1."""
     cur = conn.execute(
         "select * from prediction_settlements where prediction_id = %s and is_reporting_version",
         (prediction_id,),
     ).fetchone()
-    if cur is not None and _same(dict(cur), {k: v for k, v in fields.items() if not k.startswith("_")}):
+    if cur is not None and _same(dict(cur), fields):
         return SettleResult("unchanged", cur["settlement_id"], cur["settlement_version"], dict(cur))
     last = conn.execute(
         "select coalesce(max(settlement_version), 0) as v from prediction_settlements where prediction_id = %s",
@@ -262,14 +307,10 @@ def settle(
         "prediction_id": prediction_id,
         "settlement_version": version,
         **fields,
-        "settled_at": ensure_utc(settled_at or as_of, "settled_at").to_pydatetime(),
+        "settled_at": ensure_utc(settled_at, "settled_at").to_pydatetime(),
         "is_reporting_version": True,
+        "reason_text": reason_text,
     }
-    applied = row.pop("_corporate_actions", None) or []
-    row["reason_text"] = _reason_text(row, dict(p)) + (
-        f" 起算价已按公司行为调整（{', '.join(applied)}）。" if applied else ""
-    )
-    status = "unsettleable" if row["invalid_reason"] else "settled"
     jcols = {"pinball_loss", "quantile_hits"}
     with conn.transaction():
         if cur is not None:
@@ -291,20 +332,27 @@ def settle(
 
 
 def quality_summary(conn: Conn, target_row_id: str) -> dict[str, Any]:
-    """Hit rate over settled predictions only; unsettleable ones are counted by reason, outside the denominator (AC-15)."""
+    """Hit rate over settled predictions only; unsettleable ones are counted by reason, outside the denominator
+    (AC-15). Conditional predictions that never triggered are outside it too and only count in trigger_rate (AC-45)."""
     rows = conn.execute(
-        """select s.hit, s.invalid_reason from prediction_settlements s join predictions p using (prediction_id)
+        """select s.hit, s.invalid_reason, s.triggered from prediction_settlements s join predictions p using (prediction_id)
             where s.is_reporting_version and p.target_row_id = %s""",
         (target_row_id,),
     ).fetchall()
-    settled = [r for r in rows if r["invalid_reason"] is None]
+    fired = [r for r in rows if r["triggered"] is not False]
+    settled = [r for r in fired if r["invalid_reason"] is None]
     hits = [r["hit"] for r in settled if r["hit"] is not None]
     by: dict[str, int] = {}
-    for r in rows:
+    for r in fired:
         if r["invalid_reason"]:
             by[r["invalid_reason"]] = by.get(r["invalid_reason"], 0) + 1
-    return {
+    out: dict[str, Any] = {
         "n_settled": len(settled),
         "hit_rate": (sum(hits) / len(hits)) if hits else None,
         "unsettleable": by,
     }
+    cond = [r for r in rows if r["triggered"] is not None]
+    if cond:
+        n = sum(1 for r in cond if r["triggered"])
+        out["trigger_rate"] = {"triggered": n, "denominator": len(cond), "value": n / len(cond)}
+    return out

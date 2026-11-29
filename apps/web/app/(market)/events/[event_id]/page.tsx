@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { attempt, Failed } from "@/components/States";
-import { etDateTime } from "@/lib/format";
+import { etDateTime, label, MILESTONE_LABEL, MILESTONE_STATUS_LABEL } from "@/lib/format";
 import { first, pageContext, type SearchParams } from "@/lib/page";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +20,9 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const r = await attempt(() => db.event(event_id, v ? Number(v) : undefined));
   if (!r.ok) return <Failed error={r.error} retry={`/events/${event_id}`} />;
   if (!r.data) notFound();
-  const { event: e, links, selected, versions } = r.data;
+  const { event: e, links, milestones, selected, versions } = r.data;
+  const when = (m: (typeof milestones)[number]) => m.actual_at ?? m.expected_at ?? "";
+  const ordered = [...milestones].sort((a, b) => when(a).localeCompare(when(b)));
   return (
     <main>
       <h1>{e.identity_key}</h1>
@@ -39,6 +41,26 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           </li>
         ))}
       </ul>
+      <h2>里程碑</h2>
+      {ordered.length === 0 ? (
+        <p className="muted">暂无里程碑。</p>
+      ) : (
+        <ul data-testid="milestones">
+          {ordered.map((m) => (
+            <li key={m.milestone_id} data-milestone={m.milestone_type} data-status={m.status}>
+              <strong>{label(MILESTONE_LABEL, m.milestone_type)}</strong> · {label(MILESTONE_STATUS_LABEL, m.status)}{" "}
+              {etDateTime(m.actual_at ?? m.expected_at ?? null)}
+              {m.decision_body ? ` · ${m.decision_body}` : ""}
+            </li>
+          ))}
+        </ul>
+      )}
+      {ordered.some((m) => m.milestone_type === "regulatory_clearance" && m.status === "occurred") &&
+        !ordered.some((m) => m.milestone_type === "closing" && m.status === "occurred") && (
+          <p className="muted" data-testid="clearance-note">
+            已获监管批准不等于已完成交割；交割需公司 8-K 等官方来源另行确认。
+          </p>
+        )}
       <h2>分析版本</h2>
       <p>
         {[...new Set(versions.map((a) => a.analysis_version))].map((n) => (
