@@ -67,7 +67,7 @@ export default async function Shadow({ searchParams }: { searchParams: SearchPar
           {candidates.map((m) => (
             <li key={m.model_version_id}>
               {m.model_version_id} · {m.model_family} · {label(LAYERS_LABEL, m.param_layers)}{" "}
-              <ActionForm url={`/api/admin/models/${m.model_version_id}/shadow`} label="进入影子测试" testId={`shadow-${m.model_version_id}`} />
+              <ActionForm url={`/api/admin/models/${m.model_version_id}/shadow`} label="进入影子测试" testId={`enter-shadow-${m.model_version_id}`} />
             </li>
           ))}
         </ul>

@@ -104,3 +104,6 @@ tr.superseded a[data-testid="superseded-link"] { opacity: 1; font-weight: 600; }
 /* DP 2.29 supplement comparison */
 .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 @media (max-width: 640px) { .compare { grid-template-columns: 1fr; } }
+
+/* back office: long model / dataset ids wrap instead of widening the page (390 px) */
+main:has([data-testid="admin-nav"]) p, main:has([data-testid="admin-nav"]) li, main:has([data-testid="admin-nav"]) td { overflow-wrap: anywhere; }

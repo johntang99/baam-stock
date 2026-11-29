@@ -18,6 +18,26 @@ class Action(StrEnum):
     retire = "retire"
 
 
+class FromStatus(StrEnum):
+    candidate = "candidate"
+    shadow = "shadow"
+    pending_approval = "pending_approval"
+    live = "live"
+    retired = "retired"
+    rejected = "rejected"
+    rolled_back = "rolled_back"
+
+
+class ToStatus(StrEnum):
+    candidate = "candidate"
+    shadow = "shadow"
+    pending_approval = "pending_approval"
+    live = "live"
+    retired = "retired"
+    rejected = "rejected"
+    rolled_back = "rolled_back"
+
+
 class ModelReviewEvents(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -30,6 +50,6 @@ class ModelReviewEvents(BaseModel):
     note: str | None = None
     evaluation_id: str | None = None
     deployment_id: str | None = None
-    from_status: str
-    to_status: str
+    from_status: FromStatus
+    to_status: ToStatus
     at: common_schema.Timestamp
