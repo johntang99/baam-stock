@@ -104,9 +104,10 @@ def test_scheduler_queues_a_session_once(conn, slots) -> None:  # type: ignore[n
     n1 = enqueue_session(conn, date(2026, 12, 1), secs, slots=slots)
     assert n1["build_snapshot"] == 4 * 80  # 78 x 5-minute + 2 session checks (D-17)
     assert n1["run_forecast"] == (4 * 6 if slots else 0)  # sched-0.1 slots (D-43)
+    assert n1["prewarm"] == n1["run_forecast"]  # one prewarm job per slot job (DP 2.24)
     n2 = enqueue_session(conn, date(2026, 12, 1), secs, slots=slots)
     assert (
-        n2["build_snapshot"] == n2["run_forecast"] == 0
-        and n2["existing"] == n1["build_snapshot"] + n1["run_forecast"]
+        n2["build_snapshot"] == n2["run_forecast"] == n2["prewarm"] == 0
+        and n2["existing"] == n1["build_snapshot"] + n1["run_forecast"] + n1["prewarm"]
     )
     assert enqueue_session(conn, date(2026, 12, 5), secs)["build_snapshot"] == 0  # Saturday
