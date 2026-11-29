@@ -1,18 +1,19 @@
 """Live scheduler: turns the session calendar into queued jobs (DP 2.02, 2.24 core; D-17, D-43; OQ-58).
 
 - `enqueue_session()`: for each security, one `build_snapshot` job per scheduled 5-minute / session-check trigger
-  (D-17) and, optionally, one `run_forecast` job per sched-0.1 slot (D-43). Keys are deterministic, so running the
-  scheduler twice for a day queues nothing new.
+  (D-17) and, optionally, one `run_forecast` job per sched-0.1 slot (D-43) plus its prewarm job `prewarm_s` earlier
+  (DP 2.24, `sr.jobs.slots`). Keys are deterministic, so running the scheduler twice for a day queues nothing new.
 - `enqueue_event_snapshot()` / `enqueue_move_snapshot()`: snapshot jobs from events and market-move rules.
 """
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from sr.calendar import get_calendar
 from sr.calendar.schedule import schedule_slots
+from sr.config import load
 from sr.db import Conn
 from sr.jobs.queue import enqueue
 from sr.snapshot.builder import schedule
@@ -39,7 +40,8 @@ def enqueue_session(
     conn: Conn, session_date: date, security_ids: list[str], slots: bool = True
 ) -> dict[str, int]:
     s = get_calendar().session(session_date)
-    n = {"build_snapshot": 0, "run_forecast": 0, "existing": 0}
+    n = {"build_snapshot": 0, "run_forecast": 0, "prewarm": 0, "existing": 0}
+    prewarm = timedelta(seconds=int(load("live")["slots"]["prewarm_s"]))
     for sec in security_ids:
         for t in schedule(s):
             _, made = enqueue(
@@ -55,15 +57,25 @@ def enqueue_session(
         for sl in schedule_slots(session_date):
             if sl.status != "scheduled" or not sl.target_ids:
                 continue
+            payload = {
+                "security_id": sec,
+                "slot_id": sl.slot_id,
+                "targets": list(sl.target_ids),
+                "scheduled_for": _iso(sl.scheduled_for),
+            }
+            if prewarm > timedelta(0):
+                _, made = enqueue(
+                    conn,
+                    "run_forecast",
+                    {**payload, "prewarm": True},
+                    f"prewarm|{sec}|{sl.slot_id}|{session_date.isoformat()}",
+                    sl.scheduled_for - prewarm,
+                )
+                n["prewarm" if made else "existing"] += 1
             _, made = enqueue(
                 conn,
                 "run_forecast",
-                {
-                    "security_id": sec,
-                    "slot_id": sl.slot_id,
-                    "targets": list(sl.target_ids),
-                    "scheduled_for": _iso(sl.scheduled_for),
-                },
+                payload,
                 f"slot|{sec}|{sl.slot_id}|{session_date.isoformat()}",
                 sl.scheduled_for,
             )

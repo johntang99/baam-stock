@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## Phase 2 · 2.24–2.25 live schedule slots and the forecast-vs-actual card (AC-54) — 2026-11-29
+- **2.24** `sr/jobs/slots.py`, with `config/live.yaml` `slots`:
+  - a prewarm job 120 s before each slot;
+  - slot forecasts are claimed before other jobs due at the same time;
+  - slot outcomes are on_time, missed or absent;
+  - `slot_missed|…` alerts are opened once (`pipeline_failed`, warning).
+- The simulated live day now runs from the 08:30 prewarm to the 16:30 check and reports slot publish delays
+  (p95 ≤ 90 s on the synthetic day).
+- `sr schedule <date> --enqueue …` and `sr worker --slots` are added.
+- Forecast-vs-actual rows are written live: after publishing, on each snapshot for open forecasts, and with the rollups
+  after each settlement.
+- **2.25** The stock page has a new "预测与实际" card:
+  - the settled slot forecast's two curves, its result and residual;
+  - the current slot forecast;
+  - accuracy by window ("样本不足" below 30 settled);
+  - a table view and a hover readout.
+- New e2e test `fva.spec.ts`, with screenshots. OQ-69.
+
 ## Phase 2 · 2.22–2.23 quality / validity views, industry templates and cross-industry policy reading (AC-49 P2, AC-50) — 2026-11-29
 - **2.22** Monitor cards show stale data with the last valid time (ET) and mark snapshots past `valid_until` as
   "已过期". The predictions list, stock detail and prediction detail show the derived display state:

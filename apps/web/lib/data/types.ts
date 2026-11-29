@@ -7,6 +7,8 @@ import type {
   EventMilestones,
   EventSecurityLinks,
   Events,
+  ForecastAccuracyRollups,
+  ForecastVsActual,
   Jobs,
   MilestoneCandidates,
   OnboardingAudit,
@@ -46,6 +48,13 @@ export interface PredictionDetail {
   target: PredictionTargets | null; // event question / condition (DP 2.17-2.18)
   settlements: PredictionSettlements[];
   validity: Validity | null; // derived display_state (DC §3.7), null when not yet published
+}
+
+// Forecast vs actual of one security (DP 2.25; D-44): the latest session's rows (forecast + actual curves) and the
+// accuracy rollups (session / rolling windows).
+export interface FvaView {
+  rows: ForecastVsActual[];
+  rollups: ForecastAccuracyRollups[];
 }
 
 export interface EventRow {
@@ -139,6 +148,7 @@ export interface DataSource {
   predictions(f: PredictionFilter): Promise<Predictions[]>;
   prediction(id: string): Promise<PredictionDetail | null>;
   validity(ids: string[]): Promise<Record<string, Validity>>; // display_state per prediction (DP 2.22)
+  forecastVsActual(securityId: string): Promise<FvaView>; // DP 2.25
   events(f: EventFilter): Promise<EventRow[]>;
   event(id: string, version?: number): Promise<EventDetail | null>;
   requestRun(viewer: Viewer, req: RunRequest): Promise<{ pipeline_run_id: string; created: boolean }>;

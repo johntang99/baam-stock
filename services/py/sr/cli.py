@@ -29,6 +29,11 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("date", type=date.fromisoformat)
     s = sub.add_parser("schedule", help="expand sched-0.1 slots for a date")
     s.add_argument("date", type=date.fromisoformat)
+    s.add_argument(
+        "--enqueue",
+        default=None,
+        help="comma-separated security ids: queue the day's snapshot, prewarm and slot jobs (DP 2.24)",
+    )
     r = sub.add_parser("run", help="one pipeline run: collect -> ... -> schedule settlement (DP 1.16)")
     r.add_argument("--security", required=True, help="comma-separated security ids, e.g. sec_nvda")
     r.add_argument("--targets", default="regular_60m,regular_60m_move")
@@ -60,6 +65,12 @@ def main(argv: list[str] | None = None) -> int:
     wk = sub.add_parser("worker", help="run queued jobs (DP 2.02)")
     wk.add_argument("--once", action="store_true", help="drain the due jobs and exit")
     wk.add_argument("--types", default=None, help="comma-separated job types (default: all with a handler)")
+    wk.add_argument(
+        "--slots",
+        action="store_true",
+        help="also run slot forecasts (run_forecast) with the registered models (DP 2.24)",
+    )
+    _model_args(wk)
     ql = sub.add_parser(
         "quality", help="data-quality report: abstentions and unsettleable by reason (DP 2.06)"
     )
@@ -113,6 +124,16 @@ def main(argv: list[str] | None = None) -> int:
                 indent=2,
             )
         )
+        return 0
+    if a.cmd == "schedule" and a.enqueue:
+        from sr.db import connect
+        from sr.jobs.scheduler import enqueue_session
+
+        conn = connect(autocommit=True)
+        try:
+            print(json.dumps(enqueue_session(conn, a.date, a.enqueue.split(","), slots=True)))
+        finally:
+            conn.close()
         return 0
     if a.cmd == "schedule":
         for sl in schedule_slots(a.date):
@@ -328,10 +349,20 @@ def cmd_worker(a: argparse.Namespace) -> int:
     conn = connect(autocommit=True)
     try:
         store = ParquetQuoteStore(repo_root() / Path(str(load("live")["flush_dir"])), system_clock)
-        handlers = make_handlers(LiveContext(store, {}, system_clock))
-        handlers.pop(
-            "run_forecast"
-        )  # slot forecasts need models + history: started by the live scheduler (2.24)
+        run_context = None
+        if (
+            a.slots
+        ):  # DP 2.24: slot forecasts read the 1-second layer through the store, models from the registry
+            from sr.pipeline.orchestrator import RunContext
+
+            models, history = _models_and_history(conn, a)
+
+            def run_context(at: Any, lag: Any) -> Any:
+                return RunContext(store, models, history, publish_lag=lag)
+
+        handlers = make_handlers(LiveContext(store, {}, system_clock, run_context=run_context))
+        if run_context is None:
+            handlers.pop("run_forecast")  # without --slots: slot jobs wait for a worker that has the models
         if a.types:
             keep = set(a.types.split(","))
             handlers = {k: v for k, v in handlers.items() if k in keep}

@@ -19,6 +19,7 @@ import type {
 
 import { caseFixture, reviewFixture } from "./fixture-dockets.ts";
 import { dealFixture } from "./fixture-events.ts";
+import { fvaFixture } from "./fixture-fva.ts";
 
 import { createOnboarding, detail, onboardingAction } from "./fixture-onboarding.ts";
 import { ack, buildOps, requeue } from "./fixture-ops.ts";
@@ -29,6 +30,7 @@ import { DataError, ROLE_RANK, STEP_LABELS } from "./types.ts";
 import type {
   CandidateRow,
   DataSource,
+  FvaView,
   EventDetail,
   EventFilter,
   EventRow,
@@ -239,6 +241,10 @@ export function fixtureSource(now: () => number = Date.now, clock: string = FIXT
     async security(ticker: string) {
       const x = s.securities.find((v) => v.ticker.toLowerCase() === ticker.toLowerCase());
       return x ? withExpiry(x) : null;
+    },
+    async forecastVsActual(securityId: string): Promise<FvaView> {
+      const f = fvaFixture(s.securities.map((x) => x.security_id));
+      return { rows: f.rows.filter((r) => r.security_id === securityId), rollups: f.rollups.filter((r) => r.security_id === securityId) };
     },
     async validity(ids: string[]) {
       const all = displayStates(s.predictions, at);

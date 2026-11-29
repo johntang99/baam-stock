@@ -92,7 +92,7 @@ def claim(
                 select job_id from jobs
                  where status in ('queued', 'retry_wait') and run_after <= %s
                    and (%s::job_type[] is null or job_type = any(%s::job_type[]))
-                 order by run_after, job_id
+                 order by run_after, (job_type <> 'run_forecast'), job_id  -- slot forecasts first (DP 2.24)
                  limit %s
                  for update skip locked)
            returning j.*""",

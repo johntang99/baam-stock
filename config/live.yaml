@@ -6,3 +6,10 @@ sim_step_s: 5                 # simulated live day: clock step between worker ro
 targets:
   event_snapshot_p95_s: 60    # AC-17: event-triggered snapshot within 60 s of available_at (p95)
   min_scheduled_snapshots: 70 # AC-17: per security per full session
+# Live schedule slots (DP 2.24; D-43; AC-54; OQ-69). The miss rule itself (grace 180 s -> abstained/slot_missed,
+# never reissued) is forecast_schedule.yaml miss_rule.
+slots:
+  prewarm_s: 120              # a prewarm job per security x slot this long before the slot time
+  on_time_p95_s: 90           # AC-54: publish time p95 <= slot + 90 s
+  alert_after_grace_s: 30     # check a slot this long after its grace ran out; missed / absent -> alert
+  alert: {kind: pipeline_failed, severity: warning}

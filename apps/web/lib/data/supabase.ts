@@ -9,6 +9,8 @@ import type {
   EventMilestones,
   EventSecurityLinks,
   Events,
+  ForecastAccuracyRollups,
+  ForecastVsActual,
   Jobs,
   MilestoneCandidates,
   OnboardingAudit,
@@ -122,6 +124,20 @@ export function supabaseSource(db: SupabaseClient): DataSource {
         await db.from("prediction_display_state").select("display_state, superseded_by").eq("prediction_id", id),
       );
       return { prediction: p, run, target, settlements, validity: v };
+    },
+    async forecastVsActual(securityId: string) {
+      const last = one<{ session_date: string }>(
+        await db.from("forecast_vs_actual").select("session_date").eq("security_id", securityId).order("session_date", { ascending: false }).limit(1),
+      );
+      const fva = last
+        ? rows<ForecastVsActual>(
+            await db.from("forecast_vs_actual").select("*").eq("security_id", securityId).eq("session_date", last.session_date).order("t0_at"),
+          )
+        : [];
+      const rollups = rows<ForecastAccuracyRollups>(
+        await db.from("forecast_accuracy_rollups").select("*").eq("security_id", securityId).eq("group_key", "all"),
+      );
+      return { rows: fva, rollups };
     },
     async validity(ids: string[]) {
       if (ids.length === 0) return {};

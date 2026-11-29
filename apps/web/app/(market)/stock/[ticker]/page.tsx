@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { ForecastVsActualCard } from "@/components/ForecastVsActualCard";
 import { QualityBadge } from "@/components/QualityBadge";
 import { RunButton } from "@/components/RunButton";
 import { attempt, Empty, Failed } from "@/components/States";
@@ -10,7 +11,7 @@ import { pageContext, type SearchParams } from "@/lib/page";
 
 export const dynamic = "force-dynamic";
 
-// Stock detail (DP 2.07, 2.22): snapshot (quality, expiry), latest predictions, events; the "运行" button starts a live run (DP 2.08).
+// Stock detail (DP 2.07, 2.22, 2.25): snapshot (quality, expiry), forecast vs actual card, latest predictions, events; the "运行" button starts a live run (DP 2.08).
 export default async function Stock({ params, searchParams }: { params: Promise<{ ticker: string }>; searchParams: SearchParams }) {
   const { ticker } = await params;
   const { db } = await pageContext(searchParams);
@@ -18,9 +19,10 @@ export default async function Stock({ params, searchParams }: { params: Promise<
   if (!sr.ok) return <Failed error={sr.error} retry={`/stock/${ticker}`} />;
   const s = sr.data;
   if (!s) notFound();
-  const [pr, er] = await Promise.all([
+  const [pr, er, fr] = await Promise.all([
     attempt(() => db.predictions({ security_id: s.security_id, limit: 20 })),
     attempt(() => db.events({ security_id: s.security_id })),
+    attempt(() => db.forecastVsActual(s.security_id)),
   ]);
   const sn = s.snapshot;
   const vs = pr.ok ? await db.validity(pr.data.map((p) => p.prediction_id)).catch(() => ({}) as Record<string, never>) : {};
@@ -57,6 +59,8 @@ export default async function Stock({ params, searchParams }: { params: Promise<
       ) : (
         <Empty>暂无快照。</Empty>
       )}
+      <h2>预测与实际</h2>
+      {!fr.ok ? <Failed error={fr.error} retry={`/stock/${ticker}`} /> : <ForecastVsActualCard view={fr.data ?? { rows: [], rollups: [] }} />}
       <h2>最近预测</h2>
       {!pr.ok ? (
         <Failed error={pr.error} retry={`/stock/${ticker}`} />

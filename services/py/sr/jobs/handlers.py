@@ -4,10 +4,14 @@
 pipeline context). Every handler is idempotent: snapshots merge on watermarks, pipeline runs on their key,
 settlement on its version rule, and event links / analyses on their own keys.
 
-- build_snapshot: the snapshot at `payload.as_of` from quotes received by then; published_at = the clock.
+- build_snapshot: the snapshot at `payload.as_of` from quotes received by then; published_at = the clock. Also
+                  moves the forecast-vs-actual rows of the security's open forecasts forward (DP 2.25).
 - run_forecast:   the full pipeline for one sched-0.1 slot (`trigger_type = scheduled`); a late run is
-                  `slot_missed` through the forecast rules, never reissued.
-- settle_due:     settles one prediction with the quotes that have arrived.
+                  `slot_missed` through the forecast rules, never reissued. With `prewarm: true` (DP 2.24) it only
+                  builds the slot's run context ahead of time and records whether each target has a model.
+                  The slot's forecast-vs-actual rows are written right after publishing.
+- settle_due:     settles one prediction with the quotes that have arrived, then rebuilds its forecast-vs-actual
+                  row and the accuracy rollups (DP 2.24-2.25, D-44).
 - analyze_event:  dispatches a new document version to its template analyzer by source kind, adds read-through
                   links (DP 2.05), explains the event for each linked pilot security and queues event snapshots.
 """
@@ -15,7 +19,7 @@ settlement on its version rule, and event links / analyses on their own keys.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -80,6 +84,21 @@ class LiveContext:
     analyzers: dict[str, Analyzer] = field(default_factory=lambda: dict(DEFAULT_ANALYZERS))
     onboarding: Any = None  # sr.onboarding.workflow.OnboardingContext (SEC transport, history, drafter)
     log: list[dict[str, Any]] = field(default_factory=list)
+    prewarmed: dict[tuple[str, str], RunContext] = field(
+        default_factory=dict
+    )  # (security, slot time) -> context
+    fva: bool = True  # rebuild forecast_vs_actual + rollups after publishing / settling (DP 2.24-2.25)
+
+
+def refresh_after(conn: Conn, ctx: LiveContext, prediction_ids: list[str], now: datetime) -> None:
+    """Forecast-vs-actual rows for these predictions, then the rollups, as known at `now` (read-only to predictions)."""
+    if not ctx.fva or not prediction_ids:
+        return
+    from sr.eval.fva import refresh_fva
+    from sr.eval.rollups import refresh_rollups
+
+    refresh_fva(conn, ctx.store, now, prediction_ids)
+    refresh_rollups(conn, now)
 
 
 def make_handlers(ctx: LiveContext) -> dict[str, Callable[[Conn, Job, datetime], Any]]:
@@ -92,6 +111,21 @@ def make_handlers(ctx: LiveContext) -> dict[str, Callable[[Conn, Job, datetime],
         r = build_snapshot(
             conn, sec, Trigger(p["trigger_type"], p.get("trigger_ref"), as_of), q, ctx.prev_close, ctx.clock()
         )
+        if ctx.fva:  # DP 2.25: open forecasts get / refresh their forecast-vs-actual row with each snapshot
+            # (the actual curve starts once t0 is fixed; until then the row carries the forecast curve only)
+            from sr.eval.fva import refresh_fva
+
+            t = ensure_utc(ctx.clock(), "clock").to_pydatetime()
+            open_ids = [
+                x["prediction_id"]
+                for x in conn.execute(
+                    """select prediction_id from predictions where security_id = %s and status = 'published'
+                          and published_at <= %s and coalesce(target_end_at, valid_until) > %s - interval '2 minutes'""",
+                    (sec, t, t),
+                ).fetchall()
+            ]
+            if open_ids:
+                refresh_fva(conn, ctx.store, t, open_ids)
         ctx.log.append(
             {
                 "job": "build_snapshot",
@@ -109,18 +143,37 @@ def make_handlers(ctx: LiveContext) -> dict[str, Callable[[Conn, Job, datetime],
             raise RuntimeError("run_forecast needs a run context (models, history)")
         p = job.payload
         at = _t(p["scheduled_for"])
+        key = (p["security_id"], p["scheduled_for"])
+        if p.get("prewarm"):  # DP 2.24: build the context before the slot; nothing is published here
+            rc = ctx.run_context(at, timedelta(0))
+            ctx.prewarmed[key] = rc
+            ready = {
+                t: (t in ("regular_60m", "regular_60m_move") and rc.models is not None) for t in p["targets"]
+            }
+            ctx.log.append(
+                {
+                    "job": "prewarm",
+                    "security_id": p["security_id"],
+                    "slot_id": p["slot_id"],
+                    "model_ready": ready,
+                }
+            )
+            return
         lag = max(ensure_utc(ctx.clock(), "clock").to_pydatetime() - at, timedelta(0)) + timedelta(
             milliseconds=600
         )
+        warm = ctx.prewarmed.pop(key, None)
+        rc = replace(warm, publish_lag=lag) if warm is not None else ctx.run_context(at, lag)
         res = run_pipeline(
             conn,
             [p["security_id"]],
             list(p["targets"]),
             "live",
             at,
-            ctx.run_context(at, lag),
+            rc,
             trigger_type="scheduled",
         )
+        refresh_after(conn, ctx, list(res.outputs.get("prediction_ids") or []), ctx.clock())
         ctx.log.append(
             {
                 "job": "run_forecast",
@@ -128,6 +181,7 @@ def make_handlers(ctx: LiveContext) -> dict[str, Callable[[Conn, Job, datetime],
                 "slot_id": p["slot_id"],
                 "pipeline_run_id": res.pipeline_run_id,
                 "status": res.status,
+                "prewarmed": warm is not None,
             }
         )
 
@@ -158,6 +212,7 @@ def make_handlers(ctx: LiveContext) -> dict[str, Callable[[Conn, Job, datetime],
         end = min(pr["published_at"] + timedelta(minutes=62), t)
         q = evaluate_quotes(ctx.store.quotes_1s([pr["security_id"], *w], pr["published_at"] - warm, end))
         settle(conn, pid, q[q["received_at"] <= pd.Timestamp(t)].reset_index(drop=True), t)
+        refresh_after(conn, ctx, [pid], t)
 
     def analyze(conn: Conn, job: Job, now: datetime) -> None:
         dv = job.payload["doc_version_id"]

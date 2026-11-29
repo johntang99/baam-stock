@@ -66,3 +66,18 @@ tr.superseded, .superseded { opacity: 0.55; }
 tr.superseded a[data-testid="superseded-link"] { opacity: 1; font-weight: 600; }
 .banner { border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 0.8rem; margin: 0.6rem 0; background: #f1f3f7; }
 .banner.warn { border-color: #ecd6a6; background: #fdf6e7; }
+/* DP 2.25 forecast vs actual chart: palette slots 1 (forecast, blue) and 2 (actual, orange); validated pair */
+.fva { --series-forecast: #257de0; --series-actual: #f47230; max-width: 640px; }
+.fva .grid { stroke: var(--line); stroke-width: 1; }
+.fva .axis-zero { stroke: var(--muted); stroke-width: 1; }
+.fva .tick { fill: var(--muted); font-size: 11px; }
+.fva .band { fill: var(--series-forecast); opacity: 0.14; }
+.fva .s-forecast { fill: none; stroke: var(--series-forecast); stroke-width: 2; stroke-dasharray: 5 4; }
+.fva .s-actual { fill: none; stroke: var(--series-actual); stroke-width: 2; stroke-linejoin: round; }
+.fva .dot-actual { fill: var(--series-actual); stroke: var(--card); stroke-width: 2; }
+.fva .crosshair { stroke: var(--muted); stroke-width: 1; }
+.fva-legend { display: flex; gap: 1rem; font-size: 0.8rem; color: var(--muted); margin: 0.2rem 0; }
+.fva-legend .key { display: inline-block; width: 18px; height: 0; vertical-align: middle; margin-right: 0.35rem; border-top: 2px solid; }
+.fva-legend .key-forecast { border-top: 2px dashed var(--series-forecast); }
+.fva-legend .key-actual { border-color: var(--series-actual); }
+.fva-tip { position: absolute; top: 4px; transform: translateX(-50%); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.5rem; font-size: 0.8rem; pointer-events: none; white-space: nowrap; }
