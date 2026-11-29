@@ -132,29 +132,40 @@ def holdout_rows(
     )
 
 
-def shadow_rows(conn: Conn, candidate: str, target_id: str, as_of: datetime) -> pd.DataFrame:
+def shadow_rows(
+    conn: Conn, candidate: str, target_id: str, as_of: datetime, comparator_shadow: str | None = None
+) -> pd.DataFrame:
     """Shadow forecasts of `candidate` with their live pair, settled by as_of (window ended). The outcome comes
-    from whichever of the two was settled; a model that abstained there has None (coverage)."""
+    from whichever of the two was settled; a model that abstained there has None (coverage).
+    `comparator_shadow`: pair with that model's shadow forecast of the same live forecast instead (two models both
+    in shadow, e.g. the company layer against the sector model, D-36)."""
     t = ensure_utc(as_of, "as_of").to_pydatetime()
+    pair = (
+        "join predictions lp on lp.prediction_id = p.shadow_of_prediction_id"
+        if comparator_shadow is None
+        else """join predictions lp on lp.shadow_of_prediction_id = p.shadow_of_prediction_id
+             join prediction_runs lr on lr.run_id = lp.run_id and lr.model_version_id = %(comp)s"""
+    )
     rows = conn.execute(
-        """select p.prediction_id, p.security_id, p.schedule_slot_id, sn.session_date, p.probabilities as cp,
+        f"""select p.prediction_id, p.security_id, p.schedule_slot_id, sn.session_date, p.probabilities as cp,
                   p.move_quantiles as cq, p.status as cs, lp.probabilities as kp, lp.move_quantiles as kq,
                   lp.status as ks, coalesce(s.outcome_class, ls.outcome_class) as label,
                   abs(coalesce(s.relative_return_pp, ls.relative_return_pp)) as label_value, p.target_end_at,
                   lp.published_at
              from predictions p
              join prediction_runs r on r.run_id = p.run_id
-             join predictions lp on lp.prediction_id = p.shadow_of_prediction_id
+             {pair}
              join security_state_snapshots sn on sn.snapshot_id = r.snapshot_id
-             join prediction_targets tg on tg.target_row_id = p.target_row_id and tg.target_id = %s::target_id
+             join prediction_targets tg on tg.target_row_id = p.target_row_id and tg.target_id = %(target)s::target_id
              left join prediction_settlements s on s.prediction_id = p.prediction_id and s.is_reporting_version
-                  and s.settled_at <= %s and s.invalid_reason is null
+                  and s.settled_at <= %(t)s and s.invalid_reason is null
              left join prediction_settlements ls on ls.prediction_id = lp.prediction_id and ls.is_reporting_version
-                  and ls.settled_at <= %s and ls.invalid_reason is null
-            where r.model_version_id = %s and coalesce(p.target_end_at, lp.target_end_at) <= %s
+                  and ls.settled_at <= %(t)s and ls.invalid_reason is null
+            where r.model_version_id = %(cand)s and p.shadow_of_prediction_id is not null
+              and coalesce(p.target_end_at, lp.target_end_at) <= %(t)s
               and coalesce(s.prediction_id, ls.prediction_id) is not null
             order by lp.published_at""",
-        (target_id, t, t, candidate, t),
+        {"target": target_id, "t": t, "cand": candidate, "comp": comparator_shadow},
     ).fetchall()
     out = []
     for r in rows:
@@ -233,15 +244,19 @@ def evaluate_candidate(
     frame: pd.DataFrame | None = None,
     cluster_first_known: dict[str, Any] | None = None,
     version: str = "gate-0.1",
+    comparator_in_shadow: bool = False,
 ) -> EvaluationResult:
-    """Holdout (when a dataset is given) + shadow (settled by as_of) -> comparison, gate, one evaluation row."""
+    """Holdout (when a dataset is given) + shadow (settled by as_of) -> comparison, gate, one evaluation row.
+    `comparator_in_shadow`: the comparator is itself a shadow model, paired on the same live forecasts."""
     cm = model_row(conn, candidate)
     target = str(cm["target_id"])
     parts = []
     if dataset_version_id is not None and target == "regular_60m":
         parts.append(holdout_rows(conn, candidate, comparator, dataset_version_id, event_times, frame))
     if include_shadow:
-        parts.append(shadow_rows(conn, candidate, target, as_of))
+        parts.append(
+            shadow_rows(conn, candidate, target, as_of, comparator if comparator_in_shadow else None)
+        )
     parts = [p for p in parts if len(p)]
     if not parts:
         raise ValueError("nothing to evaluate: no holdout rows and no settled shadow forecasts")

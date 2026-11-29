@@ -157,10 +157,15 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "schedule" and a.enqueue:
         from sr.db import connect
         from sr.jobs.scheduler import enqueue_session, enqueue_shadow_score
+        from sr.onboarding.shadow_stage import onboarding_shadow_securities
 
         conn = connect(autocommit=True)
         try:
-            print(json.dumps(enqueue_session(conn, a.date, a.enqueue.split(","), slots=True)))
+            secs = a.enqueue.split(",")
+            secs += [
+                s for s in onboarding_shadow_securities(conn) if s not in secs
+            ]  # DP 3.08: internal live line
+            print(json.dumps(enqueue_session(conn, a.date, secs, slots=True)))
             enqueue_shadow_score(conn, a.date)  # DP 3.05: score shadow models after the close
         finally:
             conn.close()

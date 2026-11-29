@@ -232,7 +232,9 @@ def test_ac32_tsm_blocked_below_d35_then_waived(conn, doc_storage) -> None:  # t
         back = conn.execute("select unblock_onboarding(%s) as s", (oid,)).fetchone()["s"]
     assert back == "data_validated"
     res = advance_onboarding(conn, oid, ctx(doc_storage, hist), "r1", NOW)
-    assert res.outcome == "not_implemented" and stage(conn, oid) == "data_validated"  # training: Phase 3
+    assert (
+        res.outcome == "advanced" and stage(conn, oid) == "training"
+    )  # stages 6-8: test_onboarding_training
     assert item(conn, oid, "news_time")["status"] == "waived"
     acts = [
         x["action"]

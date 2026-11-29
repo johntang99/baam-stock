@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## Phase 3 · 3.08–3.09 onboarding stages 6–8, TSM and MRVL through to active (AC-33) — 2026-11-29
+- No contract change (contract-0.7.8). Migration `0014_onboarding_training.sql`: `shadow_session_count_for(model,
+  security)`, `onboarding_security_for_model`; `model_submit_for_approval` also requires the gate's shadow minimum
+  for the security an open onboarding request is testing the model for.
+- `config/onboarding.yaml` onboarding-0.2 (`training`, `shadow`, `activation`); `sr/onboarding/train_stage.py`
+  (pool = pilot + batch2 + the new security; dataset; `market_sector` model + `market_sector_company` candidate;
+  holdout gate against the live model; both enter shadow) and `sr/onboarding/shadow_stage.py` (shadow sessions of
+  the new security; full evaluation; company offset only when D-36 passes, else the candidate is rejected; submit in
+  the requester's name; reviewer approval → `active`, coverage tier = target tier). `peer_only` / `reference`
+  targets skip the model stages.
+- Forecasts of a security that is not covered yet are `internal_shadow` (`sr.forecast.run.security_is_public`).
+  `shadow_rows(..., comparator_shadow)` / `evaluate_candidate(..., comparator_in_shadow)` pair two shadow models.
+  `deploy.acting_as` restores the caller's role inside an outer transaction.
+- Seed: batch2 securities (TSM, MRVL) start `inactive` and enter coverage through onboarding. `sr schedule --enqueue`
+  adds securities in onboarding shadow; `shadow_score` re-checks onboarding requests in shadow.
+- Web: onboarding detail section ⑥–⑧ (dataset, models, per-company score, shadow progress, company offset,
+  approval); fixture flow through training → shadow and a finished MRVL request (SYNTHETIC).
+- Tests: `test_onboarding_training.py` (5; AC-33 for TSM and MRVL), e2e onboarding (+1, extended). OQ-73.
+
 ## Phase 3 · 3.01–3.07 training back office, comparison, shadow and approvals (AC-19–AC-22); contract-0.7.8 — 2026-11-29
 - **contract-0.7.8** (append-only), migration `0013_training_admin.sql`:
   - `model_evaluations` and `model_deployments` become tables; new `model_review_events` and `training_dataset_diffs`;

@@ -80,7 +80,9 @@ def build() -> dict[str, str]:
                 "security_type": s["type"],
                 "primary_exchange": s["exchange"],
                 "currency": "USD",
-                "coverage_tier": s["tier"],
+                # batch2 enters coverage through onboarding (D-35; DP 3.08-3.09; OQ-73): inactive until its request is
+                # active, then the workflow sets the target tier; universe.yaml keeps the target tier
+                "coverage_tier": "inactive" if s["tier"] == "batch2" else s["tier"],
             }
         )
         idents.append(

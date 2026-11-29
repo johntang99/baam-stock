@@ -379,6 +379,14 @@ def make_handlers(ctx: LiveContext) -> dict[str, Callable[[Conn, Job, datetime],
         chk = check_live_regression(conn, now)
         if chk is not None:
             ctx.log.append({"job": "shadow_score", "regression": chk})
+        # onboarding requests in shadow re-check their sessions / approval after every scored session (DP 3.08)
+        from sr.jobs.queue import enqueue
+
+        for r in conn.execute(
+            "select onboarding_id, requested_by from onboarding_requests where stage = 'shadow' order by 1"
+        ).fetchall():
+            enqueue(conn, "onboarding_step", {"onboarding_id": r["onboarding_id"], "actor": "system"},
+                    f"onb|{r['onboarding_id']}|shadow|{p.get('session_date') or now.date().isoformat()}", now)  # fmt: skip
 
     def train(conn: Conn, job: Job, now: datetime) -> None:
         """POST /api/admin/training-runs -> one training run (DP 3.07); same inputs return the existing run."""

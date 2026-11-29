@@ -1,8 +1,7 @@
-# New-company onboarding, stages 1-5 (DP 2.09-2.10; MP §3 A; D-35; AC-32; OQ-64). Training, shadow and approval
-# (stages 6-8) come with DP 3.08 / 3.09.
-version: onboarding-0.1
+# New-company onboarding (MP §3 A; D-35, D-36). Stages 1-5: DP 2.09-2.10, AC-32, OQ-64. Stages 6-8 (training pool,
+# shadow, approval): DP 3.08-3.09, AC-33, OQ-73.
+version: onboarding-0.2
 stages: [draft, profile_review, sources_configured, backfilling, data_validated, training, shadow, active]
-implemented_through: data_validated     # advancing out of data_validated waits for Phase 3 (DP 3.08)
 checklist:                              # DC: {item, status in todo|done|failed|waived, evidence}; checked in `stage`
   - {item: identifiers,     stage: draft,              label: "标识解析（CIK、交易所、代码有效期）"}
   - {item: profile,         stage: profile_review,     label: "公司档案审核（指标、敞口、监管机构）"}
@@ -15,7 +14,7 @@ checklist:                              # DC: {item, status in todo|done|failed|
   - {item: dataset,         stage: training,           label: "训练数据集版本"}
   - {item: model_eval,      stage: training,           label: "市场 + 行业层模型评估"}
   - {item: shadow_days,     stage: shadow,             label: "影子 ≥ 20 个交易日"}
-  - {item: approval,        stage: active,             label: "审批（reviewer）"}
+  - {item: approval,        stage: active,             label: "审批（reviewer）"}   # checked when leaving shadow
 gates:                                  # D-35 (proposed); below any of them -> blocked with the reasons
   minute_years_min: 3.0
   second_years_min: 1.0
@@ -44,3 +43,16 @@ baskets_by_template:                    # peer basket for the new security (targ
 backfill:
   sample_sessions: 5                    # latest sessions whose 1-second layer is sampled for quote / sync rates
   out_dir: data/backfill
+training:                               # stage 6 (DP 3.08; D-36; OQ-73)
+  target_id: regular_60m                # the direction model is pooled; the move model has no company layer
+  pool_tiers: [pilot, batch2]           # securities already covered train together with the new one
+  lookback_sessions: 756                # about 3 years of sessions ending before the run (D-35 minute history)
+  recipe: market_sector                 # param_policy market_sector_only: market + sector layers (S3 §8.2)
+  company_candidate_recipe: market_sector_company   # company offset: a candidate only, enabled when D-36 passes
+  min_new_security_rows: 100            # the new security must have this many kept rows in the dataset
+  min_new_security_holdout_rows: 30
+  gate_version: gate-0.1                # thresholds (holdout days, shadow sessions, Brier CI ...) come from here
+shadow:                                 # stage 7: the shadow sessions are counted for the new security alone
+  reject_failed_company_candidate: true # a company candidate that failed D-36 is rejected (never submitted)
+activation:                             # stage 8: on approval the security's coverage_tier becomes target_tier
+  coverage_tier_from_target: {pilot: pilot, batch2: batch2, peer_only: peer_only, reference: reference}

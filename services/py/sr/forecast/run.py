@@ -237,9 +237,18 @@ def direction_inputs(
     return augment(r, features, times)
 
 
-def tier(model_status: str) -> str:
-    """Only a live (approved) model is shown as validated; everything else stays internal (D-33)."""
-    return "validated_public" if model_status == "live" else "internal_shadow"
+def tier(model_status: str, public_security: bool = True) -> str:
+    """Only a live (approved) model is shown as validated; everything else stays internal (D-33). A security that is
+    not covered yet (still onboarding: coverage_tier other than pilot / batch2) is internal too (DP 3.08; OQ-73)."""
+    return "validated_public" if model_status == "live" and public_security else "internal_shadow"
+
+
+PUBLIC_TIERS = ("pilot", "batch2")
+
+
+def security_is_public(conn: Conn, security_id: str) -> bool:
+    r = conn.execute("select coverage_tier from securities where security_id = %s", (security_id,)).fetchone()
+    return r is not None and r["coverage_tier"] in PUBLIC_TIERS
 
 
 def _target_row(target_id: str) -> str:
@@ -293,6 +302,7 @@ def forecast_snapshot(
     if pub < snap["analysis_as_of"]:
         raise ValueError("published_at is before the snapshot's analysis_as_of")
     sec = snap["security_id"]
+    public = security_is_public(conn, sec)
     _, weights = benchmark_version(conn, sec, snap["session_date"])
     constituents = list(weights)
     inputs_at = snap["analysis_as_of"]  # features / sigma / HAR read the snapshot's inputs, never later data
@@ -386,7 +396,8 @@ def forecast_snapshot(
             "security_id": sec,
             "event_id": event_id,
             "display_tier": tier(
-                (models.direction_status if direction else models.move_status) if modelled else "candidate"
+                (models.direction_status if direction else models.move_status) if modelled else "candidate",
+                public,
             ),
             "is_primary": sm.is_primary,
             "sampling_rule": sm.rule,

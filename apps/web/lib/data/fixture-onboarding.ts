@@ -1,7 +1,9 @@
 // Fixture onboarding (SYNTHETIC): a synchronous stand-in for the Python workflow (sr.onboarding.workflow) so the
 // onboarding pages can be developed and e2e-tested without a database. The numbers are invented; the stage rules
 // match the real flow: draft -> profile review (waits for approval) -> sources -> backfill -> validation, which
-// blocks on the D-35 news-time gate and the D-32 extraction gate until an admin waives them.
+// blocks on the D-35 news-time gate and the D-32 extraction gate until an admin waives them; then training (market +
+// sector layers, company offset as a candidate only) and shadow, which waits for 20 sessions of the new company
+// (DP 3.08-3.09). A finished MRVL request (active) is seeded to show stages 6-8 complete.
 import type { OnboardingAudit, OnboardingRequests } from "contracts";
 
 import { DataError, ROLE_RANK } from "./types.ts";
@@ -120,13 +122,101 @@ function run(e: Entry, actor: string): string {
         block(e, bad.map((i) => i.evidence ?? i.item), actor);
         return "blocked";
       }
-      return "not_implemented";
-    } else return "not_implemented";
+    } else if (st === "training") {
+      const t = e.req.ticker.toLowerCase();
+      const ds = trained(t);
+      set(e, "dataset", "done", `dataset_version_id=${ds.dataset.dataset_version_id}`, ds.dataset);
+      set(e, "model_eval", "done", `gate=pass (holdout)`, ds.model_eval);
+      e.req.dataset_version_id = String(ds.dataset.dataset_version_id);
+      e.req.model_version_id = ds.model_eval.models.market_sector;
+      e.req.param_policy = "market_sector_only";
+    } else if (st === "shadow") {
+      set(e, "shadow_days", "todo", "sessions=0", { sessions: 0, needed: 20, security_id: `sec_${e.req.ticker.toLowerCase()}` });
+      return "waiting";
+    } else return "noop";
     if (!stageDone(e)) return "waiting";
-    const order = ["draft", "profile_review", "sources_configured", "backfilling", "data_validated"];
+    const order = ["draft", "profile_review", "sources_configured", "backfilling", "data_validated", "training", "shadow"];
     move(e, order[order.indexOf(st) + 1], actor);
   }
   return "waiting";
+}
+
+/** SYNTHETIC stage-6 result (fixture): a pool dataset, the market + sector model and the company offset candidate. */
+function trained(t: string) {
+  const models = { market_sector: `mdl_fx_onb_${t}_market_sector_v1`, market_sector_company: `mdl_fx_onb_${t}_market_sector_company_v1` };
+  return {
+    dataset: {
+      dataset_version_id: `ds_fx_onb_${t}_regular_60m_v1`,
+      pool: ["sec_amd", "sec_avgo", "sec_mu", "sec_nvda", `sec_${t}`],
+      n_rows: 41_250,
+      n_rows_new_security: 8_180,
+      n_holdout_rows_new_security: 790,
+    },
+    model_eval: {
+      comparator: "mdl_fx_regular_60m_market_logit_v3",
+      models,
+      model_ids: Object.values(models),
+      holdout_evaluation_id: `eval_fx_onb_${t}_holdout`,
+      gate_result: "pass",
+      failed_conditions: [],
+      company_score: { n: 790, brier_candidate: 0.5912, brier_comparator: 0.6034, brier_paired_diff: -0.0122 },
+      company_offset: { holdout_improved: false },
+    },
+  };
+}
+
+/** A finished request (SYNTHETIC): MRVL went through stages 6-8; the company offset failed D-36 and stays off. */
+export function seedOnboardings(s: OnbStore) {
+  const ds = trained("mrvl");
+  const at = "2026-11-27T21:30:00.000Z";
+  const checklist = ITEMS.map(([item, stage, label]) => ({ item, stage, label, status: "done", evidence: null, detail: {} }) as Item);
+  const it = (name: string) => checklist.find((x) => x.item === name)!;
+  it("news_time").status = "waived";
+  it("llm_spotcheck").status = "waived";
+  Object.assign(it("dataset"), { evidence: `dataset_version_id=${ds.dataset.dataset_version_id}`, detail: ds.dataset });
+  Object.assign(it("model_eval"), { evidence: "gate=pass (holdout)", detail: ds.model_eval });
+  Object.assign(it("shadow_days"), { evidence: "sessions=22", detail: { sessions: 22, needed: 20, security_id: "sec_mrvl" } });
+  Object.assign(it("approval"), {
+    evidence: "deployment_id=dep_fx_onb_mrvl",
+    detail: {
+      submitted_model_version_id: ds.model_eval.models.market_sector,
+      submitted_by: "fixture-researcher",
+      evaluation_id: "eval_fx_onb_mrvl_shadow",
+      param_policy: "market_sector_only",
+      company_score: { n: 812, brier_candidate: 0.5887, brier_comparator: 0.6019, brier_paired_diff: -0.0132 },
+      company_offset: { enabled: false, gate_result: "fail", failed_conditions: ["company_offset_holdout_not_improved", "company_offset_shadow_not_improved"] },
+      deployment_id: "dep_fx_onb_mrvl",
+      approved_by: "fixture-reviewer",
+      approved_at: at,
+    },
+  });
+  const req = {
+    onboarding_id: "onb_FIXTURE_MRVL",
+    ticker: "MRVL",
+    cik: "0009999106",
+    primary_exchange: "XNAS",
+    requested_by: "fixture-researcher",
+    approved_by: "fixture-reviewer",
+    target_tier: "batch2",
+    stage: "active",
+    checklist,
+    param_policy: "market_sector_only",
+    dataset_version_id: ds.dataset.dataset_version_id,
+    model_version_id: ds.model_eval.models.market_sector,
+    benchmark_version_id: "bmv_semis_peer_ex_mrvl_v1",
+    profile_version_id: "cpv_mrvl_v1",
+    backfill_report: { years: 3.2, coverage_pct: 99.4, qualifying_quote_pct: 97.1, sync_success_pct: 96.8, news_time_known_pct: 92.5, synthetic: true },
+  } as unknown as OnboardingRequests;
+  const e: Entry = { req, audit: [], blockedFrom: null };
+  for (const [action, from, to, actor] of [
+    ["created", null, "draft", "fixture-researcher"],
+    ["stage_advanced", "data_validated", "training", "system"],
+    ["stage_advanced", "training", "shadow", "system"],
+    ["stage_advanced", "shadow", "active", "system"],
+  ] as const)
+    e.audit.push({ audit_id: `oaud_FIXTURE_MRVL_${e.audit.length + 1}`, onboarding_id: req.onboarding_id, action, actor, at,
+      from_stage: from, to_stage: to, detail: {} } as unknown as OnboardingAudit); // prettier-ignore
+  s.onb.set(req.onboarding_id, e);
 }
 
 export function createOnboarding(s: OnbStore, viewer: Viewer, ticker: string, tier: OnboardingTier) {
@@ -134,7 +224,7 @@ export function createOnboarding(s: OnbStore, viewer: Viewer, ticker: string, ti
   const t = ticker.trim().toUpperCase();
   for (const e of s.onb.values())
     if (e.req.ticker === t && e.req.stage !== "rejected" && e.req.stage !== "active") return { onboarding_id: e.req.onboarding_id, created: false };
-  const id = `onb_FIXTURE${String(s.onb.size + 1).padStart(4, "0")}`;
+  const id = `onb_FIXTURE${String([...s.onb.keys()].filter((k) => /^onb_FIXTURE\d+$/.test(k)).length + 1).padStart(4, "0")}`;
   const req = {
     onboarding_id: id,
     ticker: t,

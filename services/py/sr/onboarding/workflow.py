@@ -5,7 +5,9 @@ One call runs the automatic work of the current stage, records the checklist and
 - waits when a person has to act (profile review);
 - blocks with every reason when an item failed (an alert opens; `unblock_onboarding` returns to this stage once
   the items are fixed or waived by an admin).
-Stages after `data_validated` (training, shadow, approval) arrive with DP 3.08 / 3.09.
+Stages 6-8 (DP 3.08-3.09; AC-33; OQ-73): `training` (sr.onboarding.train_stage), `shadow` and the approval that
+leads to `active` (sr.onboarding.shadow_stage). A `peer_only` / `reference` target has no forecasts: its stages 6-8
+items are marked not applicable and it becomes active with that coverage tier.
 """
 
 from __future__ import annotations
@@ -21,8 +23,9 @@ from sr.evidence.storage import LocalDocStorage
 from sr.ids import new_id
 from sr.llm.profile import ProfileDrafter
 from sr.onboarding import backfill as bf
-from sr.onboarding import profile_draft, resolve, sources, validate
+from sr.onboarding import profile_draft, resolve, shadow_stage, sources, train_stage, validate
 from sr.onboarding.checklist import audit, get_item, initial_checklist, items_for, set_item
+from sr.onboarding.train_stage import StageResult, TrainInputs
 from sr.timeguard import ensure_utc
 
 
@@ -32,6 +35,7 @@ class OnboardingContext:
     history: bf.HistoryProvider | None = None  # market-data history (D-13; synthetic until then)
     drafter: ProfileDrafter | None = None  # None: no LLM draft (paid calls need approval)
     storage: LocalDocStorage | None = None
+    training: TrainInputs | None = None  # stage 6: market data for the pool's dataset (synthetic until D-13)
 
 
 @dataclass(frozen=True)
@@ -63,7 +67,8 @@ def _security(conn: Conn, ticker: str) -> dict[str, Any] | None:
 
 def _save(conn: Conn, oid: str, row: dict[str, Any], **cols: Any) -> None:
     cols = {"checklist": jsonb(row["checklist"]), **cols}
-    sets = ", ".join(f"{k} = %s" + ("::onboarding_stage" if k == "stage" else "") for k in cols)
+    casts = {"stage": "::onboarding_stage", "param_policy": "::param_policy"}
+    sets = ", ".join(f"{k} = %s{casts.get(k, '')}" for k in cols)
     conn.execute(f"update onboarding_requests set {sets} where onboarding_id = %s", [*cols.values(), oid])
 
 
@@ -79,6 +84,55 @@ def _block(
         (new_id("alert"), oid, now, f"{row['ticker']} 接入受阻：{msg}"[:1000]),
     )
     return Advance(oid, row["stage"], "blocked", "blocked", reasons)
+
+
+NO_FORECAST_TIERS = ("peer_only", "reference")
+
+
+def _apply(
+    conn: Conn, oid: str, row: dict[str, Any], res: StageResult, actor: str, now: datetime
+) -> Advance | None:
+    """Writes a stage-6/7 result into the checklist and columns; returns the Advance when it blocks or waits."""
+    cl = row["checklist"]
+    for item, (status, detail) in res.items.items():
+        set_item(cl, item, status, detail)
+    if res.columns:
+        _save(conn, oid, row, **res.columns)
+        row.update(res.columns)
+    if res.items:
+        audit(conn, oid, "item_status", actor, now, row["stage"], row["stage"],
+              detail={k: v[0] for k, v in res.items.items()})  # fmt: skip
+    if res.reasons:
+        return _block(conn, oid, row, res.reasons, actor, now)
+    if res.waiting and row["stage"] == "training":
+        _save(conn, oid, row)
+        return Advance(oid, row["stage"], row["stage"], "waiting", [res.waiting])
+    return None
+
+
+def _activate(
+    conn: Conn, oid: str, row: dict[str, Any], security_id: str, actor: str, now: datetime
+) -> Advance:
+    """Stage 8: the approved model is live; the security takes its target coverage tier (monitor page)."""
+    tier = load("onboarding")["activation"]["coverage_tier_from_target"][row["target_tier"]]
+    conn.execute(
+        "update securities set coverage_tier = %s::coverage_tier where security_id = %s",
+        (tier, security_id),
+    )
+    _save(conn, oid, row, stage="active")
+    audit(conn, oid, "stage_advanced", actor, now, row["stage"], "active", detail={"coverage_tier": tier})
+    return Advance(oid, row["stage"], "active", "advanced", [f"{security_id} coverage_tier -> {tier}"])
+
+
+def _activate_without_model(
+    conn: Conn, oid: str, row: dict[str, Any], security_id: str, actor: str, now: datetime
+) -> Advance:
+    cl = row["checklist"]
+    na = {"not_applicable": f"target_tier {row['target_tier']}: no forecasts, no model to train or approve"}
+    for item in ("dataset", "model_eval", "shadow_days", "approval"):
+        if get_item(cl, item)["status"] not in ("done", "waived"):
+            set_item(cl, item, "done", na | {"note": na["not_applicable"]})
+    return _activate(conn, oid, row, security_id, actor, now)
 
 
 def _next(stage: str) -> str:
@@ -101,7 +155,6 @@ def advance_onboarding(conn: Conn, oid: str, ctx: OnboardingContext, actor: str,
             row["checklist"] = initial_checklist()
         cl = row["checklist"]
         notes: list[str] = []
-        cfg = load("onboarding")
 
         if stage == "draft":
             r = resolve.resolve(row["ticker"], ctx.transport)
@@ -207,17 +260,33 @@ def advance_onboarding(conn: Conn, oid: str, ctx: OnboardingContext, actor: str,
             why = validate.reasons(results, cl)
             if why:
                 return _block(conn, oid, row, why, actor, t)
-            if stage == cfg["implemented_through"]:
-                _save(conn, oid, row)
-                audit(conn, oid, "item_status", actor, t, stage, stage, detail={"validated": True})
-                return Advance(
-                    oid, stage, stage, "not_implemented", ["数据校验通过；训练阶段随 Phase 3（DP 3.08）开放"]
+
+        elif stage in ("training", "shadow"):
+            sec = _security(conn, row["ticker"])
+            assert sec is not None
+            if row["target_tier"] in NO_FORECAST_TIERS:
+                return _activate_without_model(conn, oid, row, sec["security_id"], actor, t)
+            requester = str(row["requested_by"] or actor)
+            res = (
+                train_stage.run(conn, cl, ctx.training, sec["security_id"], requester, t)
+                if stage == "training"
+                else shadow_stage.run(
+                    conn, oid, cl, sec["security_id"], requester, row["dataset_version_id"], t
                 )
+            )
+            done = _apply(conn, oid, row, res, actor, t)
+            if done is not None:
+                return done
+            if stage == "shadow":
+                if not all(
+                    get_item(cl, i)["status"] in ("done", "waived") for i in ("shadow_days", "approval")
+                ):
+                    _save(conn, oid, row)
+                    return Advance(oid, stage, stage, "waiting", [res.waiting or "waiting for approval"])
+                return _activate(conn, oid, row, sec["security_id"], actor, t)
 
         else:
-            return Advance(
-                oid, stage, stage, "not_implemented", [f"stage {stage} arrives with Phase 3 (DP 3.08 / 3.09)"]
-            )
+            return Advance(oid, stage, stage, "noop", [f"stage {stage}: nothing to run"])
 
         if not _stage_done(row):
             _save(conn, oid, row)

@@ -14,6 +14,7 @@ from datetime import datetime
 from typing import Any
 
 import numpy as np
+from psycopg import pq, sql
 
 from sr.config import load
 from sr.db import Conn
@@ -26,12 +27,25 @@ from sr.timeguard import ensure_utc
 
 @contextmanager
 def acting_as(conn: Conn, actor: str, role: str) -> Iterator[None]:
-    """Run the lifecycle functions as `actor` with app role `role` (same claims a signed-in page user carries)."""
+    """Run the lifecycle functions as `actor` with app role `role` (same claims a signed-in page user carries).
+    Inside an outer transaction this is a savepoint, and SET LOCAL would outlive it: the previous role and claims
+    are restored on the way out so the caller's own statements keep running as before (onboarding, DP 3.08)."""
     claims = {"sub": actor, "app_metadata": {"app_role": role}}
     with conn.transaction():
+        prev = conn.execute(
+            "select current_user as u, current_setting('request.jwt.claims', true) as c"
+        ).fetchone()
         conn.execute("set local role authenticated")
         conn.execute("select set_config('request.jwt.claims', %s, true)", (json.dumps(claims),))
-        yield
+        try:
+            yield
+        finally:
+            if (
+                conn.info.transaction_status != pq.TransactionStatus.INERROR
+            ):  # else the rollback restores both
+                assert prev is not None
+                conn.execute(sql.SQL("set local role {}").format(sql.Identifier(prev["u"])))
+                conn.execute("select set_config('request.jwt.claims', %s, true)", (prev["c"] or "",))
 
 
 def _call(conn: Conn, actor: str, role: str, sql: str, args: tuple[Any, ...]) -> Any:

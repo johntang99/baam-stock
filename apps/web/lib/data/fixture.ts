@@ -27,7 +27,7 @@ import type { SubRecord } from "./fixture-submissions.ts";
 import { continuable } from "../submissions.ts";
 import { page as collectionPage } from "../collection.ts";
 
-import { createOnboarding, detail, onboardingAction } from "./fixture-onboarding.ts";
+import { createOnboarding, detail, onboardingAction, seedOnboardings } from "./fixture-onboarding.ts";
 import { buildAdmin, fixtureAdmin } from "./fixture-admin.ts";
 import type { AdminStore } from "./fixture-admin.ts";
 import { ack, buildOps, requeue } from "./fixture-ops.ts";
@@ -199,7 +199,11 @@ function build(): Store {
     targets: deal.targets,
     candidates: lit.candidates,
     runs: new Map(),
-    onb: new Map(),
+    onb: (() => {
+      const o: OnbStore = { onb: new Map() };
+      seedOnboardings(o); // SYNTHETIC finished MRVL request (DP 3.09)
+      return o.onb;
+    })(),
     ops: buildOps(),
     collections,
     reasoning,

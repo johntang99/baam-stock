@@ -484,8 +484,9 @@ def passing_evaluation(conn, cand: str, comp: str, shadow_days: int = 20) -> str
     return write_evaluation(conn, cand, comp, cmp_, g)
 
 
-def clone_sessions(conn, pid: str, n: int, **pred_over) -> list[str]:  # type: ignore[no-untyped-def]
-    """SYNTHETIC: copies a settled forecast (its snapshot, run and settlement) onto `n` further session dates."""
+def clone_sessions(conn, pid: str, n: int, start: int = 1, **pred_over) -> list[str]:  # type: ignore[no-untyped-def]
+    """SYNTHETIC: copies a settled forecast (its snapshot, run and settlement) onto `n` further session dates
+    (`start` .. `start + n - 1` days later)."""
     p = dict(conn.execute("select * from predictions where prediction_id = %s", (pid,)).fetchone())
     r = dict(conn.execute("select * from prediction_runs where run_id = %s", (p["run_id"],)).fetchone())
     sn = dict(
@@ -499,7 +500,7 @@ def clone_sessions(conn, pid: str, n: int, **pred_over) -> list[str]:  # type: i
         ).fetchone()
     )
     out = []
-    for i in range(1, n + 1):
+    for i in range(start, start + n):
 
         def shift(row: dict, i: int = i) -> dict:  # type: ignore[type-arg]
             return {

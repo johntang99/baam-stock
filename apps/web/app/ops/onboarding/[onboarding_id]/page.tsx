@@ -28,6 +28,88 @@ const GATES: [string, string, number][] = [
   ["news_time_known_pct", "新闻时间精度已知 %", 90],
 ];
 
+type Detail = Record<string, unknown>;
+const d = (items: Item[], name: string): Detail => (items.find((i) => i.item === name)?.detail ?? {}) as Detail;
+const n3 = (x: unknown) => (typeof x === "number" ? x.toFixed(4) : "—");
+
+/** Stages 6-8 (DP 3.08-3.09; AC-33): training pool, models, per-company score, shadow progress, company offset, approval. */
+function ModelStages({ items, policy }: { items: Item[]; policy: string }) {
+  const ds = d(items, "dataset");
+  const ev = d(items, "model_eval");
+  const sh = d(items, "shadow_days");
+  const ap = d(items, "approval");
+  if (ds.not_applicable) return <p className="muted" data-testid="model-stages">{String(ds.not_applicable)}</p>;
+  if (!ds.dataset_version_id && !ev.models) return <p className="muted" data-testid="model-stages">数据校验通过后，第 ⑥ 步把新公司加入训练池。</p>;
+  const models = (ev.models ?? {}) as Record<string, string>;
+  const score = (ap.company_score ?? ev.company_score ?? null) as Detail | null;
+  const offset = { ...((ev.company_offset ?? {}) as Detail), ...((ap.company_offset ?? {}) as Detail) };
+  const sessions = Number(sh.sessions ?? 0);
+  const needed = Number(sh.needed ?? 20);
+  return (
+    <div data-testid="model-stages">
+      <dl className="kv">
+        <dt>训练数据集</dt>
+        <dd data-testid="onb-dataset">
+          {ds.dataset_version_id ? <Link href={`/admin/datasets/${String(ds.dataset_version_id)}`}>{String(ds.dataset_version_id)}</Link> : "—"}
+          {Array.isArray(ds.pool) ? ` · 训练池 ${(ds.pool as string[]).join(", ")}` : ""}
+          {ds.n_rows_new_security !== undefined ? ` · 新公司 ${String(ds.n_rows_new_security)} 行` : ""}
+        </dd>
+        <dt>参数策略</dt>
+        <dd data-testid="onb-policy">{policy === "market_sector_only" ? "市场 + 行业参数（market_sector_only）" : "启用公司偏移（company_offset_candidate）"}</dd>
+        <dt>模型</dt>
+        <dd data-testid="onb-models">
+          {models.market_sector && (
+            <>
+              市场 + 行业层 <Link href={`/admin/models?a=${String(ev.comparator ?? "")}&b=${models.market_sector}`}>{models.market_sector}</Link>
+            </>
+          )}
+          {models.market_sector_company && (
+            <>
+              {" · "}公司偏移候选 <Link href={`/admin/models?a=${models.market_sector}&b=${models.market_sector_company}`}>{models.market_sector_company}</Link>
+            </>
+          )}
+          {ev.comparator ? ` · 对照（线上）${String(ev.comparator)}` : ""}
+        </dd>
+        <dt>留出期评估</dt>
+        <dd data-testid="onb-holdout">
+          {ev.holdout_evaluation_id ? <Link href={`/admin/evaluations/${String(ev.holdout_evaluation_id)}`}>{String(ev.holdout_evaluation_id)}</Link> : "—"}
+          {ev.gate_result ? ` · ${ev.gate_result === "pass" ? "达标" : "未达标"}` : ""}
+        </dd>
+        <dt>本公司成绩</dt>
+        <dd data-testid="onb-company-score">
+          {score
+            ? `n = ${String(score.n)} · Brier 候选 ${n3(score.brier_candidate)} / 线上 ${n3(score.brier_comparator)} · 配对差 ${n3(score.brier_paired_diff)}`
+            : "—"}
+        </dd>
+        <dt>影子（本公司）</dt>
+        <dd data-testid="onb-shadow">
+          {sessions} / {needed} 个交易日{sessions < needed ? " · 未满，不能提交审批" : " · 已满"}
+        </dd>
+        <dt>公司偏移</dt>
+        <dd data-testid="onb-offset">
+          {offset.enabled === true
+            ? "已启用：留出与影子都改善（D-36）"
+            : offset.enabled === false
+              ? `未启用：${Array.isArray(offset.failed_conditions) && offset.failed_conditions.length ? (offset.failed_conditions as string[]).join(", ") : "未通过 D-36"}`
+              : "候选：留出与影子都改善后才启用（D-36）"}
+        </dd>
+        <dt>审批</dt>
+        <dd data-testid="onb-approval">
+          {ap.deployment_id
+            ? `已上线 · ${String(ap.submitted_model_version_id)} · 审批人 ${String(ap.approved_by ?? "—")} · ${String(ap.deployment_id)}`
+            : ap.submitted_model_version_id
+              ? (
+                  <>
+                    已提交 {String(ap.submitted_model_version_id)}（{String(ap.submitted_by ?? "")}）· 等待 reviewer · <Link href="/admin/approvals">审批页</Link>
+                  </>
+                )
+              : "影子满 20 个交易日且门槛通过后自动提交；由另一位 reviewer 审批"}
+        </dd>
+      </dl>
+    </div>
+  );
+}
+
 // One onboarding request: stage track, checklist, backfill report vs D-35, profile review, actions, audit.
 export default async function OnboardingDetail({
   params,
@@ -117,6 +199,8 @@ export default async function OnboardingDetail({
           </tbody>
         </table>
       </div>
+      <h2>训练、影子与审批（⑥–⑧）</h2>
+      <ModelStages items={items} policy={String(o.param_policy)} />
       <h2>回填报告</h2>
       {rep ? (
         <div className="table-wrap">

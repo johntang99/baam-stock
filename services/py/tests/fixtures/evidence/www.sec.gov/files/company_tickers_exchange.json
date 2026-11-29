@@ -41,6 +41,12 @@
    "SYNTHETIC CO (Phase 1 fixture)",
    "SYNC",
    "Nasdaq"
+  ],
+  [
+   9999106,
+   "SYNTHETIC SILICON NETWORKS INC (fixture for MRVL)",
+   "MRVL",
+   "Nasdaq"
   ]
  ]
 }
