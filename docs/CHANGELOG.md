@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## Phase 3 · 3.14 acceptance — 2026-11-30
+- **Phase 3 accepted on synthetic data**: `docs/acceptance/phase3.md` (AC-19–AC-22, AC-28 P3, AC-31, AC-33, the
+  macro-shock cluster rule, AC-55). No contract change (contract-0.7.9).
+- New `services/py/tests/test_phase3_acceptance.py`: AC-21 with a model already live (deployment unchanged), AC-31
+  evidence / explanation / scenarios readable at v1 (restricted evidence not), AC-55 recalibration cannot skip shadow.
+- Web: a synthetic `regular_60m_move` evaluation in the fixture and an e2e check of coverage + width + "区间过宽"
+  (AC-28 P3 page side).
+
 ## Phase 3 · 3.10–3.13 + 3.15 staged access, review queue, drift and recalibration, back-office FVA, compliance and audit (AC-31, AC-55) — 2026-11-30
 - Contract **contract-0.7.9** (append only), migration `0015_access_review_compliance.sql`: `access_invitations`,
   `access_grants`, `audience_assessments`, `error_review_items`, `error_reviews`, `drift_checks`, `fva_reports`,

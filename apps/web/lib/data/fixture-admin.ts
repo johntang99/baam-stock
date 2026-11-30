@@ -38,6 +38,7 @@ export const CANDIDATE = "mdl_fx_regular_60m_market_sector_company_v1";
 export const PREVIOUS = "mdl_fx_regular_60m_market_logit_v2";
 export const EVAL_FAIL = "eval_fx_ex83_event_v1_vs_live_v3";
 export const EVAL_PASS = "eval_fx_event_v2_vs_live_v3";
+export const EVAL_MOVE = "eval_fx_move_gbdt_v2_vs_v1"; // AC-28 P3: coverage in the band but 26.6 % wider than har_vol
 export const DS_NEW = "ds_fx_regular_60m_20261206_v1";
 export const DS_OLD = "ds_fx_regular_60m_20261129_v1";
 
@@ -70,6 +71,27 @@ function evalMetrics(pass: boolean): Record<string, unknown> {
     },
     gate: { version: "gate-0.1", shadow_sessions_min: 20, holdout_sessions_min: 60, require_distinct_reviewer: true, holdout_days: pass ? 64 : 41, shadow_days: pass ? 22 : 9, degraded_groups: pass ? [] : [] },
   };
+}
+
+// regular_60m_move evaluation (SYNTHETIC): 80 % coverage within [77 %, 83 %], interval 26.6 % wider than har_vol (> 20 %)
+function moveEval(): ModelEvaluations {
+  const pair = (c: number, k: number, lo: number, hi: number) => ({ candidate: c, comparator: k, paired_diff: +(c - k).toFixed(4), ci95: [lo, hi] });
+  return {
+    schema_version: SV, evaluation_id: EVAL_MOVE, candidate_model_version_id: "mdl_fx_regular_60m_move_gbdt_v2", comparator_model_version_id: "mdl_fx_regular_60m_move_gbdt_v1",
+    target_id: "regular_60m_move", eval_subset: "holdout+shadow", common_coverage: { n_eligible: 1400, n_candidate: 1390, n_comparator: 1392, n_common: 1386 },
+    metrics: {
+      pinball_loss: pair(0.231, 0.236, -0.011, 0.002),
+      coverage: { candidate: 0.993, comparator: 0.994 },
+      interval_coverage_p80: pair(0.812, 0.794, 0.004, 0.032),
+      interval_coverage_p90: pair(0.905, 0.893, 0.002, 0.022),
+      interval_width_p80: pair(1.62, 1.31, 0.27, 0.35),
+      interval_width_p90: pair(2.05, 1.71, 0.3, 0.38),
+      interval_width_vs_har: { har_p80_width: 1.28, over_pct: 26.6, too_wide: true },
+      gate: { version: "gate-0.1", shadow_sessions_min: 20, holdout_days: 66, shadow_days: 21 },
+    },
+    n_independent_days: 87, n_event_clusters: 12, gate_config_version: "gate-0.1", gate_result: "fail", failed_conditions: ["pinball_ci_upper_not_below_0"],
+    created_at: "2026-12-28T22:00:00.000Z",
+  } as ModelEvaluations;
 }
 
 export function buildAdmin(): AdminStore {
@@ -155,7 +177,7 @@ export function buildAdmin(): AdminStore {
       } as TrainingDatasetDiffs,
     ],
     models,
-    evaluations: [ev(EVAL_FAIL, SHADOW_FAIL, false), ev(EVAL_PASS, SHADOW_READY, true)],
+    evaluations: [ev(EVAL_FAIL, SHADOW_FAIL, false), ev(EVAL_PASS, SHADOW_READY, true), moveEval()],
     deployments: [
       { schema_version: SV, deployment_id: "dep_fx_0002", target_id: "regular_60m", scope: { securities: [], sectors: ["semis"] }, from_model_version_id: PREVIOUS,
         to_model_version_id: LIVE, approved_by: "fixture-reviewer-2", approval_note: "gate-0.1 达标（synthetic）", effective_at: "2026-11-24T14:30:00.000Z", audience: "internal",

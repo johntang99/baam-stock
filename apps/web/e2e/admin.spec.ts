@@ -102,3 +102,14 @@ test.describe.serial("lifecycle", () => {
     await expect(page.getByTestId("live-regular_60m")).toContainText(LIVE);
   });
 });
+
+test("AC-28 (P3) 验证总览 for regular_60m_move: coverage and width together, 区间过宽 when > 20 % wider than har_vol", async ({ page }) => {
+  await page.goto("/admin/evaluations/eval_fx_move_gbdt_v2_vs_v1");
+  await expect(page.getByTestId("metric-interval_coverage_p80")).toContainText("81.2%");
+  await expect(page.getByTestId("metric-interval_width_p80")).toContainText("1.620");
+  await expect(page.getByTestId("metric-interval_coverage_p90")).toBeVisible();
+  await expect(page.getByTestId("metric-interval_width_p90")).toBeVisible();
+  await expect(page.getByTestId("interval-width-flag")).toContainText("26.6%");
+  await expect(page.getByTestId("interval-width-flag")).toContainText("区间过宽");
+  await expect(page.getByTestId("metric-brier")).toHaveCount(0); // direction metrics are not shown for the move target
+});
