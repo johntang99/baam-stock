@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/signal_definitions.schema.json",
+  "title": "signal_definitions",
+  "description": "DC §3.9a (contract-1.1); versioned signal rules pinned to model versions; content frozen, only status moves (DP 6.02)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "signal_definition_id": {
+      "type": "string",
+      "pattern": "^sigdef_"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "rules": {
+      "type": "object"
+    },
+    "input_targets": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/target_id"
+      }
+    },
+    "input_model_version_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "cost_model_version": {
+      "type": "string"
+    },
+    "gate_config_version": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "backtested",
+        "paper",
+        "pending_approval",
+        "approved",
+        "rejected",
+        "retired"
+      ]
+    },
+    "created_by": {
+      "type": "string"
+    },
+    "created_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "supersedes_definition_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "signal_definition_id",
+    "name",
+    "version",
+    "rules",
+    "input_targets",
+    "input_model_version_ids",
+    "cost_model_version",
+    "gate_config_version",
+    "status",
+    "created_by",
+    "created_at"
+  ],
+  "additionalProperties": false
+}

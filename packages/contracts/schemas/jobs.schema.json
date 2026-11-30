@@ -32,7 +32,8 @@
         "fva_daily",
         "compliance_check",
         "horizon_publish",
-        "horizon_settle"
+        "horizon_settle",
+        "signal_paper"
       ]
     },
     "pipeline_run_id": {

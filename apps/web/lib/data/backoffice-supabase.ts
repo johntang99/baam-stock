@@ -3,6 +3,11 @@
 // which check the role and the rules themselves.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
+  BacktestRuns,
+  PaperPositions,
+  SignalDefinitions,
+  SignalPerformance,
+  Signals,
   AccessGrants,
   AccessInvitations,
   AudienceAssessments,
@@ -34,6 +39,22 @@ type QueueRow = ErrorReviewItems & Partial<ErrorReviews> & { reviewed_at: string
 
 export function supabaseBackOffice(db: SupabaseClient): BackOfficeSource {
   return {
+    async signalBoard() {
+      const defs = rows<SignalDefinitions>(await db.from("signal_definitions").select("*").order("created_at", { ascending: false }).limit(20));
+      return Promise.all(
+        defs.map(async (definition) => {
+          const id = definition.signal_definition_id;
+          const backtest = rows<BacktestRuns>(await db.from("backtest_runs").select("*").eq("signal_definition_id", id).order("created_at", { ascending: false }).limit(1))[0] ?? null;
+          const backtestDaily = backtest
+            ? rows<SignalPerformance>(await db.from("signal_performance").select("*").eq("signal_definition_id", id).eq("mode", "backtest").eq("ref_id", backtest.backtest_run_id).order("session_date"))
+            : [];
+          const paperDaily = rows<SignalPerformance>(await db.from("signal_performance").select("*").eq("signal_definition_id", id).eq("mode", "paper").order("session_date"));
+          const positions = rows<PaperPositions>(await db.from("paper_positions").select("*").eq("signal_definition_id", id).order("entry_session", { ascending: false }).limit(30));
+          const recent = rows<Signals>(await db.from("signals").select("*").eq("signal_definition_id", id).order("generated_at", { ascending: false }).limit(30));
+          return { definition, backtest, backtestDaily, paperDaily, positions, recent };
+        }),
+      );
+    },
     async fvaBackOffice(target) {
       const report = rows<FvaReports>(await db.from("fva_reports").select("*").eq("target_id", target).order("as_of", { ascending: false }).limit(1))[0] ?? null;
       const drift = rows<DriftChecks>(await db.from("drift_checks").select("*").eq("target_id", target).order("as_of", { ascending: false }).limit(10));

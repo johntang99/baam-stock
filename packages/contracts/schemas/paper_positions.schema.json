@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/paper_positions.schema.json",
+  "title": "paper_positions",
+  "description": "DC §3.9a (contract-1.1); paper positions, opened once and closed once (DP 6.06)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "paper_position_id": {
+      "type": "string",
+      "pattern": "^pp_"
+    },
+    "signal_definition_id": {
+      "type": "string"
+    },
+    "signal_id": {
+      "type": "string"
+    },
+    "security_id": {
+      "type": "string"
+    },
+    "direction": {
+      "type": "string",
+      "enum": [
+        "long",
+        "short"
+      ]
+    },
+    "weight": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "entry_session": {
+      "$ref": "common.schema.json#/$defs/date"
+    },
+    "entry_price": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "hedged": {
+      "type": "boolean"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "closed"
+      ]
+    },
+    "exit_session": {
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "exit_price": {
+      "anyOf": [
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "exit_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "net_ret_pp": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "paper_position_id",
+    "signal_definition_id",
+    "signal_id",
+    "security_id",
+    "direction",
+    "weight",
+    "entry_session",
+    "entry_price",
+    "hedged",
+    "status"
+  ],
+  "additionalProperties": false
+}

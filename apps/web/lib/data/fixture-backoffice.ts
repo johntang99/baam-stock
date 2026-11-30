@@ -3,6 +3,11 @@
 // check fires with s1000 flagged and a recalibration candidate waits in shadow (never live). Access: invitation-only
 // accounts with visibility levels; actions follow the rules of migration 0015 (roles, passing slices, own access).
 import type {
+  BacktestRuns,
+  PaperPositions,
+  SignalDefinitions,
+  SignalPerformance,
+  Signals,
   AccessGrants,
   AccessInvitations,
   AudienceAssessments,
@@ -13,14 +18,14 @@ import type {
   FvaReports,
 } from "contracts";
 
-import type { Audience, AuditRow, BackOfficeSource, ErrorCause, FollowUp, FvaTarget, GroupRow } from "./backoffice-types.ts";
+import type { Audience, AuditRow, BackOfficeSource, ErrorCause, FollowUp, FvaTarget, GroupRow, SignalBoardRow } from "./backoffice-types.ts";
 import { TARGET_LEVEL } from "./backoffice-types.ts";
 import type { AdminStore } from "./fixture-admin.ts";
 import { LIVE, SHADOW_READY } from "./fixture-admin.ts";
 import { DataError, ROLE_RANK } from "./types.ts";
 import type { Viewer } from "./types.ts";
 
-const SV = "contract-1.0" as const;
+const SV = "contract-1.1" as const;
 const AS_OF = "2026-12-09T23:00:00.000Z";
 export const RECAL = "mdl_fx_regular_60m_recal_v1";
 export const SLICE_OK = ["sec_nvda|midday|no_news", "sec_nvda|late|no_news"];
@@ -35,7 +40,69 @@ export interface BackOfficeStore {
   invitations: AccessInvitations[];
   grants: AccessGrants[];
   assessments: AudienceAssessments[];
+  signals: SignalBoardRow[];
   seq: number;
+}
+
+// Phase 6 board (SYNTHETIC, 虚构): one example definition in paper trading, its passing walk-forward backtest and 25
+// paper sessions. Deterministic pseudo-random daily returns (no Math.random: stable screenshots).
+function signalBoard(): SignalBoardRow[] {
+  const SVd = "contract-1.1" as const;
+  const id = "sigdef_fx_close5d_example_v1";
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5);
+  const series = (mode: "backtest" | "paper", ref: string, n: number, from: Date, drift: number): SignalPerformance[] => {
+    let eq = 1;
+    let peak = 1;
+    const out: SignalPerformance[] = [];
+    const d = new Date(from);
+    while (out.length < n) {
+      d.setUTCDate(d.getUTCDate() + 1);
+      if (d.getUTCDay() === 0 || d.getUTCDay() === 6) continue;
+      const r = drift + rnd() * 0.0006;
+      eq *= 1 + r;
+      peak = Math.max(peak, eq);
+      out.push({ schema_version: SVd, signal_definition_id: id, mode, session_date: d.toISOString().slice(0, 10), ref_id: ref, daily_net_return: +r.toFixed(8),
+        equity: +eq.toFixed(8), drawdown: +Math.min(0, eq / peak - 1).toFixed(8), n_open: 3, turnover: 0.012, deviation: null, computed_at: "2026-12-29T22:30:00.000Z" });
+    }
+    return out;
+  };
+  const bt = "bt_fx_close5d_example";
+  const backtestDaily = series("backtest", bt, 252, new Date("2024-11-29T00:00:00Z"), 0.00006);
+  const paperDaily = series("paper", "paper", 25, new Date("2026-11-30T00:00:00Z"), 0.00005);
+  paperDaily[paperDaily.length - 1].deviation = { ok: true, paper_sessions: 25, paper_mean_daily: 0.00005, band: [0.00001, 0.00011], cost_gap_bp: 0.4 };
+  const definition: SignalDefinitions = {
+    schema_version: SVd, signal_definition_id: id, name: "close5d_relative_example", version: 1, status: "paper", created_by: "fixture-researcher",
+    created_at: "2026-11-30T15:00:00.000Z", supersedes_definition_id: null, input_targets: ["close_5d"], input_model_version_ids: ["mdl_fx_close_5d_v1"],
+    cost_model_version: "cost-0.1", gate_config_version: "signal-0.1",
+    rules: { entry: { target: "close_5d", min_prob: 0.5, min_edge: 0.15, data_quality: ["ok"], max_event_count_5d: 2 }, direction: { sides: ["long", "short"], hedge: "basket" },
+      sizing: { max_weight_pct: 2.0, target_risk_pp: 1.0, scale: "inverse_sigma" }, exit: { stop_sigma: 1.5, take_sigma: 2.0, max_hold_sessions: 5 },
+      invalidation: { on_new_event: true, data_quality_block: ["stale", "partial", "failed"], on_model_not_live: true, on_drift_alert: true } },
+  };
+  const backtest: BacktestRuns = {
+    schema_version: SVd, backtest_run_id: bt, signal_definition_id: id, cost_model_version: "cost-0.1", config_hash: "0".repeat(64), code_version: "fixture",
+    data_range: { start: "2016-01-04", end: "2026-11-27", securities: ["sec_nvda", "sec_amd", "sec_avgo", "sec_mu"] },
+    folds: Array.from({ length: 32 }, (_, i) => ({ fold: i, model_ref: `wf${i}` })), status: "completed", gate_config_version: "signal-0.1", gate_result: "pass", failed_conditions: [],
+    metrics: { oos_sessions: 1984, n_trades: 1183, hit_rate: 0.58, mean_daily_return: 0.00006, mean_daily_return_ci95: [0.00004, 0.00008], sharpe: 1.9, max_drawdown_pct: 1.2,
+      avg_daily_turnover: 0.013, max_adv_participation: 0.000002, mean_cost_pp: 0.17, avg_hold_sessions: 4.9, gate: { version: "signal-0.1", paper_sessions_min: 63 } },
+    created_at: "2026-11-30T16:00:00.000Z", idempotency_key: "fx",
+  };
+  const pos = (sec: string, dir: "long" | "short", entry: string, exit: string | null, reason: string | null, net: number | null): PaperPositions => ({
+    schema_version: SVd, paper_position_id: `pp_fx_${sec}_${entry}`, signal_definition_id: id, signal_id: `sig_fx_${sec}_${entry}`, security_id: sec, direction: dir,
+    weight: 0.6, entry_session: entry, entry_price: 100, hedged: true, status: exit ? "closed" : "open", exit_session: exit, exit_price: exit ? 101 : null,
+    exit_reason: reason, net_ret_pp: net,
+  });
+  const positions = [pos("sec_nvda", "long", "2026-12-28", null, null, null), pos("sec_mu", "short", "2026-12-24", null, null, null),
+    pos("sec_amd", "long", "2026-12-17", "2026-12-24", "max_hold", 0.84), pos("sec_avgo", "short", "2026-12-15", "2026-12-18", "stop", -4.71)];
+  const sig = (sec: string, action: "enter" | "no_entry", reasons: Record<string, unknown>): Signals => ({
+    schema_version: SVd, signal_id: `sig_fx_${sec}_20261228`, signal_definition_id: id, security_id: sec, session_date: "2026-12-28", generated_at: "2026-12-28T22:30:00.000Z",
+    action, direction: action === "enter" ? "long" : null, size_pct: action === "enter" ? 0.6 : null, stop_rel_pp: action === "enter" ? -4.6 : null,
+    take_rel_pp: action === "enter" ? 6.1 : null, max_hold_sessions: action === "enter" ? 5 : null, prediction_ids: [`pred_fx_${sec}_20261228_close_5d`], reasons,
+    state: action === "enter" ? "filled" : "expired", idempotency_key: `fx|${sec}`,
+  });
+  const recent = [sig("sec_nvda", "enter", { edge: 0.21, p_outperform: 0.55 }), sig("sec_amd", "no_entry", { blocked: [], edge: 0.04 }),
+    sig("sec_avgo", "no_entry", { blocked: ["new_event"] }), sig("sec_mu", "no_entry", { blocked: ["position_open"] })];
+  return [{ definition, backtest, backtestDaily, paperDaily, positions, recent }];
 }
 
 function g(key: string, n: number, o: Partial<GroupRow> = {}): GroupRow {
@@ -170,6 +237,7 @@ export function buildBackOffice(): BackOfficeStore {
       { schema_version: SV, grant_id: "agr_fx_1", seq: 1, user_id: "fixture-viewer", action: "grant", app_role: "viewer", audience: "selected_v1", invitation_id: "inv_fx_1", actor: "fixture-viewer", reason: null, at: "2026-11-19T15:00:00.000Z" },
       { schema_version: SV, grant_id: "agr_fx_2", seq: 2, user_id: "fixture-researcher", action: "grant", app_role: "researcher", audience: "internal", invitation_id: null, actor: "fixture-admin", reason: null, at: "2026-11-01T15:00:00.000Z" },
     ],
+    signals: signalBoard(),
     assessments: [
       { schema_version: SV, assessment_id: "aas_fx_live_v3", model_version_id: LIVE, target_id: "regular_60m", config_version: "audience-0.1", eligible_audience: "selected_v2", passing_slices: SLICE_OK,
         slice_results: [], failed_conditions: [], metrics: { n_slices: 24, n_passing: 2 }, as_of: "2026-12-05T23:00:00.000Z", created_at: "2026-12-05T23:00:00.000Z" },
@@ -194,6 +262,9 @@ export function fixtureBackOffice(s: BackOfficeStore, admin: AdminStore): BackOf
   const audit = (viewer: Viewer, action: string, object_type: string, object_id: string, detail: Record<string, unknown>) =>
     s.audit.unshift({ source: "audit_log", id: `alog_fx_n${++s.seq}`, actor: viewer.userId, action, object_type, object_id, at: new Date().toISOString(), detail });
   return {
+    async signalBoard() {
+      return s.signals;
+    },
     async fvaBackOffice(target: FvaTarget) {
       const queue = target === "regular_60m"
         ? s.items.map((item) => {

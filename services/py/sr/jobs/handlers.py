@@ -452,7 +452,28 @@ def make_handlers(ctx: LiveContext) -> dict[str, Callable[[Conn, Job, datetime],
         res = [settle_h(conn, r["prediction_id"], now).status for r in rows]
         ctx.log.append({"job": "horizon_settle", "n": len(res), "settled": res.count("settled")})
 
+    def signal_paper(conn: Conn, job: Job, now: datetime) -> None:
+        """DP 6.06: one definition's paper session (refuses while signals.paper_enabled is false)."""
+        from sr.config import load
+        from sr.signals.paper import run_paper_session
+
+        if not load("signals")["paper_enabled"]:
+            ctx.log.append({"job": "signal_paper", "skipped": "signals.paper_enabled is false"})
+            return
+        p = job.payload
+        r = run_paper_session(conn, p["signal_definition_id"], date.fromisoformat(p["session_date"]), now)
+        ctx.log.append(
+            {
+                "job": "signal_paper",
+                "fills": r.fills,
+                "signals": r.signals,
+                "entries": r.entries,
+                "exits": r.exits,
+            }
+        )
+
     return {
+        "signal_paper": signal_paper,
         "horizon_publish": horizon_publish,
         "horizon_settle": horizon_settle,
         "fva_daily": fva_daily,

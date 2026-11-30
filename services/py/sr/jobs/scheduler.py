@@ -138,6 +138,25 @@ def enqueue_horizon(conn: Conn, session_date: date, security_ids: list[str]) -> 
     return out
 
 
+def enqueue_signal_paper(conn: Conn, session_date: date) -> list[tuple[str, bool]]:
+    """DP 6.06: one paper-book job per definition in paper trading — ONLY when config/signals.yaml `paper_enabled` is
+    true (default false; a person turns it on, nothing here does)."""
+    if not load("signals")["paper_enabled"]:
+        return []
+    s = get_calendar().session(session_date)
+    if s.close_at is None:
+        return []
+    at = s.close_at + timedelta(minutes=int(load("jobs")["signal_paper"]["after_close_min"]))
+    out = []
+    for r in conn.execute(
+        "select signal_definition_id from signal_definitions where status in ('paper', 'pending_approval', 'approved') order by 1"
+    ).fetchall():
+        d = r["signal_definition_id"]
+        out.append(enqueue(conn, "signal_paper", {"signal_definition_id": d, "session_date": session_date.isoformat()},
+                           f"signal_paper|{d}|{session_date.isoformat()}", at))  # fmt: skip
+    return out
+
+
 def enqueue_event_snapshot(conn: Conn, security_id: str, event_id: str, as_of: datetime) -> tuple[str, bool]:
     t = ensure_utc(as_of, "as_of").floor("1s").to_pydatetime()
     return enqueue(

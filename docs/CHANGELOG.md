@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## contract-1.1 · Phase 6 signals, backtests with costs, paper trading (DP 6.01–6.10; AC-69–AC-76) — 2026-11-30
+- **Contract contract-1.1** (append only), migration `0017_signals.sql`: `signal_definitions`, `signals`,
+  `backtest_runs`, `backtest_trades`, `paper_orders`, `paper_fills`, `paper_positions`, `signal_performance`;
+  `jobs.job_type` + `signal_paper`; lifecycle functions `signal_definition_submit` / `_approve` / `_set_status`
+  (researcher submits, a different reviewer approves, audited).
+- `sr/signals/` (rules: six elements, decisions and exits; definitions: frozen versions pinned to models; paper:
+  the daily book) and `sr/backtest/` (cost model, walk-forward OOS forecasts, engine on official closes, runs + gate).
+- Config: `config/signals.yaml` (`paper_enabled: false`, SYNTHETIC example definition), `config/signals/cost-0.1.yaml`,
+  `config/gates/signal-0.1.yaml`, `config/jobs.yaml` (`signal_paper`).
+- Web: `/admin/signals` (definition, backtest gate and equity, paper clock and deviation, positions, recent signals).
+- Tests: `test_signals.py` (8), `e2e/signals.spec.ts`. Acceptance: `docs/acceptance/phase6.md`. OQ-76.
+
 ## contract-1.0 · Phase 5 mid-horizon forecasts (DP 5.01–5.10; AC-62–AC-68) — 2026-11-30
 - **Contract contract-1.0** (append only; user OK 2026-11-30), migration `0016_horizon.sql`: `target_id` +
   `close_1d`, `close_5d`, `close_20d`; tables `daily_bars`, `fundamental_snapshots`, `valuation_snapshots`;

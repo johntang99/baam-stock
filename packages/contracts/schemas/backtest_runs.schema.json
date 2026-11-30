@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/backtest_runs.schema.json",
+  "title": "backtest_runs",
+  "description": "DC §3.9a (contract-1.1); walk-forward out-of-sample backtest with costs and its gate (DP 6.05)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "backtest_run_id": {
+      "type": "string",
+      "pattern": "^bt_"
+    },
+    "signal_definition_id": {
+      "type": "string"
+    },
+    "cost_model_version": {
+      "type": "string"
+    },
+    "data_range": {
+      "type": "object"
+    },
+    "folds": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "config_hash": {
+      "type": "string"
+    },
+    "code_version": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "completed",
+        "failed"
+      ]
+    },
+    "metrics": {
+      "type": "object"
+    },
+    "gate_config_version": {
+      "type": "string"
+    },
+    "gate_result": {
+      "type": "string",
+      "enum": [
+        "pass",
+        "fail",
+        "inconclusive"
+      ]
+    },
+    "failed_conditions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "created_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "idempotency_key": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "backtest_run_id",
+    "signal_definition_id",
+    "cost_model_version",
+    "data_range",
+    "folds",
+    "config_hash",
+    "code_version",
+    "status",
+    "metrics",
+    "gate_config_version",
+    "gate_result",
+    "failed_conditions",
+    "created_at",
+    "idempotency_key"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/paper_fills.schema.json",
+  "title": "paper_fills",
+  "description": "DC §3.9a (contract-1.1); simulated fills on the official close (DP 6.06)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "paper_fill_id": {
+      "type": "string",
+      "pattern": "^pf_"
+    },
+    "paper_order_id": {
+      "type": "string"
+    },
+    "fill_ts": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "price": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "weight": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "cost_bp": {
+      "type": "number",
+      "minimum": 0
+    },
+    "modeled_cost_bp": {
+      "type": "number",
+      "minimum": 0
+    },
+    "reference_quote_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "paper_fill_id",
+    "paper_order_id",
+    "fill_ts",
+    "price",
+    "weight",
+    "cost_bp",
+    "modeled_cost_bp"
+  ],
+  "additionalProperties": false
+}

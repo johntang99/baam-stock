@@ -1,0 +1,29 @@
+# Phase 6 · trading signals, backtests with costs, paper trading (roadmap-0.3 §2; contract-1.1; DP 6.01-6.10; OQ-76).
+# Research system only: nothing here sends an order. Paper orders are simulated fills on official closes.
+version: signals-0.1
+paper_enabled: false          # runs the daily paper book (the month-2 live clock); turned on by a person only
+allowed_targets: [close_1d, close_5d]   # roadmap §0A.5: close_20d never feeds signals; intraday signals: OQ-76
+paper:
+  initial_equity: 1000000     # SYNTHETIC paper account (no real money)
+  max_open_positions: 8
+  deviation:                  # roadmap §2.2 ④: paper vs backtest, after at least min_sessions paper sessions
+    min_sessions: 20
+    band: 0.95                # paper mean daily net return inside the backtest's bootstrap band for that length
+    max_cost_gap_bp: 5        # mean |realised cost - modelled cost| per fill
+# The example rules (SYNTHETIC parameters, roadmap §0A.7: real parameters are set after the backtests)
+example_definition:
+  name: close5d_relative_example
+  input_targets: [close_5d]
+  rules:
+    entry: {target: close_5d, min_prob: 0.50, min_edge: 0.15, data_quality: [ok], max_event_count_5d: 2}
+    direction: {sides: [long, short], hedge: basket}      # trade the relative view: stock vs its peer basket
+    sizing: {max_weight_pct: 2.0, target_risk_pp: 1.0, scale: inverse_sigma}
+    exit: {stop_sigma: 1.5, take_sigma: 2.0, max_hold_sessions: 5}
+    invalidation: {on_new_event: true, data_quality_block: [stale, partial, failed], on_model_not_live: true, on_drift_alert: true}
+backtest:
+  walk_forward:
+    min_train_sessions: 756   # 3 years before the first out-of-sample fold
+    retrain_every_sessions: 63
+    calibration_sessions: 126 # the last part of each training window calibrates
+  bootstrap: {n_resamples: 2000, ci: 0.95, block: month}
+  sessions_per_year: 252

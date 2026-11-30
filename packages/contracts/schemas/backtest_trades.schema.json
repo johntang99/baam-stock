@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/backtest_trades.schema.json",
+  "title": "backtest_trades",
+  "description": "DC §3.9a (contract-1.1); one row per backtest trade (DP 6.05)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "backtest_run_id": {
+      "type": "string"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "security_id": {
+      "type": "string"
+    },
+    "direction": {
+      "type": "string",
+      "enum": [
+        "long",
+        "short"
+      ]
+    },
+    "entry_session": {
+      "$ref": "common.schema.json#/$defs/date"
+    },
+    "exit_session": {
+      "$ref": "common.schema.json#/$defs/date"
+    },
+    "weight": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "gross_ret_pp": {
+      "type": "number"
+    },
+    "basket_ret_pp": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "cost_pp": {
+      "type": "number",
+      "minimum": 0
+    },
+    "net_ret_pp": {
+      "type": "number"
+    },
+    "exit_reason": {
+      "type": "string"
+    },
+    "model_ref": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "backtest_run_id",
+    "seq",
+    "security_id",
+    "direction",
+    "entry_session",
+    "exit_session",
+    "weight",
+    "gross_ret_pp",
+    "cost_pp",
+    "net_ret_pp",
+    "exit_reason",
+    "model_ref"
+  ],
+  "additionalProperties": false
+}

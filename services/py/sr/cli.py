@@ -149,6 +149,22 @@ def main(argv: list[str] | None = None) -> int:
     hz.add_argument("--comparator", default=None)
     hz.add_argument("--date", default=None, help="publish: session date")
     hz.add_argument("--as-of", default=None)
+    sg = sub.add_parser(
+        "signals", help="Phase 6 signals: define / backtest / paper (DP 6.02-6.08; paper needs paper_enabled)"
+    )
+    sg.add_argument(
+        "action", choices=["define-example", "backtest", "start-paper", "paper", "submit", "approve"]
+    )
+    sg.add_argument("--definition", default=None)
+    sg.add_argument("--models", default=None, help="define-example: comma-separated pinned model ids")
+    sg.add_argument("--securities", default="sec_nvda,sec_amd,sec_avgo,sec_mu")
+    sg.add_argument("--from", dest="start", default="2016-01-04")
+    sg.add_argument("--to", dest="end", default=None)
+    sg.add_argument("--backtest", default=None)
+    sg.add_argument("--date", default=None)
+    sg.add_argument("--actor", default=None)
+    sg.add_argument("--note", default=None)
+    sg.add_argument("--as-of", default=None)
     for name in PHASE1:
         sub.add_parser(name, help="Phase 1 (not implemented yet)")
     a = ap.parse_args(argv)
@@ -158,6 +174,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_back_office(a)
     if a.cmd == "horizon":
         return cmd_horizon(a)
+    if a.cmd == "signals":
+        return cmd_signals(a)
     if a.cmd == "run":
         return cmd_run(a)
     if a.cmd == "replay":
@@ -659,6 +677,75 @@ def cmd_horizon(a: argparse.Namespace) -> int:
             rows = conn.execute("select prediction_id from predictions where target_row_id = any(%s) and status = 'published'",
                                 (list(HORIZON_ROWS),)).fetchall()  # fmt: skip
             out = {r["prediction_id"]: settle(conn, r["prediction_id"], at).status for r in rows}
+        print(json.dumps(out, indent=2, default=str))
+        return 0
+    finally:
+        conn.close()
+
+
+def cmd_signals(a: argparse.Namespace) -> int:
+    """sr signals ... (DP 6.02-6.08). Prints JSON. Paper commands refuse while signals.paper_enabled is false; nothing here
+    sends an order or turns a flag on."""
+    from datetime import UTC, date, datetime
+
+    from sr.config import load
+    from sr.db import connect
+    from sr.signals import definitions as defs
+
+    at = datetime.fromisoformat(a.as_of) if a.as_of else datetime.now(UTC)
+    if a.action in ("start-paper", "paper") and not load("signals")["paper_enabled"]:
+        print(
+            "signals.paper_enabled is false: paper trading is off (turned on by a person in config/signals.yaml)",
+            file=sys.stderr,
+        )
+        return 2
+    conn = connect(autocommit=True)
+    try:
+        out: dict[str, Any]
+        if a.action == "define-example":
+            ex = load("signals")["example_definition"]
+            did = defs.create_definition(
+                conn,
+                ex["name"],
+                ex["rules"],
+                (a.models or "").split(",") if a.models else [],
+                a.actor or "cli",
+            )
+            out = {"signal_definition_id": did}
+        elif a.action == "backtest":
+            from sr.backtest.run import run_backtest
+
+            end = date.fromisoformat(a.end) if a.end else at.date()
+            b = run_backtest(
+                conn, a.definition, a.securities.split(","), date.fromisoformat(a.start), end, at
+            )
+            out = {
+                "backtest_run_id": b.backtest_run_id,
+                "gate_result": b.gate.result,
+                "failed_conditions": b.gate.failed_conditions,
+                "metrics": {
+                    k: b.result.metrics.get(k)
+                    for k in ("oos_sessions", "n_trades", "mean_daily_return_ci95", "max_drawdown_pct")
+                },
+            }
+        elif a.action == "start-paper":
+            defs.start_paper(conn, a.definition, a.actor or "cli")
+            out = {"status": "paper"}
+        elif a.action == "paper":
+            from sr.signals.paper import run_paper_session
+
+            r = run_paper_session(conn, a.definition, date.fromisoformat(a.date) if a.date else at.date(), at)
+            out = {
+                "fills": r.fills,
+                "signals": r.signals,
+                "entries": r.entries,
+                "exits": r.exits,
+                "deviation": r.deviation,
+            }
+        elif a.action == "submit":
+            out = {"result": defs.submit(conn, a.definition, a.backtest, a.actor or "cli", a.note)}
+        else:
+            out = {"result": defs.approve(conn, a.definition, a.actor or "cli", a.note or "")}
         print(json.dumps(out, indent=2, default=str))
         return 0
     finally:

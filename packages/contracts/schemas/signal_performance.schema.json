@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/signal_performance.schema.json",
+  "title": "signal_performance",
+  "description": "DC §3.9a (contract-1.1); daily net return, equity, drawdown and turnover per definition x mode x ref (derived; DP 6.07)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "signal_definition_id": {
+      "type": "string"
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "backtest",
+        "paper"
+      ]
+    },
+    "session_date": {
+      "$ref": "common.schema.json#/$defs/date"
+    },
+    "ref_id": {
+      "type": "string"
+    },
+    "daily_net_return": {
+      "type": "number"
+    },
+    "equity": {
+      "type": "number"
+    },
+    "drawdown": {
+      "type": "number",
+      "maximum": 0
+    },
+    "n_open": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "turnover": {
+      "type": "number",
+      "minimum": 0
+    },
+    "deviation": {
+      "anyOf": [
+        {
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "computed_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "signal_definition_id",
+    "mode",
+    "session_date",
+    "ref_id",
+    "daily_net_return",
+    "equity",
+    "drawdown",
+    "n_open",
+    "turnover",
+    "computed_at"
+  ],
+  "additionalProperties": false
+}

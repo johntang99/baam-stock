@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/signals.schema.json",
+  "title": "signals",
+  "description": "DC §3.9a (contract-1.1); every signal trigger with the locked forecasts it used (DP 6.03)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "signal_id": {
+      "type": "string",
+      "pattern": "^sig_"
+    },
+    "signal_definition_id": {
+      "type": "string"
+    },
+    "security_id": {
+      "type": "string"
+    },
+    "session_date": {
+      "$ref": "common.schema.json#/$defs/date"
+    },
+    "generated_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "enter",
+        "exit",
+        "no_entry"
+      ]
+    },
+    "direction": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "long",
+            "short"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "size_pct": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "stop_rel_pp": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "take_rel_pp": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "max_hold_sessions": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "prediction_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "reasons": {
+      "type": "object"
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "open",
+        "filled",
+        "expired",
+        "cancelled"
+      ]
+    },
+    "idempotency_key": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "signal_id",
+    "signal_definition_id",
+    "security_id",
+    "session_date",
+    "generated_at",
+    "action",
+    "prediction_ids",
+    "reasons",
+    "state",
+    "idempotency_key"
+  ],
+  "additionalProperties": false
+}

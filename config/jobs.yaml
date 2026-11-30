@@ -19,5 +19,7 @@ compliance_check:            # DP 3.13: restricted content and display licences
   after_close_min: 120
 horizon_publish:             # DP 5.08: the 16:30 horizon slot (only queued when config/horizon.yaml enabled: true)
   after_close_min: 30
+signal_paper:                # DP 6.06: the daily paper book (only queued when config/signals.yaml paper_enabled: true)
+  after_close_min: 75        # after the 16:30 horizon forecasts
 horizon_settle:              # DP 5.08: settle horizon windows whose last close has a daily bar
   after_close_min: 45

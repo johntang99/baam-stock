@@ -28,6 +28,7 @@ class JobType(StrEnum):
     compliance_check = "compliance_check"
     horizon_publish = "horizon_publish"
     horizon_settle = "horizon_settle"
+    signal_paper = "signal_paper"
 
 
 class Status(StrEnum):

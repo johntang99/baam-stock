@@ -1,0 +1,15 @@
+# Signal gate (roadmap-0.3 §2.2; DP 6.07; AC-72, AC-75; OQ-76). Passing only allows paper trading and, after it, a
+# submission; a reviewer approves by hand, and approval only allows Phase 7 step 7a (reminders).
+gate_config_version: signal-0.1
+backtest:
+  oos_sessions_min: 126                # >= 6 months out of sample, walk-forward
+  min_trades: 30
+  excess_return_ci_lower_gt: 0.0       # mean daily net excess over holding the peer basket: month-block CI lower > 0
+  max_drawdown_pct: 10.0
+  max_avg_daily_turnover: 0.50         # sum |change in weights| per day, as a fraction of equity
+  max_adv_participation: 0.01          # largest position notional / (20-day average dollar volume)
+  capacity_equity: 1000000             # equity used for the capacity check (paper account size)
+paper:
+  paper_sessions_min: 63               # >= 3 months of paper trading on the same definition version
+approval:
+  require_distinct_reviewer: true

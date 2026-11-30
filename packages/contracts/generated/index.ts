@@ -1,5 +1,5 @@
 /* AUTO-GENERATED from packages/contracts/schemas by scripts/gen-ts.mjs. Do not edit. */
-export type SchemaVersion = "contract-1.0"
+export type SchemaVersion = "contract-1.1"
 
 export type Audience = ("internal" | "selected_v1" | "selected_v2" | "selected_v3")
 /**
@@ -90,6 +90,53 @@ detail: {
 }
 }
 
+export interface BacktestRuns {
+schema_version?: SchemaVersion
+backtest_run_id: string
+signal_definition_id: string
+cost_model_version: string
+data_range: {
+
+}
+folds: {
+
+}[]
+config_hash: string
+code_version: string
+status: ("completed" | "failed")
+metrics: {
+
+}
+gate_config_version: string
+gate_result: ("pass" | "fail" | "inconclusive")
+failed_conditions: string[]
+created_at: Timestamp
+idempotency_key: string
+}
+
+export type IsoDate = string
+
+/**
+ * DC §3.9a (contract-1.1); one row per backtest trade (DP 6.05)
+ */
+
+export interface BacktestTrades {
+schema_version?: SchemaVersion
+backtest_run_id: string
+seq: number
+security_id: string
+direction: ("long" | "short")
+entry_session: IsoDate
+exit_session: IsoDate
+weight: number
+gross_ret_pp: number
+basket_ret_pp?: (number | null)
+cost_pp: number
+net_ret_pp: number
+exit_reason: string
+model_ref: string
+}
+
 export interface BenchmarkDefinitions {
 schema_version?: SchemaVersion
 benchmark_id: string
@@ -98,11 +145,6 @@ target_security_id?: (string | null)
 methodology: string
 missing_rule: string
 }
-
-export type IsoDate = string
-/**
- * UTC ISO-8601 with Z suffix (DC §1)
- */
 
 export interface BenchmarkVersions {
 schema_version?: SchemaVersion
@@ -729,7 +771,7 @@ available_at: Timestamp
 export interface Jobs {
 schema_version?: SchemaVersion
 job_id: string
-job_type: ("ingest_doc" | "analyze_event" | "build_snapshot" | "run_forecast" | "settle_due" | "replay_day" | "build_dataset" | "train" | "evaluate" | "shadow_score" | "pipeline_step" | "onboarding_step" | "source_healthcheck" | "fva_daily" | "compliance_check" | "horizon_publish" | "horizon_settle")
+job_type: ("ingest_doc" | "analyze_event" | "build_snapshot" | "run_forecast" | "settle_due" | "replay_day" | "build_dataset" | "train" | "evaluate" | "shadow_score" | "pipeline_step" | "onboarding_step" | "source_healthcheck" | "fva_daily" | "compliance_check" | "horizon_publish" | "horizon_settle" | "signal_paper")
 pipeline_run_id?: (string | null)
 onboarding_id?: (string | null)
 payload: {
@@ -988,6 +1030,51 @@ implied_move_pct?: (number | null)
 put_call_volume_ratio?: (number | null)
 source_id: string
 available_at: Timestamp
+}
+
+export interface PaperFills {
+schema_version?: SchemaVersion
+paper_fill_id: string
+paper_order_id: string
+fill_ts: Timestamp
+price: number
+weight: number
+cost_bp: number
+modeled_cost_bp: number
+reference_quote_id?: (string | null)
+}
+
+export interface PaperOrders {
+schema_version?: SchemaVersion
+paper_order_id: string
+signal_id: string
+security_id: string
+side: ("buy" | "sell")
+order_type: string
+weight: number
+session_date: IsoDate
+created_at: Timestamp
+status: ("open" | "filled" | "cancelled" | "rejected")
+reason: string
+idempotency_key: string
+}
+
+export interface PaperPositions {
+schema_version?: SchemaVersion
+paper_position_id: string
+signal_definition_id: string
+signal_id: string
+security_id: string
+direction: ("long" | "short")
+weight: number
+entry_session: IsoDate
+entry_price: number
+hedged: boolean
+status: ("open" | "closed")
+exit_session?: (IsoDate | null)
+exit_price?: (number | null)
+exit_reason?: (string | null)
+net_ret_pp?: (number | null)
 }
 
 export interface PipelineRunSteps {
@@ -1291,6 +1378,62 @@ published_at: Timestamp
  * DC §3.5
  */
 
+export interface SignalDefinitions {
+schema_version?: SchemaVersion
+signal_definition_id: string
+name: string
+version: number
+rules: {
+
+}
+input_targets: TargetId[]
+input_model_version_ids: string[]
+cost_model_version: string
+gate_config_version: string
+status: ("draft" | "backtested" | "paper" | "pending_approval" | "approved" | "rejected" | "retired")
+created_by: string
+created_at: Timestamp
+supersedes_definition_id?: (string | null)
+}
+
+export interface SignalPerformance {
+schema_version?: SchemaVersion
+signal_definition_id: string
+mode: ("backtest" | "paper")
+session_date: IsoDate
+ref_id: string
+daily_net_return: number
+equity: number
+drawdown: number
+n_open: number
+turnover: number
+deviation?: ({
+
+} | null)
+computed_at: Timestamp
+}
+
+export interface Signals {
+schema_version?: SchemaVersion
+signal_id: string
+signal_definition_id: string
+security_id: string
+session_date: IsoDate
+generated_at: Timestamp
+action: ("enter" | "exit" | "no_entry")
+direction?: (("long" | "short") | null)
+size_pct?: (number | null)
+stop_rel_pp?: (number | null)
+take_rel_pp?: (number | null)
+max_hold_sessions?: (number | null)
+prediction_ids: string[]
+reasons: {
+
+}
+state: ("open" | "filled" | "expired" | "cancelled")
+idempotency_key: string
+}
+
 export interface SourceDocumentVersions {
 schema_version?: SchemaVersion
 doc_version_id: string
@@ -1483,4 +1626,4 @@ received_at: Timestamp
 available_at: Timestamp
 }
 
-export const SCHEMA_VERSION = "contract-1.0" as const;
+export const SCHEMA_VERSION = "contract-1.1" as const;

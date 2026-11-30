@@ -1,6 +1,11 @@
 // Back office view models (DP 3.10-3.13, 3.15; DC §3.7b, §3.8, §3.10a; contract-0.7.9). Table rows keep the
 // contract's field names; the report's group shapes are the ones sr.eval.residuals writes.
 import type {
+  BacktestRuns,
+  PaperPositions,
+  SignalDefinitions,
+  SignalPerformance,
+  Signals,
   AccessGrants,
   AccessInvitations,
   AudienceAssessments,
@@ -106,7 +111,18 @@ export interface AccessView {
 export type ErrorCause = ErrorReviews["cause"];
 export type FollowUp = ErrorReviews["follow_up"];
 
+// Phase 6 signals board (DP 6.09; contract-1.1). Read only: the lifecycle runs through `sr signals` and the database.
+export interface SignalBoardRow {
+  definition: SignalDefinitions;
+  backtest: BacktestRuns | null; // latest
+  backtestDaily: SignalPerformance[]; // its daily equity
+  paperDaily: SignalPerformance[];
+  positions: PaperPositions[]; // open + latest closed
+  recent: Signals[];
+}
+
 export interface BackOfficeSource {
+  signalBoard(): Promise<SignalBoardRow[]>;
   fvaBackOffice(target: FvaTarget): Promise<FvaBackOffice>;
   tagReview(viewer: Viewer, itemId: string, cause: ErrorCause, followUp: FollowUp, note?: string): Promise<{ review_id: string }>;
   auditTrail(limit?: number): Promise<AuditRow[]>;
@@ -158,6 +174,16 @@ export const CHECK_LABEL: Record<string, string> = {
   public_evidence_not_display_licensed: "公开证据的来源授权不允许展示",
   restricted_in_features: "预测用到了只有受限证据的事件",
   restricted_submission_visible: "被判为疑似受限的用户补充仍在共享",
+};
+
+export const SIGNAL_STATUS_LABEL: Record<string, string> = {
+  draft: "草稿",
+  backtested: "回测达标",
+  paper: "模拟盘中",
+  pending_approval: "待审批",
+  approved: "已批准（仅可用于 7a 提醒）",
+  rejected: "已拒绝",
+  retired: "已退役",
 };
 
 export const SLOT_LABEL: Record<string, string> = {

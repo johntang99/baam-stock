@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/paper_orders.schema.json",
+  "title": "paper_orders",
+  "description": "DC §3.9a (contract-1.1); simulated market-on-close orders of the paper book (DP 6.06)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "paper_order_id": {
+      "type": "string",
+      "pattern": "^po_"
+    },
+    "signal_id": {
+      "type": "string"
+    },
+    "security_id": {
+      "type": "string"
+    },
+    "side": {
+      "type": "string",
+      "enum": [
+        "buy",
+        "sell"
+      ]
+    },
+    "order_type": {
+      "type": "string",
+      "pattern": "^moc$"
+    },
+    "weight": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "session_date": {
+      "$ref": "common.schema.json#/$defs/date"
+    },
+    "created_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "filled",
+        "cancelled",
+        "rejected"
+      ]
+    },
+    "reason": {
+      "type": "string"
+    },
+    "idempotency_key": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "paper_order_id",
+    "signal_id",
+    "security_id",
+    "side",
+    "order_type",
+    "weight",
+    "session_date",
+    "created_at",
+    "status",
+    "reason",
+    "idempotency_key"
+  ],
+  "additionalProperties": false
+}

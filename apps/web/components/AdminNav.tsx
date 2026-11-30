@@ -11,6 +11,7 @@ const TABS = [
   ["/admin/fva", "预测对照"],
   ["/admin/access", "可见层级与账号"],
   ["/admin/audit", "审计与合规"],
+  ["/admin/signals", "买卖信号"],
 ] as const;
 
 // 研发后台 tabs (MP §2.2: 训练任务 → 数据快照对比 → 参数对比 → 验证总览 → 影子测试 → 审批 → 部署与回滚; DP 3.10-3.15:

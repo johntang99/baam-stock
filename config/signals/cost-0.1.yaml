@@ -1,0 +1,13 @@
+# Cost model cost-0.1 (roadmap-0.3 §2.2 ②; DP 6.04; OQ-76). Basis points of traded notional per leg unless noted.
+# SYNTHETIC defaults until D-13 delivers historical NBBO: the half spread then comes from the quotes.
+cost_model_version: cost-0.1
+execution: moc                 # market-on-close at the official close (the window start / end prices)
+commission_bp: 0.5             # per side
+fees:
+  sec_fee_bp_on_sells: 0.28    # SEC section 31 (sells only; rate as configured, check the current one)
+  finra_taf_bp_on_sells: 0.02
+half_spread_bp:                # until NBBO history exists; per security, default otherwise
+  default: 1.5
+slippage_bp: 2.0               # MOC imbalance / impact allowance per side
+borrow_bp_per_year: 30         # shorting cost (general collateral); per year, charged per day held
+hedge_basket_cost_multiplier: 1.0   # the basket leg pays the same per-side costs on its notional
