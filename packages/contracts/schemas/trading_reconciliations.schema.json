@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/trading_reconciliations.schema.json",
+  "title": "trading_reconciliations",
+  "description": "DC §3.11 (contract-1.2); trading.reconciliations — daily internal book vs broker (DP 7.07)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "recon_id": {
+      "type": "string",
+      "pattern": "^rc_"
+    },
+    "account_id": {
+      "type": "string"
+    },
+    "session_date": {
+      "$ref": "common.schema.json#/$defs/date"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "match",
+        "mismatch"
+      ]
+    },
+    "diffs": {
+      "type": "object"
+    },
+    "at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "recon_id",
+    "account_id",
+    "session_date",
+    "status",
+    "diffs",
+    "at"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/trading_risk_limits.schema.json",
+  "title": "trading_risk_limits",
+  "description": "DC §3.11 (contract-1.2); trading.risk_limits — versioned limits signed by a researcher and a reviewer (DP 7.04)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "risk_limits_id": {
+      "type": "string",
+      "pattern": "^rl_"
+    },
+    "account_id": {
+      "type": "string"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "limits": {
+      "type": "object"
+    },
+    "signed_by_researcher": {
+      "type": "string"
+    },
+    "signed_by_reviewer": {
+      "type": "string"
+    },
+    "signoff_ref": {
+      "type": "string"
+    },
+    "note": {
+      "type": "string"
+    },
+    "effective_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "risk_limits_id",
+    "account_id",
+    "version",
+    "limits",
+    "signed_by_researcher",
+    "signed_by_reviewer",
+    "signoff_ref",
+    "note",
+    "effective_at"
+  ],
+  "additionalProperties": false
+}

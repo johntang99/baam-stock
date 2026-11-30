@@ -28,9 +28,11 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy services/py/sr scripts
+      - run: uv run mypy services/trader/trader
       - run: uv run python scripts/gen_seed.py --check
       - run: uv run python scripts/make_fixture.py
       - run: uv run pytest services/py/tests -q
+      - run: uv run pytest services/trader/tests -q
       - run: uv run python scripts/validate_sample.py --fixture data/fixtures/nvda_2026-12-01_1s.parquet
 
   node:

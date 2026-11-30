@@ -1,4 +1,4 @@
-# baam-stock developer commands (research only; no trade execution)
+# baam-stock developer commands (research system + the separate trader service, paper broker only; real orders off)
 .PHONY: install gen seed fixture validate lint typecheck test db-replay db-reset check
 
 DB_URL ?= postgresql://postgres:postgres@127.0.0.1:54322/postgres
@@ -27,11 +27,13 @@ lint:
 
 typecheck:
 	uv run mypy services/py/sr scripts
+	uv run mypy services/trader/trader
 	pnpm -r typecheck
 
 test:
 	uv run python scripts/gen_seed.py --check
 	uv run pytest services/py/tests -q   # set TEST_DATABASE_URL to include Postgres-backed tests
+	uv run pytest services/trader/tests -q   # Phase 7 trader service (paper broker only)
 	pnpm --filter contracts test
 	pnpm --filter web test
 

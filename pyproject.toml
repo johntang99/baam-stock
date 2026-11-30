@@ -3,7 +3,7 @@ name = "baam-stock-tools"
 version = "0.0.0"
 description = "Workspace root: scripts and dev tooling for baam-stock (research only)"
 requires-python = ">=3.12,<3.13"
-dependencies = ["sr"]
+dependencies = ["sr", "trader"]
 
 [dependency-groups]
 dev = [
@@ -20,10 +20,11 @@ dev = [
 package = false
 
 [tool.uv.workspace]
-members = ["services/py"]
+members = ["services/py", "services/trader"]
 
 [tool.uv.sources]
 sr = { workspace = true }
+trader = { workspace = true }
 
 [tool.ruff]
 line-length = 110
@@ -35,7 +36,7 @@ select = ["E", "F", "W", "I", "B", "UP", "DTZ"]
 ignore = ["E501"]
 
 [tool.pytest.ini_options]
-testpaths = ["services/py/tests"]
+testpaths = ["services/py/tests", "services/trader/tests"]
 addopts = "-ra"
 filterwarnings = ["ignore:Series.values returning an ndarray:DeprecationWarning", "ignore::pandas.errors.Pandas4Warning"]
 
@@ -46,4 +47,4 @@ ignore_missing_imports = true
 exclude = ["services/py/sr/contracts/_gen/"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["sr", "tests"]
+known-first-party = ["sr", "tests", "trader"]

@@ -6,7 +6,7 @@
   "$defs": {
     "schema_version": {
       "type": "string",
-      "const": "contract-1.1"
+      "const": "contract-1.2"
     },
     "timestamp": {
       "type": "string",

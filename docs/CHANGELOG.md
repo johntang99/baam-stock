@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## contract-1.2 · Phase 7 trader service (DP 7.01–7.10; AC-77–AC-85) — 2026-11-30
+- **Contract contract-1.2** (append only), migration `0018_trading.sql`: schema `trading` (broker_accounts, risk_limits,
+  mode_changes, reminders, orders, trade_approvals, fills, positions, kill_switch_events, reconciliations,
+  audit_events with a SHA-256 hash chain), role `trader_service` (reads published signals, writes only `trading`).
+- New package `services/trader/` (`trader`): paper `BrokerAdapter`, a real-broker stub that refuses, signed modes and
+  limits, the trading loop (7a reminders / 7b person-confirmed drafts / 7c automatic orders), risk checks and data
+  preconditions, kill switch (manual + daily loss / consecutive rejects / disconnect / reconciliation; resumed only
+  by a person), daily reconciliation, drill, CLI. Real orders are OFF; no broker credentials anywhere.
+- Research side: the paper book also publishes `exit` signals (naming the entry signal) for the trader to read.
+- Workspace / Makefile / CI run the trader's mypy and tests. Runbook `docs/runbooks/trader.md`.
+- Tests: `services/trader/tests/test_trader.py` (11). Acceptance: `docs/acceptance/phase7.md`. OQ-77.
+
 ## contract-1.1 · Phase 6 signals, backtests with costs, paper trading (DP 6.01–6.10; AC-69–AC-76) — 2026-11-30
 - **Contract contract-1.1** (append only), migration `0017_signals.sql`: `signal_definitions`, `signals`,
   `backtest_runs`, `backtest_trades`, `paper_orders`, `paper_fills`, `paper_positions`, `signal_performance`;

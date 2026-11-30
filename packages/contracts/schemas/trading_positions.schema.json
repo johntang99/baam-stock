@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/trading_positions.schema.json",
+  "title": "trading_positions",
+  "description": "DC §3.11 (contract-1.2); trading.positions — position snapshots (internal book and broker report), append-only (DP 7.05, 7.07)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "position_snapshot_id": {
+      "type": "string",
+      "pattern": "^tps_"
+    },
+    "account_id": {
+      "type": "string"
+    },
+    "security_id": {
+      "type": "string"
+    },
+    "qty": {
+      "type": "number"
+    },
+    "avg_price": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "source": {
+      "type": "string",
+      "pattern": "^(internal|broker)$"
+    },
+    "as_of": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "position_snapshot_id",
+    "account_id",
+    "security_id",
+    "qty",
+    "source",
+    "as_of"
+  ],
+  "additionalProperties": false
+}

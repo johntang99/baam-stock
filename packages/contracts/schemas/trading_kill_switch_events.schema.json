@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/trading_kill_switch_events.schema.json",
+  "title": "trading_kill_switch_events",
+  "description": "DC §3.11 (contract-1.2); trading.kill_switch_events — manual and automatic stops; only a person resumes (DP 7.06)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "event_id": {
+      "type": "string",
+      "pattern": "^ks_"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "account_id": {
+      "type": "string"
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "trigger",
+        "resume"
+      ]
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "manual",
+        "daily_loss",
+        "consecutive_rejects",
+        "broker_disconnect",
+        "reconciliation_mismatch",
+        "drill"
+      ]
+    },
+    "reason": {
+      "type": "string"
+    },
+    "actor": {
+      "type": "string"
+    },
+    "flatten": {
+      "type": "boolean"
+    },
+    "detail": {
+      "type": "object"
+    },
+    "at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "event_id",
+    "seq",
+    "account_id",
+    "action",
+    "source",
+    "reason",
+    "actor",
+    "flatten",
+    "detail",
+    "at"
+  ],
+  "additionalProperties": false
+}

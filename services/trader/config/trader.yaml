@@ -1,0 +1,18 @@
+# Trader service (Phase 7; roadmap-0.3 §3; CLAUDE.md 交易执行; DP 7.01-7.10; OQ-77). Separate deployment and database
+# role (trader_service). It READS the signals the research system publishes and writes only to schema `trading`.
+# Nothing in this file or in the code turns real orders on: real orders need a `real` broker account, a mode change
+# signed by a researcher AND a reviewer, the environment flag below set by a person, and a real BrokerAdapter —
+# none of which exists in this repository (paper only).
+version: trader-0.1
+real_orders_env: TRADER_REAL_ORDERS      # a person sets this on the trader host after the signed mode change; default unset
+database_url_env: TRADER_DATABASE_URL     # connection as role trader_service (never logged)
+moc_cutoff_et: "15:45"                    # market-on-close orders are submitted before this (exchange cutoffs are later)
+hedge_security: sec_soxx                  # relative signals hedge with this whitelisted ETF (the peer basket is not tradable)
+execution_lag_sessions: 1                 # a signal of session D executes at the close of the next session (as the paper book)
+preconditions:                            # pause NEW positions (exits still allowed) — roadmap §3.2 数据前提
+  max_bar_age_sessions: 1                 # the latest daily bar must be from the previous session or newer
+  block_data_quality: [stale, partial, failed]
+  pause_on_drift_alert: true
+  pause_on_model_not_live: true
+reconciliation:
+  qty_tolerance: 0

@@ -1,0 +1,21 @@
+[project]
+name = "trader"
+version = "0.0.1"
+description = "baam-stock trader service (Phase 7; separate deployment; paper broker only; real orders OFF by default)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "psycopg[binary]>=3.2",
+  "pyyaml>=6",
+  "exchange-calendars>=4.5",
+  "pandas>=2.2",
+]
+
+[project.scripts]
+trader = "trader.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["trader"]

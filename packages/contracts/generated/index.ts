@@ -1,5 +1,5 @@
 /* AUTO-GENERATED from packages/contracts/schemas by scripts/gen-ts.mjs. Do not edit. */
-export type SchemaVersion = "contract-1.1"
+export type SchemaVersion = "contract-1.2"
 
 export type Audience = ("internal" | "selected_v1" | "selected_v2" | "selected_v3")
 /**
@@ -1463,6 +1463,152 @@ origin_doc_id?: (string | null)
 subject_company_ids: string[]
 }
 
+export interface TradingAuditEvents {
+schema_version?: SchemaVersion
+audit_id: string
+seq: number
+account_id?: (string | null)
+actor: string
+action: string
+object_type: string
+object_id: string
+detail: {
+
+}
+at: Timestamp
+prev_hash: string
+hash: string
+}
+
+export interface TradingBrokerAccounts {
+schema_version?: SchemaVersion
+account_id: string
+broker: string
+kind: ("paper" | "real")
+label: string
+base_currency: string
+credentials_ref?: (string | null)
+created_by: string
+created_at: Timestamp
+}
+
+export interface TradingFills {
+schema_version?: SchemaVersion
+fill_id: string
+order_id: string
+broker_fill_id: string
+qty: number
+price: number
+fee: number
+filled_at: Timestamp
+received_at: Timestamp
+}
+
+export interface TradingKillSwitchEvents {
+schema_version?: SchemaVersion
+event_id: string
+seq: number
+account_id: string
+action: ("trigger" | "resume")
+source: ("manual" | "daily_loss" | "consecutive_rejects" | "broker_disconnect" | "reconciliation_mismatch" | "drill")
+reason: string
+actor: string
+flatten: boolean
+detail: {
+
+}
+at: Timestamp
+}
+
+export interface TradingModeChanges {
+schema_version?: SchemaVersion
+mode_change_id: string
+seq: number
+account_id: string
+mode: ("off" | "alerts_7a" | "confirm_7b" | "auto_7c")
+real_orders: boolean
+requested_by: string
+approved_by: string
+signoff_ref: string
+note: string
+at: Timestamp
+}
+
+export interface TradingOrders {
+schema_version?: SchemaVersion
+order_id: string
+account_id: string
+signal_id: string
+security_id: string
+symbol: string
+side: ("buy" | "sell")
+qty: number
+order_type: string
+notional_est: number
+session_date: IsoDate
+mode: ("off" | "alerts_7a" | "confirm_7b" | "auto_7c")
+real_order: boolean
+status: ("pending_confirmation" | "rejected_by_person" | "risk_rejected" | "submitted" | "filled" | "cancelled" | "broker_rejected" | "expired")
+risk_check: {
+
+}
+broker_order_id?: (string | null)
+client_order_id: string
+reason: string
+created_at: Timestamp
+updated_at: Timestamp
+}
+
+export interface TradingPositions {
+schema_version?: SchemaVersion
+position_snapshot_id: string
+account_id: string
+security_id: string
+qty: number
+avg_price?: (number | null)
+source: string
+as_of: Timestamp
+}
+
+export interface TradingReconciliations {
+schema_version?: SchemaVersion
+recon_id: string
+account_id: string
+session_date: IsoDate
+status: ("match" | "mismatch")
+diffs: {
+
+}
+at: Timestamp
+}
+
+export interface TradingReminders {
+schema_version?: SchemaVersion
+reminder_id: string
+account_id: string
+signal_id: string
+security_id: string
+payload: {
+
+}
+created_at: Timestamp
+}
+
+export interface TradingRiskLimits {
+schema_version?: SchemaVersion
+risk_limits_id: string
+account_id: string
+version: number
+limits: {
+
+}
+signed_by_researcher: string
+signed_by_reviewer: string
+signoff_ref: string
+note: string
+effective_at: Timestamp
+}
+
 export interface TradingSessions {
 schema_version?: SchemaVersion
 exchange: Exchange
@@ -1472,6 +1618,16 @@ open_at?: (Timestamp | null)
 close_at?: (Timestamp | null)
 source: string
 calendar_version: string
+}
+
+export interface TradingTradeApprovals {
+schema_version?: SchemaVersion
+approval_id: string
+order_id: string
+decision: ("confirm" | "reject")
+decided_by: string
+note?: (string | null)
+at: Timestamp
 }
 
 export interface TrainingDatasetDiffs {
@@ -1626,4 +1782,4 @@ received_at: Timestamp
 available_at: Timestamp
 }
 
-export const SCHEMA_VERSION = "contract-1.1" as const;
+export const SCHEMA_VERSION = "contract-1.2" as const;

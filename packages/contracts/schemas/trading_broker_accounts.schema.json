@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/trading_broker_accounts.schema.json",
+  "title": "trading_broker_accounts",
+  "description": "DC §3.11 (contract-1.2); trading.broker_accounts — paper or real broker accounts; credentials_ref names a secret in the trader's secret manager, never the secret (DP 7.02)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "account_id": {
+      "type": "string",
+      "pattern": "^acct_"
+    },
+    "broker": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "paper",
+        "real"
+      ]
+    },
+    "label": {
+      "type": "string"
+    },
+    "base_currency": {
+      "type": "string"
+    },
+    "credentials_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "created_by": {
+      "type": "string"
+    },
+    "created_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "account_id",
+    "broker",
+    "kind",
+    "label",
+    "base_currency",
+    "created_by",
+    "created_at"
+  ],
+  "additionalProperties": false
+}

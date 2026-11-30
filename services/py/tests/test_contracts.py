@@ -48,7 +48,7 @@ def examples() -> list[Path]:
 
 # ---------------- schemas & examples ----------------
 def test_schema_version_is_current() -> None:
-    assert SV == "contract-1.1"
+    assert SV == "contract-1.2"
     import sr
 
     assert sr.SCHEMA_VERSION == SV
@@ -58,8 +58,8 @@ def test_all_schemas_are_valid_draft_2020_12() -> None:
     for s in ALL.values():
         Draft202012Validator.check_schema(s)
     assert (
-        len(ENTITIES) == 73 and len(TABLED) == 71
-    )  # 0.7.3: + model_versions; 0.7.4: + forecast_vs_actual, forecast_accuracy_rollups; 0.7.5: + onboarding_audit; 0.7.6: + macro_releases, insider_transactions, docket_entries, expectation_snapshots, milestone_candidates; 0.7.8: + model_evaluations, model_deployments (tabled), model_review_events, training_dataset_diffs; 0.7.9: + access_invitations, access_grants, audience_assessments, error_review_items, error_reviews, drift_checks, fva_reports, compliance_runs, audit_log; 1.0: + daily_bars, fundamental_snapshots, valuation_snapshots; 1.1: + signal_definitions, signals, backtest_runs, backtest_trades, paper_orders, paper_fills, paper_positions, signal_performance
+        len(ENTITIES) == 84 and len(TABLED) == 82
+    )  # 0.7.3: + model_versions; 0.7.4: + forecast_vs_actual, forecast_accuracy_rollups; 0.7.5: + onboarding_audit; 0.7.6: + macro_releases, insider_transactions, docket_entries, expectation_snapshots, milestone_candidates; 0.7.8: + model_evaluations, model_deployments (tabled), model_review_events, training_dataset_diffs; 0.7.9: + access_invitations, access_grants, audience_assessments, error_review_items, error_reviews, drift_checks, fva_reports, compliance_runs, audit_log; 1.0: + daily_bars, fundamental_snapshots, valuation_snapshots; 1.1: + signal_definitions, signals, backtest_runs, backtest_trades, paper_orders, paper_fills, paper_positions, signal_performance; 1.2: + trading_* (11 tables, schema trading)
 
 
 @pytest.mark.parametrize("path", examples(), ids=lambda p: p.name)
@@ -127,7 +127,7 @@ def test_explanation_statements_cite_evidence() -> None:
 # ---------------- schema <-> migration ----------------
 def _enums(sql: str) -> dict[str, list[str]]:
     out = {}
-    for m in re.finditer(r"create type (\w+) as enum \((.*?)\);", sql, re.S):
+    for m in re.finditer(r"create type ((?:\w+\.)?\w+) as enum \((.*?)\);", sql, re.S):  # trading.* (1.2)
         out[m.group(1)] = re.findall(r"'([^']*)'", m.group(2))
     for m in re.finditer(
         r"alter type (\w+) add value (?:if not exists )?'([^']*)'", sql
@@ -138,7 +138,9 @@ def _enums(sql: str) -> dict[str, list[str]]:
 
 def _tables(sql: str) -> dict[str, dict[str, tuple[str, bool]]]:
     out: dict[str, dict[str, tuple[str, bool]]] = {}
-    for m in re.finditer(r"create table (\w+) \((.*?)\n\);", sql, re.S):
+    for m in re.finditer(
+        r"create table ((?:\w+\.)?\w+) \((.*?)\n\);", sql, re.S
+    ):  # trading.x -> trading_x (1.2)
         cols = {}
         for line in m.group(2).splitlines():
             line = line.strip().replace('"', "")  # quoted identifiers, e.g. "window"
@@ -155,7 +157,7 @@ def _tables(sql: str) -> dict[str, dict[str, tuple[str, bool]]]:
         if pk:
             for c in pk.group(1).replace('"', "").split(","):
                 cols[c.strip()] = (cols[c.strip()][0], True)
-        out[m.group(1)] = cols
+        out[m.group(1).replace(".", "_")] = cols
     for m in re.finditer(  # append-only columns added later (0.7.5)
         r"alter table (\w+) add column (?:if not exists )?(\w+) (\w+)([^;]*);", sql
     ):

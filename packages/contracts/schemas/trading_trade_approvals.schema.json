@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/trading_trade_approvals.schema.json",
+  "title": "trading_trade_approvals",
+  "description": "DC §3.11 (contract-1.2); trading.trade_approvals — step 7b: a person confirms or rejects each order (DP 7.05)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "approval_id": {
+      "type": "string",
+      "pattern": "^tap_"
+    },
+    "order_id": {
+      "type": "string"
+    },
+    "decision": {
+      "type": "string",
+      "enum": [
+        "confirm",
+        "reject"
+      ]
+    },
+    "decided_by": {
+      "type": "string"
+    },
+    "note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "approval_id",
+    "order_id",
+    "decision",
+    "decided_by",
+    "at"
+  ],
+  "additionalProperties": false
+}

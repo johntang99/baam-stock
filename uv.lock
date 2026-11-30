@@ -11,6 +11,7 @@ resolution-markers = [
 members = [
     "baam-stock-tools",
     "sr",
+    "trader",
 ]
 
 [[package]]
@@ -122,6 +123,7 @@ version = "0.0.0"
 source = { virtual = "." }
 dependencies = [
     { name = "sr" },
+    { name = "trader" },
 ]
 
 [package.dev-dependencies]
@@ -136,7 +138,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "sr", editable = "services/py" }]
+requires-dist = [
+    { name = "sr", editable = "services/py" },
+    { name = "trader", editable = "services/trader" },
+]
 
 [package.metadata.requires-dev]
 dev = [
@@ -994,6 +999,25 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/31/6f/ae20c212a07aa2d156c787383d8088a5e045ee39628661edb190c97e1659/toolz-1.2.0.tar.gz", hash = "sha256:9667a038e9d6ecba37995e26cb2f59ec6420b6ad8dd9677de59db9b956b08490", size = 55442, upload-time = "2026-10-07T04:16:25.639Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/db/17/4c8beb6c8c4176c6bf143bfd7e1e4dd6719b00ced90738c7ac471b71c1df/toolz-1.2.0-py3-none-any.whl", hash = "sha256:890f820b1cb8152785aaf9386d8707770110809035800985ca65cb24ce1120ef", size = 60789, upload-time = "2026-10-07T04:16:24.173Z" },
+]
+
+[[package]]
+name = "trader"
+version = "0.0.1"
+source = { editable = "services/trader" }
+dependencies = [
+    { name = "exchange-calendars" },
+    { name = "pandas" },
+    { name = "psycopg", extra = ["binary"] },
+    { name = "pyyaml" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "exchange-calendars", specifier = ">=4.5" },
+    { name = "pandas", specifier = ">=2.2" },
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
+    { name = "pyyaml", specifier = ">=6" },
 ]
 
 [[package]]

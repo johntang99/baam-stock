@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/trading_audit_events.schema.json",
+  "title": "trading_audit_events",
+  "description": "DC §3.11 (contract-1.2); trading.audit_events — append-only hash chain over every trading step (DP 7.08)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "audit_id": {
+      "type": "string",
+      "pattern": "^tae_"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "account_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "actor": {
+      "type": "string"
+    },
+    "action": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "object_type": {
+      "type": "string"
+    },
+    "object_id": {
+      "type": "string"
+    },
+    "detail": {
+      "type": "object"
+    },
+    "at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "prev_hash": {
+      "type": "string"
+    },
+    "hash": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "audit_id",
+    "seq",
+    "actor",
+    "action",
+    "object_type",
+    "object_id",
+    "detail",
+    "at",
+    "prev_hash",
+    "hash"
+  ],
+  "additionalProperties": false
+}

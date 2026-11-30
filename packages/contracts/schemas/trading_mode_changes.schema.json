@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/trading_mode_changes.schema.json",
+  "title": "trading_mode_changes",
+  "description": "DC §3.11 (contract-1.2); trading.mode_changes — 7a / 7b / 7c and real orders, switched only by two people with a written sign-off (DP 7.03)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "mode_change_id": {
+      "type": "string",
+      "pattern": "^mc_"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "account_id": {
+      "type": "string"
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "off",
+        "alerts_7a",
+        "confirm_7b",
+        "auto_7c"
+      ]
+    },
+    "real_orders": {
+      "type": "boolean"
+    },
+    "requested_by": {
+      "type": "string"
+    },
+    "approved_by": {
+      "type": "string"
+    },
+    "signoff_ref": {
+      "type": "string"
+    },
+    "note": {
+      "type": "string"
+    },
+    "at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "mode_change_id",
+    "seq",
+    "account_id",
+    "mode",
+    "real_orders",
+    "requested_by",
+    "approved_by",
+    "signoff_ref",
+    "note",
+    "at"
+  ],
+  "additionalProperties": false
+}

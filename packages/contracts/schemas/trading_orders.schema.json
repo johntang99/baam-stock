@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/trading_orders.schema.json",
+  "title": "trading_orders",
+  "description": "DC §3.11 (contract-1.2); trading.orders — order drafts and orders; content frozen, status forward only (DP 7.05)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "order_id": {
+      "type": "string",
+      "pattern": "^ord_"
+    },
+    "account_id": {
+      "type": "string"
+    },
+    "signal_id": {
+      "type": "string"
+    },
+    "security_id": {
+      "type": "string"
+    },
+    "symbol": {
+      "type": "string"
+    },
+    "side": {
+      "type": "string",
+      "enum": [
+        "buy",
+        "sell"
+      ]
+    },
+    "qty": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "order_type": {
+      "type": "string",
+      "pattern": "^moc$"
+    },
+    "notional_est": {
+      "type": "number",
+      "minimum": 0
+    },
+    "session_date": {
+      "$ref": "common.schema.json#/$defs/date"
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "off",
+        "alerts_7a",
+        "confirm_7b",
+        "auto_7c"
+      ]
+    },
+    "real_order": {
+      "type": "boolean"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending_confirmation",
+        "rejected_by_person",
+        "risk_rejected",
+        "submitted",
+        "filled",
+        "cancelled",
+        "broker_rejected",
+        "expired"
+      ]
+    },
+    "risk_check": {
+      "type": "object"
+    },
+    "broker_order_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "client_order_id": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "created_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "updated_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "order_id",
+    "account_id",
+    "signal_id",
+    "security_id",
+    "symbol",
+    "side",
+    "qty",
+    "order_type",
+    "notional_est",
+    "session_date",
+    "mode",
+    "real_order",
+    "status",
+    "risk_check",
+    "client_order_id",
+    "reason",
+    "created_at",
+    "updated_at"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/trading_reminders.schema.json",
+  "title": "trading_reminders",
+  "description": "DC §3.11 (contract-1.2); trading.reminders — step 7a reminders (DP 7.05)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "reminder_id": {
+      "type": "string",
+      "pattern": "^rem_"
+    },
+    "account_id": {
+      "type": "string"
+    },
+    "signal_id": {
+      "type": "string"
+    },
+    "security_id": {
+      "type": "string"
+    },
+    "payload": {
+      "type": "object"
+    },
+    "created_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "reminder_id",
+    "account_id",
+    "signal_id",
+    "security_id",
+    "payload",
+    "created_at"
+  ],
+  "additionalProperties": false
+}

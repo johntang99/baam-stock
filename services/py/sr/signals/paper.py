@@ -234,6 +234,15 @@ def run_paper_session(conn: Conn, definition_id: str, session: date, now: dateti
         if why:
             exits += _order(conn, p["signal_id"], p["security_id"], "sell" if p["direction"] == "long" else "buy", float(p["weight"]),
                             nxt, f"exit:{why}", f"exit|{p['paper_position_id']}", t)  # fmt: skip
+            # the exit is also published as a signal: the trader service (Phase 7) reads signals, never the paper book
+            conn.execute(
+                """insert into signals (signal_id, signal_definition_id, security_id, session_date, generated_at, action, direction,
+                       prediction_ids, reasons, state, idempotency_key)
+                   values (%s, %s, %s, %s, %s, 'exit', %s::trade_direction, '{}', %s, 'open', %s)
+                   on conflict (idempotency_key) do nothing""",
+                (new_id("sig"), definition_id, p["security_id"], session, t, p["direction"],
+                 jsonb({"exit": why, "entry_signal_id": p["signal_id"]}), f"exit|{p['signal_id']}"),
+            )  # fmt: skip
     # 3 · entries from the pinned models' forecasts of `session`
     target_row = f"tgt_{rules['entry']['target']}_v1"
     preds = conn.execute(
