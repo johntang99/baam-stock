@@ -7,8 +7,11 @@ declare n int; r record;
 begin
   select count(*) into n from securities where coverage_tier = 'pilot';
   if n <> 4 then raise exception 'AC-01: expected 4 pilot securities, got %', n; end if;
+  -- batch2 (TSM, MRVL) is seeded inactive and becomes batch2 only through onboarding (DP 3.08-3.09, OQ-73)
+  select count(*) into n from securities where security_id in ('sec_tsm', 'sec_mrvl') and coverage_tier = 'inactive';
+  if n <> 2 then raise exception 'AC-01: expected TSM, MRVL seeded inactive, got %', n; end if;
   select count(*) into n from securities where coverage_tier = 'batch2';
-  if n <> 2 then raise exception 'AC-01: expected 2 batch2 securities, got %', n; end if;
+  if n <> 0 then raise exception 'AC-01: batch2 must be empty before onboarding, got %', n; end if;
   select count(*) into n from securities where coverage_tier = 'reference';
   if n <> 5 then raise exception 'expected 5 reference securities (QQQ, SPY, SMH, SOXX, ^VIX), got %', n; end if;
   select count(*) into n from securities where coverage_tier = 'peer_only';
@@ -38,7 +41,7 @@ begin
   select count(*) into n from securities s where s.coverage_tier = 'pilot' and s.primary_benchmark_id is null;
   if n <> 0 then raise exception 'AC-01: pilot without primary benchmark'; end if;
 
-  select count(*) into n from securities where coverage_tier in ('pilot', 'batch2') and reference_benchmark_id = 'bm_soxx_ref';
+  select count(*) into n from securities where (coverage_tier = 'pilot' or security_id in ('sec_tsm', 'sec_mrvl')) and reference_benchmark_id = 'bm_soxx_ref';
   if n <> 6 then raise exception 'pilot+batch2 should reference bm_soxx_ref, got %', n; end if;
 
   select count(distinct company_id) into n from company_profile_versions where industry_template = 'semiconductor';

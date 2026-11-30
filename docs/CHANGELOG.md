@@ -4,6 +4,8 @@
 - No contract change (contract-0.7.8). Migration `0014_onboarding_training.sql`: `shadow_session_count_for(model,
   security)`, `onboarding_security_for_model`; `model_submit_for_approval` also requires the gate's shadow minimum
   for the security an open onboarding request is testing the model for.
+- Seed: TSM, MRVL seeded `inactive` (batch2 only after onboarding); `supabase/tests/0001_core_assertions.sql`
+  updated to match (CI migrations job).
 - `config/onboarding.yaml` onboarding-0.2 (`training`, `shadow`, `activation`); `sr/onboarding/train_stage.py`
   (pool = pilot + batch2 + the new security; dataset; `market_sector` model + `market_sector_company` candidate;
   holdout gate against the live model; both enter shadow) and `sr/onboarding/shadow_stage.py` (shadow sessions of
