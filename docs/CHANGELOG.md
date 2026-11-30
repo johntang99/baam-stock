@@ -1,5 +1,28 @@
 # CHANGELOG
 
+## Phase 3 · 3.10–3.13 + 3.15 staged access, review queue, drift and recalibration, back-office FVA, compliance and audit (AC-31, AC-55) — 2026-11-30
+- Contract **contract-0.7.9** (append only), migration `0015_access_review_compliance.sql`: `access_invitations`,
+  `access_grants`, `audience_assessments`, `error_review_items`, `error_reviews`, `drift_checks`, `fva_reports`,
+  `compliance_runs`, `audit_log`; `predictions.audience_slice`; `alerts.kind` + `compliance`; `jobs.job_type` +
+  `fva_daily`, `compliance_check`. Viewer reads of validated forecasts now follow the visibility level (D-33): level
+  of the account, the deployment in force at publish time, passing slices from v2; rollups only for unsliced targets.
+  `model_approve(…, p_slices)` and `deployment_set_audience` open levels only up to a passing assessment.
+  `app_role()` follows the latest access grant (a revoke wins at once).
+- Python: `sr/eval/slices.py`, `sr/eval/audience.py` (`sr audience`), `sr/eval/review_queue.py`, `sr/eval/drift.py`,
+  `sr/eval/residuals.py` (`sr back-office`), `sr/train/recalibrate.py` (`sr recalibrate`; shadow only; loader and
+  evaluation understand recalibrated artifacts, per-slot post-calibration), `sr/ops/compliance.py` (`sr compliance`);
+  worker jobs `fva_daily`, `compliance_check` queued by `sr schedule --enqueue`. Forecasts store `audience_slice`.
+- Fix found by the compliance check: `restricted_review` evidence is excluded from event features, event analyses,
+  the pipeline's event selection and dataset event clustering.
+- Config: `config/gates/audience-0.1.yaml`, `config/eval_fva.yaml` fva-0.2 (report, review_queue, drift,
+  recalibration), `config/compliance.yaml`, `config/jobs.yaml` (`fva_daily`, `compliance_check`).
+- Web: `/admin/fva` (预测对照: grouped accuracy, calibration by slot, residuals, drift, review queue + tags),
+  `/admin/access` (可见层级与账号), `/admin/audit` (审计与合规); approve accepts `slices`; `POST /api/access/accept`
+  (service role on the server; 503 until configured). e2e `e2e/backoffice.spec.ts`.
+- Tests: `test_access_audience.py` (AC-31, invitations, lookahead), `test_back_office.py` (AC-55: report flags s1000,
+  drift + alert, recalibration only in shadow, published rows unchanged; review queue), `test_compliance.py`.
+  Supplement visibility test opens a level for its viewers. OQ-74.
+
 ## Phase 3 · 3.08–3.09 onboarding stages 6–8, TSM and MRVL through to active (AC-33) — 2026-11-29
 - No contract change (contract-0.7.8). Migration `0014_onboarding_training.sql`: `shadow_session_count_for(model,
   security)`, `onboarding_security_for_model`; `model_submit_for_approval` also requires the gate's shadow minimum

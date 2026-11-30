@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/access_grants.schema.json",
+  "title": "access_grants",
+  "description": "DC §3.10a (contract-0.7.9); append-only access history per account: the latest row decides role and visibility level (DP 3.10)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "grant_id": {
+      "type": "string",
+      "pattern": "^agr_"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "user_id": {
+      "type": "string"
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "grant",
+        "change",
+        "revoke"
+      ]
+    },
+    "app_role": {
+      "type": "string",
+      "enum": [
+        "none",
+        "viewer",
+        "researcher",
+        "reviewer",
+        "admin"
+      ]
+    },
+    "audience": {
+      "$ref": "common.schema.json#/$defs/audience"
+    },
+    "invitation_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "actor": {
+      "type": "string"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "grant_id",
+    "seq",
+    "user_id",
+    "action",
+    "app_role",
+    "audience",
+    "actor",
+    "at"
+  ],
+  "additionalProperties": false
+}

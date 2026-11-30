@@ -47,11 +47,12 @@ def event_features(
 
 
 def event_times(conn: Conn, security_ids: Sequence[str], as_of: datetime) -> pd.DataFrame:
-    """(security_id, event_id, known_at) for events known by as_of."""
+    """(security_id, event_id, known_at) for events known by as_of. Evidence held for compliance review
+    (`restricted_review`) never counts: features and public pages exclude it (MP 附录 B; DP 3.13)."""
     rows = conn.execute(
         """select l.security_id, ev.event_id, min(ev.available_at) as known_at
              from event_evidence ev join event_security_links l on l.event_id = ev.event_id
-            where l.security_id = any(%s) and ev.available_at <= %s
+            where l.security_id = any(%s) and ev.available_at <= %s and ev.visibility <> 'restricted_review'
             group by l.security_id, ev.event_id""",
         (list(security_ids), ensure_utc(as_of, "as_of").to_pydatetime()),
     ).fetchall()

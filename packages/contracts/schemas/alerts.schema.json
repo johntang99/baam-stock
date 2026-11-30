@@ -30,7 +30,8 @@
         "settlement_backlog",
         "drift",
         "gate_regression",
-        "onboarding_blocked"
+        "onboarding_blocked",
+        "compliance"
       ]
     },
     "ref": {

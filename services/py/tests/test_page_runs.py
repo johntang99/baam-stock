@@ -11,7 +11,9 @@ from datetime import UTC, datetime, timedelta
 
 import psycopg
 import pytest
+from psycopg.types.json import Jsonb
 
+from sr.ids import new_id
 from sr.jobs.handlers import LiveContext, make_handlers
 from sr.jobs.worker import Worker
 from sr.pipeline import orchestrator as orch
@@ -28,14 +30,43 @@ def provider() -> FrameProvider:
 
 
 @contextmanager
-def as_user(conn, sub: str | None, role: str | None) -> Iterator[None]:  # type: ignore[no-untyped-def]
+def as_user(conn, sub: str | None, role: str | None, audience: str | None = None) -> Iterator[None]:  # type: ignore[no-untyped-def]
+    """`audience`: the viewer's visibility level as a JWT claim (accounts without an access grant, DP 3.10)."""
     claims: dict = {} if sub is None else {"sub": sub}  # type: ignore[type-arg]
     if role:
-        claims["app_metadata"] = {"app_role": role}
+        claims["app_metadata"] = {"app_role": role} | ({"app_audience": audience} if audience else {})
     with conn.transaction():
         conn.execute("set local role authenticated")
         conn.execute("select set_config('request.jwt.claims', %s, true)", (json.dumps(claims),))
         yield
+
+
+def open_level(conn, prediction_ids: list[str], audience: str = "selected_v3") -> list[str]:  # type: ignore[no-untyped-def]
+    """SYNTHETIC set-up: deployments (written as the service role) that open these forecasts' models and slices at
+    `audience`, so a viewer with that level may read them (D-33; the real path is model_approve after an assessment)."""
+    rows = conn.execute(
+        """select tg.target_id::text as target_id, r.model_version_id, min(p.published_at) as first,
+                  array_agg(distinct p.audience_slice) filter (where p.audience_slice is not null) as slices
+             from predictions p join prediction_runs r using (run_id)
+             join prediction_targets tg using (target_row_id)
+            where p.prediction_id = any(%s) group by 1, 2""",
+        (prediction_ids,),
+    ).fetchall()
+    out = []
+    for r in rows:
+        conn.execute("update model_deployments set state = 'superseded' where target_id = %s::target_id and state = 'active'",
+                     (r["target_id"],))  # fmt: skip
+        dep = new_id("dep")
+        conn.execute(
+            """insert into model_deployments (deployment_id, target_id, scope, to_model_version_id, approved_by,
+                   approval_note, effective_at, audience, slices, state)
+               values (%s, %s::target_id, '{}', %s, 'test', 'SYNTHETIC test set-up', %s - interval '1 minute',
+                       %s::audience, %s, 'active')""",
+            (dep, r["target_id"], r["model_version_id"], r["first"], audience,
+             Jsonb({"keys": r["slices"] or []}) if r["target_id"] != "regular_60m_move" else None),
+        )  # fmt: skip
+        out.append(dep)
+    return out
 
 
 def request(conn, sub, role, mode="live", as_of=None, reuse="reuse_if_unchanged", targets=TARGETS):  # type: ignore[no-untyped-def]

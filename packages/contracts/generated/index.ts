@@ -1,5 +1,7 @@
 /* AUTO-GENERATED from packages/contracts/schemas by scripts/gen-ts.mjs. Do not edit. */
-export type SchemaVersion = "contract-0.7.8"
+export type SchemaVersion = "contract-0.7.9"
+
+export type Audience = ("internal" | "selected_v1" | "selected_v2" | "selected_v3")
 /**
  * UTC ISO-8601 with Z suffix (DC §1)
  */
@@ -7,20 +9,85 @@ export type SchemaVersion = "contract-0.7.8"
 export type Timestamp = string
 
 /**
- * DC §3.10
+ * DC §3.10a (contract-0.7.9); append-only access history per account: the latest row decides role and visibility level (DP 3.10)
  */
+
+export interface AccessGrants {
+schema_version?: SchemaVersion
+grant_id: string
+seq: number
+user_id: string
+action: ("grant" | "change" | "revoke")
+app_role: ("none" | "viewer" | "researcher" | "reviewer" | "admin")
+audience: Audience
+invitation_id?: (string | null)
+actor: string
+reason?: (string | null)
+at: Timestamp
+}
+
+export interface AccessInvitations {
+schema_version?: SchemaVersion
+invitation_id: string
+email: string
+app_role: ("none" | "viewer" | "researcher" | "reviewer" | "admin")
+audience: Audience
+invited_by: string
+note?: (string | null)
+created_at: Timestamp
+expires_at: Timestamp
+accepted_at?: (Timestamp | null)
+accepted_user_id?: (string | null)
+revoked_at?: (Timestamp | null)
+revoked_by?: (string | null)
+revoke_reason?: (string | null)
+}
 
 export interface Alerts {
 schema_version?: SchemaVersion
 alert_id: string
 severity: ("info" | "warning" | "critical")
-kind: ("source_down" | "source_latency" | "quote_stale" | "pipeline_failed" | "settlement_backlog" | "drift" | "gate_regression" | "onboarding_blocked")
+kind: ("source_down" | "source_latency" | "quote_stale" | "pipeline_failed" | "settlement_backlog" | "drift" | "gate_regression" | "onboarding_blocked" | "compliance")
 ref?: (string | null)
 opened_at: Timestamp
 acknowledged_by?: (string | null)
 resolved_at?: (Timestamp | null)
 message: string
 acknowledged_at?: (Timestamp | null)
+}
+
+export type TargetId = ("regular_60m" | "regular_60m_move" | "regular_to_close" | "next_regular_session" | "overnight_gap" | "event_outcome")
+
+export interface AudienceAssessments {
+schema_version?: SchemaVersion
+assessment_id: string
+model_version_id: string
+target_id: TargetId
+config_version: string
+eligible_audience: Audience
+passing_slices: string[]
+slice_results: {
+
+}[]
+failed_conditions: string[]
+metrics: {
+
+}
+as_of: Timestamp
+created_at: Timestamp
+}
+
+export interface AuditLog {
+schema_version?: SchemaVersion
+audit_id: string
+actor: string
+action: string
+object_type: string
+object_id: string
+at: Timestamp
+detail: {
+
+}
 }
 
 export interface BenchmarkDefinitions {
@@ -173,6 +240,22 @@ industry_template: IndustryTemplate
 valuation_peers: string[]
 }
 
+export interface ComplianceRuns {
+schema_version?: SchemaVersion
+compliance_run_id: string
+as_of: Timestamp
+config_version: string
+status: ("pass" | "findings")
+checks: {
+
+}[]
+findings: {
+
+}[]
+alert_id?: (string | null)
+created_at: Timestamp
+}
+
 export interface CorporateActions {
 schema_version?: SchemaVersion
 action_id: string
@@ -226,6 +309,59 @@ title: string
 doc_version_id?: (string | null)
 source_id: string
 available_at: Timestamp
+}
+
+export interface DriftChecks {
+schema_version?: SchemaVersion
+drift_check_id: string
+target_id: TargetId
+model_version_id: string
+as_of: Timestamp
+config_version: string
+metric: string
+recent: {
+
+}
+reference: {
+
+}
+diff?: (number | null)
+ci95?: (number[] | null)
+result: ("ok" | "drift" | "insufficient")
+by_group: {
+
+}[]
+alert_id?: (string | null)
+recalibration_model_version_id?: (string | null)
+created_at: Timestamp
+}
+
+export interface ErrorReviewItems {
+schema_version?: SchemaVersion
+item_id: string
+prediction_id: string
+security_id: string
+target_id: TargetId
+session_date: IsoDate
+schedule_slot_id?: (string | null)
+reason: ("outside_p80" | "confident_miss")
+severity: number
+detail: {
+
+}
+queue_version: string
+added_at: Timestamp
+}
+
+export interface ErrorReviews {
+schema_version?: SchemaVersion
+review_id: string
+item_id: string
+cause: ("news_missed" | "time_misaligned" | "benchmark_issue" | "data_delay" | "wrong_attribution" | "regime_shift" | "true_surprise" | "other")
+follow_up: ("none" | "data_fix" | "extraction_fix" | "event_taxonomy" | "llm_eval_sample" | "feature_candidate" | "calibration_review")
+note?: (string | null)
+reviewer: string
+at: Timestamp
 }
 
 export type ExplanationStatus = ("supported" | "partial" | "insufficient")
@@ -428,11 +564,6 @@ passed: boolean
 created_at: Timestamp
 }
 
-export type TargetId = ("regular_60m" | "regular_60m_move" | "regular_to_close" | "next_regular_session" | "overnight_gap" | "event_outcome")
-/**
- * UTC ISO-8601 with Z suffix (DC §1)
- */
-
 export interface ForecastAccuracyRollups {
 schema_version?: SchemaVersion
 security_id: string
@@ -512,6 +643,26 @@ residual_pp?: (number | null)
 abs_move_error_pp?: (number | null)
 }
 
+export interface FvaReports {
+schema_version?: SchemaVersion
+report_id: string
+target_id: TargetId
+as_of: Timestamp
+config_version: string
+window_sessions: number
+model_version_ids: string[]
+groups: {
+
+}
+calibration_by_slot: {
+
+}[]
+flags: {
+
+}[]
+created_at: Timestamp
+}
+
 export interface IndustryTemplates {
 schema_version?: SchemaVersion
 template_id: IndustryTemplate
@@ -543,7 +694,7 @@ available_at: Timestamp
 export interface Jobs {
 schema_version?: SchemaVersion
 job_id: string
-job_type: ("ingest_doc" | "analyze_event" | "build_snapshot" | "run_forecast" | "settle_due" | "replay_day" | "build_dataset" | "train" | "evaluate" | "shadow_score" | "pipeline_step" | "onboarding_step" | "source_healthcheck")
+job_type: ("ingest_doc" | "analyze_event" | "build_snapshot" | "run_forecast" | "settle_due" | "replay_day" | "build_dataset" | "train" | "evaluate" | "shadow_score" | "pipeline_step" | "onboarding_step" | "source_healthcheck" | "fva_daily" | "compliance_check")
 pipeline_run_id?: (string | null)
 onboarding_id?: (string | null)
 payload: {
@@ -648,12 +799,6 @@ review_note?: (string | null)
 milestone_id?: (string | null)
 created_at: Timestamp
 }
-
-export type Audience = ("internal" | "selected_v1" | "selected_v2" | "selected_v3")
-
-/**
- * DC §3.8 (schema only in P0); tabled in contract-0.7.8 (migration 0013)
- */
 
 export interface ModelDeployments {
 schema_version?: SchemaVersion
@@ -1015,6 +1160,7 @@ t0_benchmark_quote_ids: string[]
 target_end_at?: (Timestamp | null)
 published_at?: (Timestamp | null)
 shadow_of_prediction_id?: (string | null)
+audience_slice?: (string | null)
 }
 /**
  * keys = class enum; sum = 1 ± 1e-6 (checked by validator, not expressible in JSON Schema)
@@ -1290,4 +1436,4 @@ supplement_run_id?: (string | null)
 visibility: ("submitter_and_reviewers" | "shared")
 }
 
-export const SCHEMA_VERSION = "contract-0.7.8" as const;
+export const SCHEMA_VERSION = "contract-0.7.9" as const;

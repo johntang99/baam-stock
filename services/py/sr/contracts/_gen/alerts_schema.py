@@ -24,6 +24,7 @@ class Kind(StrEnum):
     drift = "drift"
     gate_regression = "gate_regression"
     onboarding_blocked = "onboarding_blocked"
+    compliance = "compliance"
 
 
 class Alerts(BaseModel):

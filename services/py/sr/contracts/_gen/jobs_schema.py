@@ -24,6 +24,8 @@ class JobType(StrEnum):
     pipeline_step = "pipeline_step"
     onboarding_step = "onboarding_step"
     source_healthcheck = "source_healthcheck"
+    fva_daily = "fva_daily"
+    compliance_check = "compliance_check"
 
 
 class Status(StrEnum):

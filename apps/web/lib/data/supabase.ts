@@ -30,6 +30,7 @@ import type {
 } from "contracts";
 
 import { supabaseAdmin } from "./admin-supabase.ts";
+import { supabaseBackOffice } from "./backoffice-supabase.ts";
 import { dispositions, decodeCursor, mask, PAGE_SIZE, window } from "../collection.ts";
 import type { CollectionQuery } from "../collection.ts";
 import type { SubmissionInput } from "../submissions.ts";
@@ -113,6 +114,7 @@ export function supabaseSource(db: SupabaseClient): DataSource {
 
   return {
     ...supabaseAdmin(db),
+    ...supabaseBackOffice(db),
     kind: "supabase",
     synthetic: false,
     listSecurities: () => summaries(),

@@ -69,6 +69,29 @@ def _artifact(row: dict[str, Any]) -> bytes:
     return data
 
 
+def direction_from_row(conn: Conn, d: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
+    """(model, references) of a direction model row: a pickled gbdt, a JSON logit, or a recalibrated model whose
+    artifact names its base model and adds post-calibrators (sr.train.recalibrate; the base is checked too)."""
+    raw = _artifact(d)
+    if raw[:1] != b"{":
+        art = pickle.loads(raw)
+        return art["model"], art["references"]
+    art = json.loads(raw)
+    if art.get("kind") == "recalibrated":
+        from sr.train.calibrate import Calibrator
+        from sr.train.recalibrate import Recalibrated
+
+        b = conn.execute(
+            "select * from model_versions where model_version_id = %s", (art["base_model_version_id"],)
+        ).fetchone()
+        if b is None or b["artifact_sha256"] != art["base_artifact_sha256"]:
+            raise ArtifactMismatch(f"{d['model_version_id']}: base model artifact changed or missing")
+        base, _ = direction_from_row(conn, dict(b))
+        post = {k: Calibrator.from_dict(v) for k, v in art["post"].items()}
+        return Recalibrated(base, post, str(art["base_model_version_id"])), art["references"]
+    return MarketLogit.from_dict(art), art["references"]
+
+
 def load_models(conn: Conn, direction_model_version_id: str, move_model_version_id: str) -> LoadedModels:
     def mv(mid: str) -> dict[str, Any]:
         r = conn.execute("select * from model_versions where model_version_id = %s", (mid,)).fetchone()
@@ -81,13 +104,7 @@ def load_models(conn: Conn, direction_model_version_id: str, move_model_version_
         raise ValueError(
             f"{direction_model_version_id} is {d['model_family']}, not a regular_60m direction model"
         )
-    raw = _artifact(d)
-    if d["model_family"] == "gbdt":
-        art = pickle.loads(raw)
-        direction: Any = art["model"]
-    else:
-        art = json.loads(raw)
-        direction = MarketLogit.from_dict(art)
+    direction, references = direction_from_row(conn, d)
     base = conn.execute(
         "select model_version_id from model_versions where training_run_id = %s and model_family = 'class_frequency'",
         (d["training_run_id"],),
@@ -109,7 +126,7 @@ def load_models(conn: Conn, direction_model_version_id: str, move_model_version_
         d["status"],
         d["calibration_version"],
         base["model_version_id"],
-        art["references"]["class_frequency"],
+        references["class_frequency"],
         q,
         m["model_version_id"],
         m["status"],
@@ -251,6 +268,20 @@ def security_is_public(conn: Conn, security_id: str) -> bool:
     return r is not None and r["coverage_tier"] in PUBLIC_TIERS
 
 
+def audience_slice(conn: Conn, security_id: str, at: datetime) -> str:
+    from sr.eval.slices import slice_for
+    from sr.features.event_feats import event_times
+
+    return slice_for(security_id, at, event_times(conn, [security_id], at))
+
+
+def proba_at(model: Any, X: np.ndarray, slot_id: str | None) -> np.ndarray:
+    """A recalibrated model (sr.train.recalibrate) applies its post-calibrator of the forecast's slot."""
+    if hasattr(model, "proba_slot"):
+        return np.asarray(model.proba_slot(X, slot_id))
+    return np.asarray(model.proba(X))
+
+
 def _target_row(target_id: str) -> str:
     return str(next(t for t in load("targets")["targets"] if t["target_id"] == target_id)["target_row_id"])
 
@@ -349,6 +380,7 @@ def forecast_snapshot(
         minutes=60, seconds=int(load("targets")["availability"]["regular_60m_settle_tolerance_s"])
     )
     event_id = snap["trigger_ref"] if snap["trigger_type"] == "event" else None
+    aslice = audience_slice(conn, sec, pub)  # D-33 visibility slice, stored on every forecast (DP 3.10)
     runs, preds = [], []
     for target_id in targets or load("forecast")["targets"]:
         trow = _target_row(target_id)
@@ -416,6 +448,7 @@ def forecast_snapshot(
             "edge_vs_baseline": None,
             "abstain_reason": None,
             "status": "published",
+            "audience_slice": aslice,
         }
         if reason is None and direction and isinstance(lock, Abstain):
             reason = lock.abstain_reason  # sigma unavailable -> insufficient_data (D-09)
@@ -423,7 +456,7 @@ def forecast_snapshot(
             p |= {"status": "abstained", "abstain_reason": reason}
         elif direction:
             xrow = direction_inputs(conn, row, sec, inputs_at, models.direction.features)
-            probs = models.direction.proba(design(xrow, models.direction.features))[0]
+            probs = proba_at(models.direction, design(xrow, models.direction.features), sm.slot_id)[0]
             base = np.asarray([models.class_frequency[c] for c in CLASSES])
             p |= {
                 "probabilities": {c: round(float(v), 6) for c, v in zip(CLASSES, probs, strict=True)},

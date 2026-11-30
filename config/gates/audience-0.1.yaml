@@ -1,0 +1,41 @@
+# Visibility levels of the daily-use pages (D-33, MP §12; DP 3.10; AC-31; OQ-74). Internal use only: v1..v3 are
+# levels of the internal daily-use pages, not external user stages. Researchers and above always see everything.
+# An assessment (sr.eval.audience) records which level a model passed and, for sliced targets, which slices passed;
+# a reviewer may then open the model up to that level (model_approve / deployment_set_audience). Nothing opens a
+# level automatically, and a level never opens beyond what the latest assessment passed.
+audience_config_version: audience-0.1
+# the level each target needs (= SQL audience_required(); tests compare the two)
+target_levels:
+  regular_60m_move: selected_v1
+  regular_60m: selected_v2
+  regular_to_close: selected_v3
+  next_regular_session: selected_v3
+sliced_from: selected_v2            # targets at this level or above open slice by slice
+# slice = security x time of day x news (MP §12 v2: 证券 × 时段 × 有无新闻)
+slices:
+  version: slice-0.1
+  # time of day of the forecast's window start, ET (a forecast published before the open starts at 09:30)
+  time_buckets:
+    - {id: open, from: "09:30", to: "10:30"}
+    - {id: midday, from: "10:30", to: "14:30"}
+    - {id: late, from: "14:30", to: "16:00"}
+  news: event_active                # train_candidates.yaml event_features.active_hours: an event known in the window
+v1:                                 # regular_60m_move: evidence + expected move
+  p80_coverage_band: [0.77, 0.83]   # nominal 80 % interval, measured coverage on the holdout AND live / shadow
+  holdout_sessions_min: 60
+  live_sessions_min: 20             # settled live or shadow sessions of the model itself
+  pinball_vs: har_vol               # holdout pinball difference (model - har_vol): CI upper < 0
+  pinball_ci_upper_lt: 0.0
+  min_rows: 30
+v2:                                 # regular_60m direction, per slice
+  reference: class_frequency
+  bss_ci_lower_gt: 0.0              # BSS vs class_frequency > 0 with session-block bootstrap 95 % CI lower > 0
+  holdout_sessions_min: 60
+  live_sessions_min: 20
+  slice_min_rows: 30                # per slice, in the holdout and in live / shadow separately (n < 30: counts only)
+v3:
+  same_as: v2                       # each further target with the same per-slice rule, once it has a model
+bootstrap:
+  n_resamples: 2000
+  ci: 0.95
+  block: session_date

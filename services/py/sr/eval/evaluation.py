@@ -9,8 +9,6 @@ The result (paired metrics + gate) is written as one immutable model_evaluations
 
 from __future__ import annotations
 
-import json
-import pickle
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -43,7 +41,15 @@ class Direction:
         from sr.train.train import design
 
         x = augment(frame, self.model.features, event_times)
-        return np.asarray(self.model.proba(design(x, self.model.features)))
+        X = design(x, self.model.features)
+        if hasattr(self.model, "proba_slot") and "sample_ts" in frame:  # recalibrated: per slot (DP 3.12)
+            slots = [_slot(t) for t in pd.to_datetime(frame["sample_ts"], utc=True)]
+            out = np.empty((len(frame), len(CLASSES)))
+            for s in set(slots):
+                m = np.asarray([x == s for x in slots])
+                out[m] = self.model.proba_slot(X[m], s)
+            return out
+        return np.asarray(self.model.proba(X))
 
 
 def model_row(conn: Conn, model_version_id: str) -> dict[str, Any]:
@@ -56,8 +62,6 @@ def model_row(conn: Conn, model_version_id: str) -> dict[str, Any]:
 
 
 def load_direction(conn: Conn, model_version_id: str) -> Direction:
-    from sr.forecast.run import _artifact
-    from sr.train.train import MarketLogit
 
     r = model_row(conn, model_version_id)
     if r["model_family"] == "class_frequency":
@@ -68,20 +72,10 @@ def load_direction(conn: Conn, model_version_id: str) -> Direction:
             None,
             dict(r["hyperparams"]["class_frequency"]),
         )
-    raw = _artifact(r)
-    if r["model_family"] == "gbdt":
-        art = pickle.loads(raw)
-        return Direction(
-            model_version_id, "gbdt", r["param_layers"], art["model"], art["references"]["class_frequency"]
-        )
-    art = json.loads(raw)
-    return Direction(
-        model_version_id,
-        r["model_family"],
-        r["param_layers"],
-        MarketLogit.from_dict(art),
-        art["references"]["class_frequency"],
-    )
+    from sr.forecast.run import direction_from_row
+
+    model, refs = direction_from_row(conn, r)
+    return Direction(model_version_id, r["model_family"], r["param_layers"], model, refs["class_frequency"])
 
 
 def _slot(ts: pd.Timestamp) -> str | None:

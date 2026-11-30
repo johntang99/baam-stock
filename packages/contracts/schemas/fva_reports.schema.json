@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/fva_reports.schema.json",
+  "title": "fva_reports",
+  "description": "DC §3.7b (contract-0.7.9); append-only back-office forecast-vs-actual report: grouped accuracy, calibration by slot, residuals, flags (MP §7.1 ②③; DP 3.15)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "report_id": {
+      "type": "string",
+      "pattern": "^fvr_"
+    },
+    "target_id": {
+      "$ref": "common.schema.json#/$defs/target_id"
+    },
+    "as_of": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "config_version": {
+      "type": "string"
+    },
+    "window_sessions": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "model_version_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "groups": {
+      "type": "object"
+    },
+    "calibration_by_slot": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "created_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "report_id",
+    "target_id",
+    "as_of",
+    "config_version",
+    "window_sessions",
+    "model_version_ids",
+    "groups",
+    "calibration_by_slot",
+    "flags",
+    "created_at"
+  ],
+  "additionalProperties": false
+}

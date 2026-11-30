@@ -107,7 +107,7 @@ def _event_sessions(
              from event_evidence ev
              join event_security_links l on l.event_id = ev.event_id and l.security_id = %s
              join source_document_versions v on v.doc_version_id = ev.doc_version_id
-            where ev.available_at <= %s""",
+            where ev.available_at <= %s and ev.visibility <> 'restricted_review'""",
         (security_id, ensure_utc(as_of, "as_of").to_pydatetime()),
     ).fetchall()
     first: dict[str, datetime] = {}

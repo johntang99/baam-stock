@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/drift_checks.schema.json",
+  "title": "drift_checks",
+  "description": "DC §3.7b (contract-0.7.9); append-only drift checks: recent sessions vs reference, session-block bootstrap (MP §7.1 ④, D-37; DP 3.12)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "drift_check_id": {
+      "type": "string",
+      "pattern": "^dft_"
+    },
+    "target_id": {
+      "$ref": "common.schema.json#/$defs/target_id"
+    },
+    "model_version_id": {
+      "type": "string"
+    },
+    "as_of": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "config_version": {
+      "type": "string"
+    },
+    "metric": {
+      "type": "string"
+    },
+    "recent": {
+      "type": "object"
+    },
+    "reference": {
+      "type": "object"
+    },
+    "diff": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "ci95": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "result": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "drift",
+        "insufficient"
+      ]
+    },
+    "by_group": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "alert_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "recalibration_model_version_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "created_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "drift_check_id",
+    "target_id",
+    "model_version_id",
+    "as_of",
+    "config_version",
+    "metric",
+    "recent",
+    "reference",
+    "result",
+    "by_group",
+    "created_at"
+  ],
+  "additionalProperties": false
+}

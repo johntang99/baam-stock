@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/error_reviews.schema.json",
+  "title": "error_reviews",
+  "description": "DC §3.7b (contract-0.7.9); append-only cause tags of review items (DP 3.11)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "review_id": {
+      "type": "string",
+      "pattern": "^erv_"
+    },
+    "item_id": {
+      "type": "string"
+    },
+    "cause": {
+      "type": "string",
+      "enum": [
+        "news_missed",
+        "time_misaligned",
+        "benchmark_issue",
+        "data_delay",
+        "wrong_attribution",
+        "regime_shift",
+        "true_surprise",
+        "other"
+      ]
+    },
+    "follow_up": {
+      "type": "string",
+      "enum": [
+        "none",
+        "data_fix",
+        "extraction_fix",
+        "event_taxonomy",
+        "llm_eval_sample",
+        "feature_candidate",
+        "calibration_review"
+      ]
+    },
+    "note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reviewer": {
+      "type": "string"
+    },
+    "at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "review_id",
+    "item_id",
+    "cause",
+    "follow_up",
+    "reviewer",
+    "at"
+  ],
+  "additionalProperties": false
+}

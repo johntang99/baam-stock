@@ -98,6 +98,27 @@ def enqueue_shadow_score(conn: Conn, session_date: date) -> tuple[str, bool] | N
     )
 
 
+def enqueue_back_office(conn: Conn, session_date: date) -> list[tuple[str, bool]]:
+    """DP 3.11-3.13 / 3.15: after the shadow scoring, one fva_daily job (review queue, drift checks, report) and one
+    compliance_check job per session."""
+    s = get_calendar().session(session_date)
+    if s.close_at is None:
+        return []
+    out = []
+    for job_type in ("fva_daily", "compliance_check"):
+        at = s.close_at + timedelta(minutes=int(load("jobs")[job_type]["after_close_min"]))
+        out.append(
+            enqueue(
+                conn,
+                job_type,
+                {"session_date": session_date.isoformat()},
+                f"{job_type}|{session_date.isoformat()}",
+                at,
+            )  # fmt: skip
+        )
+    return out
+
+
 def enqueue_event_snapshot(conn: Conn, security_id: str, event_id: str, as_of: datetime) -> tuple[str, bool]:
     t = ensure_utc(as_of, "as_of").floor("1s").to_pydatetime()
     return enqueue(

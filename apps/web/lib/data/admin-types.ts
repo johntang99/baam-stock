@@ -56,6 +56,7 @@ export interface ModelActionInput {
   evaluation_id?: string;
   note?: string;
   audience?: ModelDeployments["audience"];
+  slices?: string[]; // approve at v2+: the passing slices to open (D-33)
 }
 
 export interface AdminSource {

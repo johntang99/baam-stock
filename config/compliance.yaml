@@ -1,0 +1,17 @@
+# Compliance checks (DP 3.13; MP 附录 B 疑似泄露材料; DC §10 visibility, data_sources.license_scope; OQ-74).
+# sr compliance (worker job compliance_check, daily) runs every check below and writes one compliance_runs row; any
+# finding opens a `compliance` alert (critical for restricted content, warning otherwise). Checks only read; fixing a
+# finding is a person's decision (re-classify the evidence, remove the citation, get the licence) and is audited.
+version: compliance-0.1
+display_license_scopes: [public, licensed_display]   # what viewers may be shown (licensed_internal: researchers only)
+checks:
+  restricted_cited_in_viewer_content:    # a snapshot / analysis a viewer can read cites evidence that is not public
+    severity: critical
+  public_evidence_not_display_licensed:  # visibility = public but the source's licence does not allow display
+    severity: warning
+  restricted_in_features:                # an event known only from restricted_review evidence fed a forecast
+    severity: critical
+  restricted_submission_visible:         # a user submission held as rejected_restricted is still shared
+    severity: critical
+lookback_days: 30                        # content created in the last N days is checked on each run
+max_findings_listed: 200

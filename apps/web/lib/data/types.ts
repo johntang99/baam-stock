@@ -29,6 +29,7 @@ import type {
 
 import type { CollectionQuery, Page } from "../collection.ts";
 import type { AdminSource } from "./admin-types.ts";
+import type { BackOfficeSource } from "./backoffice-types.ts";
 import type { SubmissionInput } from "../submissions.ts";
 
 import type { Validity } from "../validity.ts";
@@ -172,7 +173,7 @@ export class DataError extends Error {
   }
 }
 
-export interface DataSource extends AdminSource {
+export interface DataSource extends AdminSource, BackOfficeSource {
   kind: "fixture" | "supabase";
   synthetic: boolean;
   listSecurities(): Promise<SecuritySummary[]>;

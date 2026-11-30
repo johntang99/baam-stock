@@ -15,6 +15,7 @@ from typing import Any
 
 import numpy as np
 from psycopg import pq, sql
+from psycopg.types.json import Jsonb
 
 from sr.config import load
 from sr.db import Conn
@@ -86,9 +87,38 @@ def approve(
     note: str,
     role: str = "reviewer",
     audience: str = "internal",
+    slices: list[str] | None = None,
 ) -> str:
+    """`audience` above internal needs a passing audience assessment; sliced targets open `slices` only (D-33)."""
     return str(
-        _call(conn, actor, role, "select model_approve(%s, %s, %s)", (model_version_id, note, audience))
+        _call(
+            conn,
+            actor,
+            role,
+            "select model_approve(%s, %s, %s, %s)",
+            (model_version_id, note, audience, None if slices is None else Jsonb(slices)),
+        )  # fmt: skip
+    )
+
+
+def set_audience(
+    conn: Conn,
+    deployment_id: str,
+    audience: str,
+    actor: str,
+    note: str,
+    slices: list[str] | None = None,
+    role: str = "reviewer",
+) -> str:
+    """Open or narrow the visibility level of the live model (DP 3.10): a new deployment row, the old one superseded."""
+    return str(
+        _call(
+            conn,
+            actor,
+            role,
+            "select deployment_set_audience(%s, %s, %s, %s)",
+            (deployment_id, audience, None if slices is None else Jsonb(slices), note),
+        )  # fmt: skip
     )
 
 

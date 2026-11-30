@@ -15,6 +15,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ model_v
     if (!ACTIONS.has(action)) throw new DataError("not_found", action);
     const b = await body(req);
     const audience = str(b.audience) as "internal" | undefined;
-    return json(await db.modelAction(viewer, action as ModelAction, model_version_id, { evaluation_id: str(b.evaluation_id), note: str(b.note), audience }));
+    const slices = Array.isArray(b.slices) ? b.slices.filter((x): x is string => typeof x === "string") : undefined;
+    return json(await db.modelAction(viewer, action as ModelAction, model_version_id, { evaluation_id: str(b.evaluation_id), note: str(b.note), audience, slices }));
   });
 }

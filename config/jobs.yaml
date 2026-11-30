@@ -13,3 +13,7 @@ dead_letter:
   alert_kind: pipeline_failed
 shadow_score:                # DP 3.05: one job per session (sr schedule --enqueue): score models in shadow, check the live one
   after_close_min: 90        # regular_60m windows end by the close; settlement + late quotes need a margin
+fva_daily:                   # DP 3.11/3.12/3.15: review queue, drift checks (+ recalibration candidate), back-office report
+  after_close_min: 110       # after shadow_score
+compliance_check:            # DP 3.13: restricted content and display licences
+  after_close_min: 120

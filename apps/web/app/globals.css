@@ -107,3 +107,5 @@ tr.superseded a[data-testid="superseded-link"] { opacity: 1; font-weight: 600; }
 
 /* back office: long model / dataset ids wrap instead of widening the page (390 px) */
 main:has([data-testid="admin-nav"]) p, main:has([data-testid="admin-nav"]) li, main:has([data-testid="admin-nav"]) td { overflow-wrap: anywhere; }
+/* DP 3.15: a flagged group row in the back office (the badge in the row names why; never colour alone) */
+tr.flagged td:first-child { border-left: 3px solid var(--bad); font-weight: 600; }

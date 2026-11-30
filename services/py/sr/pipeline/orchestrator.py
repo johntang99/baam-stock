@@ -434,7 +434,8 @@ def _one_security(
             items = user_items(conn, submission_ids, t)
         evs = conn.execute(
             """select distinct l.event_id from event_security_links l join event_evidence e on e.event_id = l.event_id
-                where l.security_id = %s and e.available_at <= %s order by 1""",
+                where l.security_id = %s and e.available_at <= %s and e.visibility <> 'restricted_review'
+                order by 1""",
             (sec, t),
         ).fetchall()
         if not evs:

@@ -117,11 +117,32 @@ def main(argv: list[str] | None = None) -> int:
     md.add_argument("--role", required=True, choices=["researcher", "reviewer", "admin"])
     md.add_argument("--evaluation", default=None, help="evaluation_id (submit)")
     md.add_argument("--note", default=None, help="approval note / reason (approve, reject, rollback)")
+    md.add_argument("--audience", default="internal", help="approve: visibility level (D-33)")
+    md.add_argument("--slices", default=None, help="approve: comma-separated passing slices (sliced targets)")
+    au = sub.add_parser("audience", help="assess which visibility level a model passed (DP 3.10, D-33)")
+    au.add_argument("model")
+    au.add_argument(
+        "--dataset", default=None, help="dataset version for the holdout (default: the model's own)"
+    )
+    au.add_argument("--as-of", default=None)
+    rc = sub.add_parser(
+        "recalibrate", help="new calibration_version of a direction model, into shadow only (DP 3.12)"
+    )
+    rc.add_argument("model")
+    rc.add_argument("--as-of", default=None)
+    bo = sub.add_parser(
+        "back-office", help="review queue, drift checks and FVA reports once (DP 3.11-3.12, 3.15)"
+    )
+    bo.add_argument("--as-of", default=None)
+    cp = sub.add_parser("compliance", help="restricted content and display-licence checks once (DP 3.13)")
+    cp.add_argument("--as-of", default=None)
     for name in PHASE1:
         sub.add_parser(name, help="Phase 1 (not implemented yet)")
     a = ap.parse_args(argv)
     if a.cmd in ("train", "evaluate", "dataset-diff", "model"):
         return cmd_training(a)
+    if a.cmd in ("audience", "recalibrate", "back-office", "compliance"):
+        return cmd_back_office(a)
     if a.cmd == "run":
         return cmd_run(a)
     if a.cmd == "replay":
@@ -156,7 +177,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.cmd == "schedule" and a.enqueue:
         from sr.db import connect
-        from sr.jobs.scheduler import enqueue_session, enqueue_shadow_score
+        from sr.jobs.scheduler import enqueue_back_office, enqueue_session, enqueue_shadow_score
         from sr.onboarding.shadow_stage import onboarding_shadow_securities
 
         conn = connect(autocommit=True)
@@ -167,6 +188,7 @@ def main(argv: list[str] | None = None) -> int:
             ]  # DP 3.08: internal live line
             print(json.dumps(enqueue_session(conn, a.date, secs, slots=True)))
             enqueue_shadow_score(conn, a.date)  # DP 3.05: score shadow models after the close
+            enqueue_back_office(conn, a.date)  # DP 3.11-3.13, 3.15: review queue, drift, report, compliance
         finally:
             conn.close()
         return 0
@@ -504,12 +526,58 @@ def cmd_training(a: argparse.Namespace) -> int:
             elif a.action == "submit":
                 result = deploy.submit(conn, a.id, a.evaluation, a.actor, a.role, a.note)
             elif a.action == "approve":
-                result = deploy.approve(conn, a.id, a.actor, a.note or "", a.role)
+                result = deploy.approve(conn, a.id, a.actor, a.note or "", a.role, a.audience,
+                                        a.slices.split(",") if a.slices else None)  # fmt: skip
             elif a.action == "reject":
                 result = deploy.reject(conn, a.id, a.actor, a.note or "", a.role)
             else:
                 result = deploy.rollback(conn, a.id, a.actor, a.note or "", a.role)
             out = {"action": a.action, "result": result}
+        print(json.dumps(out, indent=2, default=str))
+        return 0
+    finally:
+        conn.close()
+
+
+def cmd_back_office(a: argparse.Namespace) -> int:
+    """sr audience / recalibrate / back-office / compliance (DP 3.10-3.13, 3.15). Prints JSON. Nothing here
+    deploys or opens a visibility level: assessments and candidates wait for a reviewer."""
+    from datetime import UTC, datetime
+
+    from sr.db import connect
+
+    at = datetime.fromisoformat(a.as_of) if a.as_of else datetime.now(UTC)
+    conn = connect(autocommit=True)
+    try:
+        out: dict[str, Any]
+        if a.cmd == "audience":
+            from sr.eval.audience import assess
+
+            r = assess(conn, a.model, at, a.dataset)
+            out = {"assessment_id": r.assessment_id, "eligible_audience": r.eligible_audience,
+                   "passing_slices": r.passing_slices, "failed_conditions": r.failed_conditions}  # fmt: skip
+        elif a.cmd == "recalibrate":
+            from sr.train.recalibrate import recalibrate
+
+            rr = recalibrate(conn, a.model, at, trigger="manual", requested_by="cli")
+            out = {"status": rr.status, "model_version_id": rr.model_version_id,
+                   "calibration_version": rr.calibration_version, "n_rows": rr.n_rows, "groups": rr.groups}  # fmt: skip
+        elif a.cmd == "back-office":
+            from sr.eval.drift import check_drift
+            from sr.eval.residuals import build_report
+            from sr.eval.review_queue import build_queue
+
+            out = {"review_items": build_queue(conn, at)}
+            for target in ("regular_60m", "regular_60m_move"):
+                d = check_drift(conn, target, at)
+                out[target] = {"drift": d.result, "diff": d.diff, "ci95": d.ci95,
+                               "recalibration": d.recalibration_model_version_id,
+                               "report_id": build_report(conn, target, at)[0]}  # fmt: skip
+        else:
+            from sr.ops.compliance import run_checks
+
+            c = run_checks(conn, at)
+            out = {"compliance_run_id": c.compliance_run_id, "status": c.status, "checks": c.checks}
         print(json.dumps(out, indent=2, default=str))
         return 0
     finally:

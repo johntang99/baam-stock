@@ -29,6 +29,8 @@ import { page as collectionPage } from "../collection.ts";
 
 import { createOnboarding, detail, onboardingAction, seedOnboardings } from "./fixture-onboarding.ts";
 import { buildAdmin, fixtureAdmin } from "./fixture-admin.ts";
+import { buildBackOffice, fixtureBackOffice } from "./fixture-backoffice.ts";
+import type { BackOfficeStore } from "./fixture-backoffice.ts";
 import type { AdminStore } from "./fixture-admin.ts";
 import { ack, buildOps, requeue } from "./fixture-ops.ts";
 import type { OpsStore } from "./fixture-ops.ts";
@@ -92,6 +94,7 @@ interface Store {
   subs: Map<string, SubRecord>; // user submissions (DP 2.27-2.29)
   subItems: CollectionItems[]; // their collection items (own runs, never in a security's step-1 counts)
   admin: AdminStore; // training back office (DP 3.01-3.07)
+  backoffice: BackOfficeStore; // review queue, drift, report, access, audit, compliance (DP 3.10-3.13, 3.15)
 }
 
 function build(): Store {
@@ -210,6 +213,7 @@ function build(): Store {
     subs: new Map(),
     subItems: [],
     admin: buildAdmin(),
+    backoffice: buildBackOffice(),
   };
 }
 
@@ -272,6 +276,7 @@ export function fixtureSource(now: () => number = Date.now, clock: string = FIXT
   const withExpiry = (x: SecuritySummary): SecuritySummary => ({ ...x, snapshot_expired: snapshotExpired(x.snapshot, at) });
   return {
     ...fixtureAdmin(s.admin),
+    ...fixtureBackOffice(s.backoffice, s.admin),
     kind: "fixture",
     synthetic: true,
     async listSecurities() {

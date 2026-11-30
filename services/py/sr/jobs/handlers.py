@@ -398,7 +398,36 @@ def make_handlers(ctx: LiveContext) -> dict[str, Callable[[Conn, Job, datetime],
             {"job": "train", "training_run_id": r.training_run_id, "status": r.status, "reused": r.reused}
         )
 
+    def fva_daily(conn: Conn, job: Job, now: datetime) -> None:
+        """DP 3.11 / 3.12 / 3.15: add the day's large errors to the review queue, check drift for each target (a drift
+        opens an alert and a recalibration candidate in SHADOW, never a live change) and write the back-office
+        report. Reads predictions and settlements only."""
+        from sr.eval.drift import check_drift
+        from sr.eval.residuals import build_report
+        from sr.eval.review_queue import build_queue
+
+        items = build_queue(conn, now)
+        out: dict[str, Any] = {"job": "fva_daily", "review_items": len(items)}
+        for target in ("regular_60m", "regular_60m_move"):
+            d = check_drift(conn, target, now)
+            rid, _ = build_report(conn, target, now)
+            out[target] = {
+                "drift": d.result,
+                "recalibration": d.recalibration_model_version_id,
+                "report_id": rid,
+            }
+        ctx.log.append(out)
+
+    def compliance_check(conn: Conn, job: Job, now: datetime) -> None:
+        """DP 3.13: one compliance run; findings open a `compliance` alert."""
+        from sr.ops.compliance import run_checks
+
+        r = run_checks(conn, now)
+        ctx.log.append({"job": "compliance_check", "status": r.status, "n_findings": len(r.findings)})
+
     return {
+        "fva_daily": fva_daily,
+        "compliance_check": compliance_check,
         "train": train,
         "shadow_score": shadow_score,
         "ingest_doc": ingest,

@@ -4,13 +4,13 @@
 
 ## 项目
 - 项目名 **baam-stock**；用途：美股研究与预测（首批 NVDA、AMD、AVGO、MU；第二批 TSM、MRVL）：**研究与验证**（Phase 0–5），以及门槛通过后用**自有资金**做**系统执行交易**（Phase 6 买卖信号、Phase 7 执行，规则见下方「交易执行」）。仅限内部团队使用，不对外开放，不对第三方提供信号、建议或代客交易；不构成投资建议。
-- 设计文档：`docs/BUILDING_MASTER_PLAN.md`（MP，plan-0.7）、`docs/DATA_CONTRACT.md`（DC，contract-0.7.8）、`docs/DEVELOPMENT_PHASES.md`（DP，phases-0.7）、`docs/roadmap/ROADMAP_EXTENSIONS_CN.md`（**roadmap-0.3，当前计划**：6 个月快速路线，Phase 5–7）、`docs/roadmap/DOWNSIDE_RISK_WARNING_CN.md`（risk-0.2，下行风险预警设计稿：未收到专门的开发指令前不实现）。roadmap-0.3 与 MP/DP 中"无交易执行""Phase 5–7 仅规划"等说法冲突时，以 roadmap-0.3 为准。`prototype/` 只作 UI 与字段参考，不修改。
+- 设计文档：`docs/BUILDING_MASTER_PLAN.md`（MP，plan-0.7）、`docs/DATA_CONTRACT.md`（DC，contract-0.7.9）、`docs/DEVELOPMENT_PHASES.md`（DP，phases-0.7）、`docs/roadmap/ROADMAP_EXTENSIONS_CN.md`（**roadmap-0.3，当前计划**：6 个月快速路线，Phase 5–7）、`docs/roadmap/DOWNSIDE_RISK_WARNING_CN.md`（risk-0.2，下行风险预警设计稿：未收到专门的开发指令前不实现）。roadmap-0.3 与 MP/DP 中"无交易执行""Phase 5–7 仅规划"等说法冲突时，以 roadmap-0.3 为准。`prototype/` 只作 UI 与字段参考，不修改。
 
 ## 技术栈
 - Next.js（`apps/web`）+ Supabase（Postgres、Auth、RLS、Realtime）+ Python 3.12（`services/py`，包名 `sr`，uv 管理）；pnpm workspace。
 
 ## 规则
-- **单一事实来源**：`docs/DATA_CONTRACT.md` 与 `packages/contracts/schemas`。字段名、枚举值必须与 DC 完全一致；改契约时先改 DC 和 JSON Schema，并升 `schema_version`（当前 `contract-0.7.8`；Phase 5–7 的新表进入 `contract-1.0`，只追加，不改现有列与枚举含义）。
+- **单一事实来源**：`docs/DATA_CONTRACT.md` 与 `packages/contracts/schemas`。字段名、枚举值必须与 DC 完全一致；改契约时先改 DC 和 JSON Schema，并升 `schema_version`（当前 `contract-0.7.9`；Phase 5–7 的新表进入 `contract-1.0`，只追加，不改现有列与枚举含义）。
 - **未定事项**一律采用 MP §9 决策表默认值；参数放 `config/*.yaml`，不硬编码；发现矛盾记入 `docs/OPEN_QUESTIONS.md`，不要自行发明语义。
 - **时间**：一律存 UTC（`timestamptz`），显示 `America/New_York`；任何涉及时间的函数都要有"读取 as_of 之后的数据即报错"的负向测试。
 - **不可覆盖**：预测、分析、结算、数据快照只追加新版本。
@@ -47,6 +47,7 @@ uv run sr live --symbols NVDA,AMD,AVGO,MU --dry-run   # 合成行情当作实时
 uv run sr worker --once [--slots]              # 执行到期 jobs（--slots 含时刻表预测；含用户补充核验）；sr schedule <日期> --enqueue sec_nvda,… 排当日任务；uv run sr quality --from … --to … 质量报表
 uv run sr train --dataset <ds> --recipe market_event_logit; uv run sr evaluate --candidate <mdl> --comparator <mdl> [--dataset <ds>]; uv run sr dataset-diff <a> <b>   # 训练后台（DP 3.01–3.06）
 uv run sr macro-backfill --series CPIAUCSL --from … --to … [--archive DIR]   # ALFRED 首发值回填；uv run sr dockets 轮询法院案卷
+uv run sr audience <mdl>; uv run sr back-office [--as-of …]; uv run sr compliance; uv run sr recalibrate <mdl>   # 可见层级评估、复盘/漂移/报表、合规（DP 3.10–3.15；再校准只进影子）
 uv run python scripts/drill.py                 # 运维演练（合成数据、临时库；需 TEST_DATABASE_URL），记录写入 docs/runbooks/drills/
 ```
 
@@ -54,7 +55,7 @@ uv run python scripts/drill.py                 # 运维演练（合成数据、�
 - Phase 0 完成（CI 绿）。**Phase 1 在合成数据上验收通过**（`docs/acceptance/phase1.md`，2026-11-28）；真实数据复验待 D-13 样本（1.01 / 1.02）与 1.18 人工审核 + 付费评估（需批准）。已完成 DP 1.03–1.17、1.19、1.21–1.28（历史类比、证据入库、LLM 接口、事件与版本、财报提取与预期对比、政策事件模板、市场反应与当前解释、证券快照与同水位合并、数据集构建、首次训练与校准、HAR 波动基线与分位数模型、推断与原子发布（契约 contract-0.7.3：`model_versions` 建表）、结算与版本追加、一键运行编排与 `sr run` CLI、日回放与逐条核验报告（`sr replay` / `sr report`）、只读回放网页 `/replay`、运行状态与 display_state 视图、估值背景（只进解释）、场景测试 AC-39～41、公司行为与复权结算、时刻表回放与预测—实际对照（contract-0.7.4）（均为合成数据）、采集记录、推理链与引用校验）。常规默认值由 Claude 自行决定并记入 OPEN_QUESTIONS（用户 2026-11-28 授权），付费调用与真实资金仍需用户批准。1.18：语料 357 份（SEC 291、Federal Register 政策 40、公司新闻稿 26，OQ-41）；全部已有 Claude（extract-0.3）草稿、核对规则 earnings-0.5（OQ-39、OQ-42）、审核指南 `docs/labeling/extraction-v0.md` 与 `scripts/check_labels.py` 已就绪，**等待人工审核满 100 份**后跑评估（付费，需批准）；第三方新闻待 D-15 授权。
 - **编码顺序（roadmap-0.3 快速路线，2026-11-28 起）**：不再等 D-13，行情相关任务先用合成 fixture（synthetic）实现与测试，供应商样本到后只换 `MarketDataProvider` 实现并重跑验收。
   1. Phase 1：开发项全部完成（合成数据）；1.01 / 1.02 待 D-13 样本，1.18 待审核；真实数据到位后重跑 `docs/acceptance/phase1.md`。
-  2. DP Phase 2、Phase 3（合成数据）。Phase 2 已完成 2.01–2.06（实时行情 1 秒层、jobs 队列与 worker、异动规则、实时证据轮询、四家档案与多公司独立影响、质量报表；AC-17、AC-18 在合成实时日上通过；OQ-58～62）；2.07–2.08 + 2.15 完成（市场页面、一键运行、角色与 RLS 迁移 0007、e2e；OQ-63）；2.09–2.10 完成（新公司接入 1–5 阶段、contract-0.7.5 审计表、AC-32；OQ-64）；2.11–2.14 完成（数据源健康与告警、运营页面、部署文件（未实际部署）、运维手册与演练，AC-36；OQ-65）；2.17–2.18 完成（事件结果结算与条件预测，`sr/settle/event_outcome.py`，AC-43～45；OQ-66）；2.19–2.21 完成（宏观首发值、法院案卷与里程碑候选审核、Form 4 与预期修正链，contract-0.7.6，AC-46～48；OQ-67）；2.22–2.23 完成（质量与有效期界面、迁移 0011 视图授权、行业模板 v2 与跨行业政策解读、虚构测试公司，AC-49 P2 部分、AC-50；OQ-68）；2.24–2.25 完成（时刻表实时调度、预热、slot_missed 告警、实时预测—实际与准确率、股票详情"预测与实际"卡片，AC-54；OQ-69）；2.26 完成（股票详情三步条、① 信息采集页、② 分析与推理页与引用跳转，AC-58；OQ-70）；2.27–2.29 完成（用户补充信息提交与核验、继续分析增量补充运行、补充前后对比，contract-0.7.7，AC-59～61；OQ-71）；2.16 完成：**Phase 2 在合成数据上验收通过**（`docs/acceptance/phase2.md`，2026-11-29；真实数据、部署与运营选择待定）。Phase 3 已完成 3.01–3.07（数据快照对比、market_event_logit 与 GBDT 对照、三层参数、配对评估与门槛 gate-0.1、实时影子、审批 / 部署 / 回滚、研发后台 `/admin`，contract-0.7.8，AC-19～22；OQ-72）；3.08–3.09 完成（接入 6–8：训练池 market_sector_only、按新公司计影子天数（迁移 0014）、公司偏移须 D-36 通过、第二人审批后上线并进入监控页；TSM、MRVL 在合成数据上走完，AC-33；batch2 种子改为 inactive；OQ-73）；下一步 3.10–3.13、3.15（分步开放、合规与预测对照后台，AC-31、AC-55），最后 3.14。
+  2. DP Phase 2、Phase 3（合成数据）。Phase 2 已完成 2.01–2.06（实时行情 1 秒层、jobs 队列与 worker、异动规则、实时证据轮询、四家档案与多公司独立影响、质量报表；AC-17、AC-18 在合成实时日上通过；OQ-58～62）；2.07–2.08 + 2.15 完成（市场页面、一键运行、角色与 RLS 迁移 0007、e2e；OQ-63）；2.09–2.10 完成（新公司接入 1–5 阶段、contract-0.7.5 审计表、AC-32；OQ-64）；2.11–2.14 完成（数据源健康与告警、运营页面、部署文件（未实际部署）、运维手册与演练，AC-36；OQ-65）；2.17–2.18 完成（事件结果结算与条件预测，`sr/settle/event_outcome.py`，AC-43～45；OQ-66）；2.19–2.21 完成（宏观首发值、法院案卷与里程碑候选审核、Form 4 与预期修正链，contract-0.7.6，AC-46～48；OQ-67）；2.22–2.23 完成（质量与有效期界面、迁移 0011 视图授权、行业模板 v2 与跨行业政策解读、虚构测试公司，AC-49 P2 部分、AC-50；OQ-68）；2.24–2.25 完成（时刻表实时调度、预热、slot_missed 告警、实时预测—实际与准确率、股票详情"预测与实际"卡片，AC-54；OQ-69）；2.26 完成（股票详情三步条、① 信息采集页、② 分析与推理页与引用跳转，AC-58；OQ-70）；2.27–2.29 完成（用户补充信息提交与核验、继续分析增量补充运行、补充前后对比，contract-0.7.7，AC-59～61；OQ-71）；2.16 完成：**Phase 2 在合成数据上验收通过**（`docs/acceptance/phase2.md`，2026-11-29；真实数据、部署与运营选择待定）。Phase 3 已完成 3.01–3.07（数据快照对比、market_event_logit 与 GBDT 对照、三层参数、配对评估与门槛 gate-0.1、实时影子、审批 / 部署 / 回滚、研发后台 `/admin`，contract-0.7.8，AC-19～22；OQ-72）；3.08–3.09 完成（接入 6–8：训练池 market_sector_only、按新公司计影子天数（迁移 0014）、公司偏移须 D-36 通过、第二人审批后上线并进入监控页；TSM、MRVL 在合成数据上走完，AC-33；batch2 种子改为 inactive；OQ-73）；3.10–3.13 + 3.15 完成（可见层级与切片、邀请制账号、复盘队列、漂移与只进影子的再校准、研发后台预测对照、合规检查与审计，contract-0.7.9，迁移 0015，AC-31、AC-55；OQ-74）；下一步 3.14（Phase 3 验收）。
   3. 契约升 `contract-1.0`（只追加）→ Phase 5 中期目标（`sr/horizon/`）→ Phase 6 信号定义、含成本回测、模拟盘（`sr/signals/`、`sr/backtest/`）→ Phase 7 `services/trader/` + `trading` schema：模拟版 `BrokerAdapter`、风控、对账、审计、kill switch（真实下单默认关闭）。
   - 需要用户并行推进：D-13 行情样本（含历史 NBBO 与 ≥ 10 年日线）、D-15 新闻授权、D-16 共识数据、券商候选与模拟账户、法律 / 税务 / 内部授权确认。
 - 数据库测试：设置 `TEST_DATABASE_URL`（管理员连接串，测试会建临时库）后运行 pytest；CI 自带 postgres:17。

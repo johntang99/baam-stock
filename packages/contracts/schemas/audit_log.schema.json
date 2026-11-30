@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/audit_log.schema.json",
+  "title": "audit_log",
+  "description": "DC §3.10a (contract-0.7.9); append-only audit of access, visibility, review and compliance actions (DP 3.13)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "audit_id": {
+      "type": "string",
+      "pattern": "^alog_"
+    },
+    "actor": {
+      "type": "string"
+    },
+    "action": {
+      "type": "string",
+      "pattern": "^[a-z_]+$"
+    },
+    "object_type": {
+      "type": "string"
+    },
+    "object_id": {
+      "type": "string"
+    },
+    "at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "detail": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "audit_id",
+    "actor",
+    "action",
+    "object_type",
+    "object_id",
+    "at",
+    "detail"
+  ],
+  "additionalProperties": false
+}

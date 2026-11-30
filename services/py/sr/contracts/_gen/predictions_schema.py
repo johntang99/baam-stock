@@ -106,3 +106,4 @@ class Predictions(BaseModel):
     target_end_at: common_schema.Timestamp | None = None
     published_at: common_schema.Timestamp | None = None
     shadow_of_prediction_id: ShadowOfPredictionId | None = None
+    audience_slice: str | None = None

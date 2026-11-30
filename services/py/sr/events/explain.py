@@ -62,6 +62,7 @@ def evidence_for(conn: Conn, event_id: str, analysis_as_of: datetime) -> list[Ev
                   v.source_published_at, v.source_published_precision
              from event_evidence e join source_document_versions v using (doc_version_id)
             where e.event_id = %s and e.available_at <= %s
+              and e.visibility <> 'restricted_review'  -- held for compliance review: never analysed or shown (DP 3.13)
             order by e.available_at, e.evidence_id""",
         (event_id, as_of),
     ).fetchall()

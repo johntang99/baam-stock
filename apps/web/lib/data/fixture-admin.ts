@@ -16,7 +16,7 @@ import type { AdminSource, ModelAction, ModelActionInput, ShadowRow } from "./ad
 import { DataError, ROLE_RANK } from "./types.ts";
 import type { Viewer } from "./types.ts";
 
-const SV = "contract-0.7.8" as const;
+const SV = "contract-0.7.9" as const;
 
 export interface AdminStore {
   runs: TrainingRuns[];
@@ -281,6 +281,8 @@ export function fixtureAdmin(s: AdminStore): AdminSource {
       if (m.status !== "pending_approval") throw new DataError("invalid", "model is not waiting for approval");
       const sub = s.events.find((e) => e.model_version_id === id && e.action === "submit");
       if (sub?.actor === viewer.userId) throw new DataError("forbidden", "the submitter cannot approve their own model");
+      if (input.audience && input.audience !== "internal") // fixture models in approval have no audience assessment (DP 3.10)
+        throw new DataError("invalid", `audience_not_assessed: assess ${id} before opening it to ${input.audience}`);
       const prev = s.deployments.find((d) => d.target_id === m.target_id && d.state === "active");
       const dep = `dep_fx_${++s.seq}`;
       if (prev) prev.state = "superseded";

@@ -1,6 +1,36 @@
 # Forecast vs actual + accuracy rollups (DP 1.26; DC §3.7a; D-44; AC-53; OQ-57)
-version: fva-0.1
+version: fva-0.2
 path_step_min: 5                     # forecast_path points every 5 minutes (sqrt_time_v1)
 windows: {rolling_20d: 20, rolling_60d: 60}
 min_settled_for_metrics: 30          # = eval.yaml min_settled_for_conclusion: fewer -> metrics null (counts only)
 calibration_bin_width: 0.1
+# ---- back office (DP 3.11, 3.12, 3.15; MP §7.1 ②–⑤; MEMO E-6; OQ-74) ------------------------------------------
+report:                              # fva_reports: grouped accuracy, calibration by slot, residuals
+  version: fvr-0.1
+  window_sessions: 60
+  groups: [slot, security, regime]   # regime = sigma_hat_pp tercile of the window (low / normal / high volatility)
+  flag_min_rows: 30                  # groups with fewer settled forecasts are listed with counts only, never flagged
+  calibration_gap_flag: 0.10         # |observed - mean forecast| of the top-class bin, weighted, above this -> flag
+  residual_ci_excludes_zero: true    # mean residual with a session-block CI that excludes 0 -> flag (systematic bias)
+review_queue:                        # error_review_items (MP §7.1 ⑤: daily; E-6: weekly review of the largest misses)
+  version: erq-0.1
+  lookback_sessions: 5               # settled forecasts of the last N sessions are considered each run
+  outside_interval: p80              # actual outside the forecast's p10–p90 (direction) / above p80 (move)
+  confident_miss_top_p: 0.60         # a direction forecast whose top class had >= 60 % and missed
+  max_items_per_run: 50              # most severe first
+drift:                               # drift_checks (MP §7.1 ④, D-37): after each day's settlement
+  version: drift-0.1
+  recent_sessions: 20
+  reference_sessions: 60             # the sessions before the recent window (same model); fewer -> its holdout
+  min_rows: 30
+  metric: brier                      # regular_60m; regular_60m_move uses coverage_p80 (|coverage - 0.80| > 10 pp)
+  move_coverage_tolerance_pp: 10
+  alert_severity: warning
+  recalibrate_on_drift: true         # a drift opens a recalibration candidate in shadow (never live)
+recalibration:                       # rolling recalibration (MP §7.1 ③): a new calibration_version, shadow only
+  version: recal-0.1
+  window_sessions: 60
+  group_by: schedule_slot_id         # one post-calibrator per slot with enough rows, the pooled one otherwise
+  group_min_rows: 60
+  min_rows: 60
+  isotonic_min_rows: 300             # = train.yaml calibration.isotonic_min_rows; fewer -> Platt

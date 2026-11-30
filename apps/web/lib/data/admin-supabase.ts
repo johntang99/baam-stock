@@ -123,7 +123,7 @@ export function supabaseAdmin(db: SupabaseClient): AdminSource {
       const call = {
         shadow: () => db.rpc("model_enter_shadow", { p_model_version_id: id, p_note: input.note ?? null }),
         submit: () => db.rpc("model_submit_for_approval", { p_model_version_id: id, p_evaluation_id: input.evaluation_id ?? "", p_note: input.note ?? null }),
-        approve: () => db.rpc("model_approve", { p_model_version_id: id, p_note: input.note ?? "", p_audience: input.audience ?? "internal" }),
+        approve: () => db.rpc("model_approve", { p_model_version_id: id, p_note: input.note ?? "", p_audience: input.audience ?? "internal", p_slices: input.slices?.length ? input.slices : null }),
         reject: () => db.rpc("model_reject", { p_model_version_id: id, p_note: input.note ?? "" }),
         rollback: () => db.rpc("deployment_rollback", { p_deployment_id: id, p_reason: input.note ?? "" }),
       }[action];

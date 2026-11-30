@@ -389,6 +389,16 @@
           "type": "null"
         }
       ]
+    },
+    "audience_slice": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [

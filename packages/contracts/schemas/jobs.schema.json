@@ -28,7 +28,9 @@
         "shadow_score",
         "pipeline_step",
         "onboarding_step",
-        "source_healthcheck"
+        "source_healthcheck",
+        "fva_daily",
+        "compliance_check"
       ]
     },
     "pipeline_run_id": {

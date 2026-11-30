@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/audience_assessments.schema.json",
+  "title": "audience_assessments",
+  "description": "DC §3.8 (contract-0.7.9); append-only: which visibility level a model passed (D-33, config/gates/audience-*.yaml) and its passing slices (DP 3.10)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "assessment_id": {
+      "type": "string",
+      "pattern": "^aas_"
+    },
+    "model_version_id": {
+      "type": "string"
+    },
+    "target_id": {
+      "$ref": "common.schema.json#/$defs/target_id"
+    },
+    "config_version": {
+      "type": "string"
+    },
+    "eligible_audience": {
+      "$ref": "common.schema.json#/$defs/audience"
+    },
+    "passing_slices": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "slice_results": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "failed_conditions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "metrics": {
+      "type": "object"
+    },
+    "as_of": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "created_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "assessment_id",
+    "model_version_id",
+    "target_id",
+    "config_version",
+    "eligible_audience",
+    "passing_slices",
+    "slice_results",
+    "failed_conditions",
+    "metrics",
+    "as_of",
+    "created_at"
+  ],
+  "additionalProperties": false
+}

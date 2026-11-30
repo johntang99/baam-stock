@@ -21,7 +21,7 @@ from sr.submissions.verify import final_categories, suggest_categories, user_ite
 from sr.timeguard import LookaheadError
 from tests.test_dataset import PEERS_ALL, REFS, FrameProvider, synthetic_quotes
 from tests.test_forecast import NVDA, SLOT
-from tests.test_page_runs import as_user
+from tests.test_page_runs import as_user, open_level
 from tests.test_pipeline import ctx
 
 TARGETS = ["regular_60m", "regular_60m_move"]
@@ -323,6 +323,9 @@ def test_ac61_supplement_run(conn, provider, tmp_path) -> None:  # type: ignore[
     # visibility: the submitter and researchers see the results; other viewers only once the inputs are verified
     conn.execute("update predictions set display_tier = 'validated_public' where prediction_id = any(%s)",
                  (res.outputs["prediction_ids"],))  # fmt: skip
+    open_level(
+        conn, res.outputs["prediction_ids"]
+    )  # viewers below see validated forecasts at their level (D-33)
     q = {
         "predictions": "select count(*) n from predictions where sampling_rule = 'user_supplement'",
         "snapshots": "select count(*) n from security_state_snapshots where trigger_type = 'user_supplement'",
@@ -330,7 +333,7 @@ def test_ac61_supplement_run(conn, provider, tmp_path) -> None:  # type: ignore[
     }
 
     def seen(user: str, role: str) -> dict[str, int]:
-        with as_user(conn, user, role):
+        with as_user(conn, user, role, "selected_v3"):
             return {k: conn.execute(v).fetchone()["n"] for k, v in q.items()}
 
     assert all(seen("u2", "viewer")[k] == 0 for k in q)

@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/error_review_items.schema.json",
+  "title": "error_review_items",
+  "description": "DC §3.7b (contract-0.7.9); append-only: settled forecasts in the large-error review queue (MEMO E-6, MP §7.1 ⑤; DP 3.11)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "item_id": {
+      "type": "string",
+      "pattern": "^erq_"
+    },
+    "prediction_id": {
+      "type": "string"
+    },
+    "security_id": {
+      "type": "string"
+    },
+    "target_id": {
+      "$ref": "common.schema.json#/$defs/target_id"
+    },
+    "session_date": {
+      "$ref": "common.schema.json#/$defs/date"
+    },
+    "schedule_slot_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "outside_p80",
+        "confident_miss"
+      ]
+    },
+    "severity": {
+      "type": "number",
+      "minimum": 0
+    },
+    "detail": {
+      "type": "object"
+    },
+    "queue_version": {
+      "type": "string"
+    },
+    "added_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "item_id",
+    "prediction_id",
+    "security_id",
+    "target_id",
+    "session_date",
+    "reason",
+    "severity",
+    "detail",
+    "queue_version",
+    "added_at"
+  ],
+  "additionalProperties": false
+}
