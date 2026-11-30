@@ -56,6 +56,7 @@ def build() -> dict[str, str]:
     srcs = load("data_sources")
     tgts = load("targets")
     sched = load("forecast_schedule")
+    hz = load("horizon")  # contract-1.0: mid-horizon targets and sched-0.2 (DP 5.01)
 
     secs = uni["securities"]
     by_ticker = {s["ticker"]: s for s in secs}
@@ -224,8 +225,24 @@ def build() -> dict[str, str]:
                 "invalid_rules_version": tgts["invalid_rules_version"],
             }
             for t in tgts["targets"]
+        ]
+        + [
+            {
+                "target_row_id": t["target_row_id"],
+                "target_id": t["target_id"],
+                "target_definition_version": hz["target_definition_version"],
+                "track": "stock_reaction",
+                "classes": hz["classes"],
+                "threshold_rule": hz["threshold"],
+                "output_kind": t["output_kind"],
+                "window_rule": {**hz["window"], "sessions": t["sessions"], "interval": t["interval"]},
+                "min_remaining_min": None,
+                "invalid_rules_version": hz["invalid_rules_version"],
+            }
+            for t in hz["targets"]
         ],
     )
+    hs = hz["schedule"]
     targets += insert(
         "forecast_schedules",
         [
@@ -238,7 +255,17 @@ def build() -> dict[str, str]:
                 "half_day_rule": sched["half_day_rule"],
                 "holiday_rule": sched["holiday_rule"],
                 "miss_rule": sched["miss_rule"],
-            }
+            },
+            {
+                "schedule_id": hs["schedule_id"],
+                "schedule_version": hs["schedule_version"],
+                "effective_from": hs["effective_from"],
+                "effective_to": None,
+                "slots": sched["slots"] + hs["extra_slots"],
+                "half_day_rule": sched["half_day_rule"],
+                "holiday_rule": sched["holiday_rule"],
+                "miss_rule": sched["miss_rule"],
+            },
         ],
     )
     cal = get_calendar("XNYS")

@@ -119,6 +119,12 @@ export const TARGET_LABEL: Record<string, string> = {
   regular_to_close: "至收盘",
   next_regular_session: "下一交易时段",
   event_outcome: "事件结果",
+  tgt_close_1d_v1: "下 1 个交易日（收盘）",
+  tgt_close_5d_v1: "5 个交易日（收盘）",
+  tgt_close_20d_v1: "20 个交易日（收盘）",
+  close_1d: "下 1 个交易日（收盘）",
+  close_5d: "5 个交易日（收盘）",
+  close_20d: "20 个交易日（收盘）",
 };
 
 export const label = (m: Record<string, string>, k: string | null | undefined): string => (k ? (m[k] ?? k) : "—");

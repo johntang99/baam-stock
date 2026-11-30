@@ -1,6 +1,6 @@
 # DATA CONTRACT · 美股短期研究与预测系统
 
-**契约版本** `schema_version = "contract-0.7.9"` · 2026-11-30（0.7.9：分步开放、复盘、漂移与合规（迁移 0015；DP 3.10–3.13、3.15）——新增 `access_invitations`（邀请制账号，接受或撤回各一次）、`access_grants`（账号权限历史，只追加，最新一行生效，撤销立即生效）、`audience_assessments`（模型可开放到的可见层级与通过切片，只追加）、`error_review_items` / `error_reviews`（大误差复盘队列与原因标记，只追加）、`drift_checks`（漂移检查，只追加）、`fva_reports`（研发后台预测对照报表，只追加）、`compliance_runs`（合规检查，只追加）、`audit_log`（访问、层级、复盘、合规动作审计，只追加）；`predictions.audience_slice`（可见切片键 `证券|时段|news/no_news`，发布时写入）；`model_deployments.slices` 的内容约定为 `{"keys": [...]}`；`alerts.kind` 增 `compliance`；`jobs.job_type` 增 `fva_daily`、`compliance_check`；只追加，不改现有字段与枚举含义；常规变更，按用户 2026-11-28 授权采用（OQ-74）；0.7.8：训练后台（迁移 0013；DP 3.01–3.07）——`model_evaluations`、`model_deployments` 由仅 schema 改为建表（`model_evaluations` 增 `target_id`、`created_at`）；新增 `model_review_events`（模型生命周期留痕，只追加）与 `training_dataset_diffs`（两版数据集逐行对比，只追加）；`predictions.shadow_of_prediction_id`（影子预测指向同一时点的线上预测）；`model_versions.param_summary`（参数对比页用的系数与分组偏移摘要）；只追加，不改现有字段与枚举含义；常规变更，按用户 2026-11-28 授权采用（OQ-72）；0.7.7：`data_sources.kind` 增 `user_submission`（用户补充信息条目的来源行 `src_user_submission`，`collection_items.source_id` 必填；DP 2.27）；只追加，不改现有字段与枚举含义；常规变更，按用户 2026-11-28 授权采用（OQ-71）；0.7.6：Phase 2 来源建表（迁移 0010；DP 2.19–2.21）——`macro_releases`、`insider_transactions`、`docket_entries`、`expectation_snapshots` 由仅 schema 改为建表，字段不变；新增 `milestone_candidates`（案卷 order/judgment/verdict 生成的里程碑候选，审核人确认后才写入 `event_milestones`，见 §3.4）；四张来源表只追加；只追加，不改现有字段与枚举含义；常规变更，按用户 2026-11-28 授权采用（OQ-67）；0.7.5：新公司接入审计表 `onboarding_audit`（只追加，迁移 0008；DP 2.09–2.10，AC-32"豁免写审计记录"）；`llm_calls.purpose` 增 `draft_profile`（接入第 2 步 LLM 起草公司档案）；`onboarding_requests.checklist` 各项可另带 `label`、`stage`、`detail`（结构化依据，例如档案草稿、门槛数值），`evidence` 仍是简短文字；`alerts.acknowledged_at`（确认时间，AC-36 留痕）；只追加，不改现有字段与枚举含义；常规变更，按用户 2026-11-28 授权采用（OQ-64）；0.7.4：`forecast_vs_actual`、`forecast_accuracy_rollups` 建表（迁移 0006，字段不变；DP 1.26）——两者为派生数据，结算后由程序重建，不回写预测；`forecast_vs_actual` 用表而非 SQL 物化视图，因为实际分钟路径来自 1 秒报价层（Parquet）；常规变更，按用户 2026-11-28 授权采用（OQ-57）；0.7.3：`model_versions` 建表（迁移 0004，字段不变；DP 1.14），`prediction_runs.model_version_id` / `baseline_model_version_id` 引用它；模型版本登记后内容不可改，只有 `status` 可变；属常规变更，按用户 2026-11-28 授权采用（OQ-48）；0.7.2：Phase 1 第 1 组（DP 1.03–1.06）——证据与事件实体建表（`source_documents`、`source_document_versions`、`event_evidence`、`events`、`event_security_links`、`event_milestones`、`event_analysis_versions`）；新增 `llm_calls`（§3.4b，LLM 调用留痕）；`source_document_versions` 明确 `missing_reason`、`simulated_available_at` 列（§1.1 已有语义）；已由用户 2026-11-26 确认（OQ-23）；0.7.1：实现 Phase 0 时的增量补丁——`securities.security_type` 增 `etf`、`index`，`primary_exchange` 增 `ARCX`（NYSE Arca，SPY）、`XCBO`（Cboe，^VIX），以容纳 D-31 参考品种与 SOXX；`predictions` 增 `scenarios`（§8.2 事件结果示例已使用）；已由用户 2026-11-26 确认（OQ-01）；0.7：用户补充信息 `user_submissions`（链接/文本/文件、类别建议、核验状态）与增量补充运行 `mode=supplement`、`trigger_type=user_supplement`；0.6：第 1 步信息采集可见——`collection_runs`、`collection_items`（每条采集项的渠道、类别、处置状态与四类时间，含被去重/排除/待核的）；第 2 步推理可追溯——`market_explanation` 每条陈述带引用、新增 `reasoning_trace`；0.5：每日固定预测时刻表 `forecast_schedules`（主评分点）、预测槽位字段、预测与实际对照视图 `forecast_vs_actual` 与滚动准确率 `forecast_accuracy_rollups`；0.4：补齐 PPT 蓝图缺口——公司行为、行业模板、宏观首发值、Form 4、法院案卷、期权快照占位、估值背景、历史类比规则、运行状态与有效期、事件结果结算规则、条件预测触发、`interval_width`/`trigger_rate` 指标；0.3：运营实体——一键流水线运行、新公司接入、数据源健康、告警；0.2：波动缩放阈值、`regular_60m_move`、BSS 参照模型、参考品种、LLM 提取评估、对外开放范围）
+**契约版本** `schema_version = "contract-1.0"` · 2026-11-30（1.0：Phase 5 中期预测（roadmap-0.3 §1.5；迁移 0016；DP 5.01）——`target_id` 增 `close_1d`、`close_5d`、`close_20d`（`prediction_targets` 新增三行，`target_definition_version = tdh-0.1`）；新增 `daily_bars`（日线：原始官方收盘价与当日除权除息因子，更正为新 `bar_version`，只追加）、`fundamental_snapshots`（SEC XBRL 时点事实，自申报当日结束起可用，重述为新行，只追加）、`valuation_snapshots`（时点估值，D-16 之前不写入，只追加）；`forecast_schedules` 新增版本 `sched-0.2` = `sched-0.1` + 16:30 中期槽位 `s1630_horizon`（`sched-0.1` 不变）；`data_sources` 增 `src_sec_companyfacts`；`jobs.job_type` 增 `horizon_publish`、`horizon_settle`；只追加，不改现有列与枚举含义；用户 2026-11-30 同意升 contract-1.0（OQ-75）。Phase 6、7 的表将以后续只追加的增量加入；0.7.9：分步开放、复盘、漂移与合规（迁移 0015；DP 3.10–3.13、3.15）——新增 `access_invitations`（邀请制账号，接受或撤回各一次）、`access_grants`（账号权限历史，只追加，最新一行生效，撤销立即生效）、`audience_assessments`（模型可开放到的可见层级与通过切片，只追加）、`error_review_items` / `error_reviews`（大误差复盘队列与原因标记，只追加）、`drift_checks`（漂移检查，只追加）、`fva_reports`（研发后台预测对照报表，只追加）、`compliance_runs`（合规检查，只追加）、`audit_log`（访问、层级、复盘、合规动作审计，只追加）；`predictions.audience_slice`（可见切片键 `证券|时段|news/no_news`，发布时写入）；`model_deployments.slices` 的内容约定为 `{"keys": [...]}`；`alerts.kind` 增 `compliance`；`jobs.job_type` 增 `fva_daily`、`compliance_check`；只追加，不改现有字段与枚举含义；常规变更，按用户 2026-11-28 授权采用（OQ-74）；0.7.8：训练后台（迁移 0013；DP 3.01–3.07）——`model_evaluations`、`model_deployments` 由仅 schema 改为建表（`model_evaluations` 增 `target_id`、`created_at`）；新增 `model_review_events`（模型生命周期留痕，只追加）与 `training_dataset_diffs`（两版数据集逐行对比，只追加）；`predictions.shadow_of_prediction_id`（影子预测指向同一时点的线上预测）；`model_versions.param_summary`（参数对比页用的系数与分组偏移摘要）；只追加，不改现有字段与枚举含义；常规变更，按用户 2026-11-28 授权采用（OQ-72）；0.7.7：`data_sources.kind` 增 `user_submission`（用户补充信息条目的来源行 `src_user_submission`，`collection_items.source_id` 必填；DP 2.27）；只追加，不改现有字段与枚举含义；常规变更，按用户 2026-11-28 授权采用（OQ-71）；0.7.6：Phase 2 来源建表（迁移 0010；DP 2.19–2.21）——`macro_releases`、`insider_transactions`、`docket_entries`、`expectation_snapshots` 由仅 schema 改为建表，字段不变；新增 `milestone_candidates`（案卷 order/judgment/verdict 生成的里程碑候选，审核人确认后才写入 `event_milestones`，见 §3.4）；四张来源表只追加；只追加，不改现有字段与枚举含义；常规变更，按用户 2026-11-28 授权采用（OQ-67）；0.7.5：新公司接入审计表 `onboarding_audit`（只追加，迁移 0008；DP 2.09–2.10，AC-32"豁免写审计记录"）；`llm_calls.purpose` 增 `draft_profile`（接入第 2 步 LLM 起草公司档案）；`onboarding_requests.checklist` 各项可另带 `label`、`stage`、`detail`（结构化依据，例如档案草稿、门槛数值），`evidence` 仍是简短文字；`alerts.acknowledged_at`（确认时间，AC-36 留痕）；只追加，不改现有字段与枚举含义；常规变更，按用户 2026-11-28 授权采用（OQ-64）；0.7.4：`forecast_vs_actual`、`forecast_accuracy_rollups` 建表（迁移 0006，字段不变；DP 1.26）——两者为派生数据，结算后由程序重建，不回写预测；`forecast_vs_actual` 用表而非 SQL 物化视图，因为实际分钟路径来自 1 秒报价层（Parquet）；常规变更，按用户 2026-11-28 授权采用（OQ-57）；0.7.3：`model_versions` 建表（迁移 0004，字段不变；DP 1.14），`prediction_runs.model_version_id` / `baseline_model_version_id` 引用它；模型版本登记后内容不可改，只有 `status` 可变；属常规变更，按用户 2026-11-28 授权采用（OQ-48）；0.7.2：Phase 1 第 1 组（DP 1.03–1.06）——证据与事件实体建表（`source_documents`、`source_document_versions`、`event_evidence`、`events`、`event_security_links`、`event_milestones`、`event_analysis_versions`）；新增 `llm_calls`（§3.4b，LLM 调用留痕）；`source_document_versions` 明确 `missing_reason`、`simulated_available_at` 列（§1.1 已有语义）；已由用户 2026-11-26 确认（OQ-23）；0.7.1：实现 Phase 0 时的增量补丁——`securities.security_type` 增 `etf`、`index`，`primary_exchange` 增 `ARCX`（NYSE Arca，SPY）、`XCBO`（Cboe，^VIX），以容纳 D-31 参考品种与 SOXX；`predictions` 增 `scenarios`（§8.2 事件结果示例已使用）；已由用户 2026-11-26 确认（OQ-01）；0.7：用户补充信息 `user_submissions`（链接/文本/文件、类别建议、核验状态）与增量补充运行 `mode=supplement`、`trigger_type=user_supplement`；0.6：第 1 步信息采集可见——`collection_runs`、`collection_items`（每条采集项的渠道、类别、处置状态与四类时间，含被去重/排除/待核的）；第 2 步推理可追溯——`market_explanation` 每条陈述带引用、新增 `reasoning_trace`；0.5：每日固定预测时刻表 `forecast_schedules`（主评分点）、预测槽位字段、预测与实际对照视图 `forecast_vs_actual` 与滚动准确率 `forecast_accuracy_rollups`；0.4：补齐 PPT 蓝图缺口——公司行为、行业模板、宏观首发值、Form 4、法院案卷、期权快照占位、估值背景、历史类比规则、运行状态与有效期、事件结果结算规则、条件预测触发、`interval_width`/`trigger_rate` 指标；0.3：运营实体——一键流水线运行、新公司接入、数据源健康、告警；0.2：波动缩放阈值、`regular_60m_move`、BSS 参照模型、参考品种、LLM 提取评估、对外开放范围）
 **适用**：Supabase Postgres（表）、Python worker（pydantic 模型）、Next.js（生成的 TS 类型）、原型 `prototype/data.js`（字段名一致）。
 **单一事实来源**：实现时把本文表格落成 `packages/contracts/schemas/*.schema.json`，再生成 SQL 迁移、pydantic、TS。
 
@@ -220,6 +220,10 @@ UQ `(security_id, quote_ts, price_type, vendor_source_id)`。迟到报价（`rec
 
 **`market_bars_1m`**：`(security_id, bar_start) PK`、`open/high/low/close numeric`、`volume bigint`、`vwap`、`trade_count`、`session_type`、`bar_version int`（更正追加）。
 
+### 3.3a 日线（1.0；DP 5.02）
+
+**`daily_bars`**（只追加）：`(security_id, session_date, bar_version) PK`、`open? / high? / low?`、`close`（原始官方收盘价，不复权）、`official_close_ts`、`volume?`、`split_ratio`（当日除权的新股 / 旧股，默认 1）、`dividend_cash`（当日除息每股现金，默认 0）、`source_id`、`received_at`、`available_at`（≥ `received_at` ≥ `official_close_ts`）。复权序列在读取时按 as_of 已可得的版本计算：总收益指数 `(close_t × split_ratio_t + dividend_cash_t) / close_{t-1}` 连乘；同一交易日的更正为新 `bar_version`，读取取 as_of 前可得的最新版本。
+
 ### 3.4 预期与事件
 
 **`expectation_snapshots`**：`exp_id PK`、`company_id`、`metric`（如 `revenue`, `eps_non_gaap`, `gross_margin_pct`）、`fiscal_period`（`FY2027Q3`）、`value numeric?`、`range_low/high?`、`unit`（`USD`, `pct`, `USD_per_share`）、`accounting_basis ∈ {gaap, non_gaap, company_defined}`、`expectation_type ∈ {company_guidance, analyst_consensus, other_public}`、`snapshot_as_of`、`snapshot_precision`、`available_at`、`source_id`、`revision_of_exp_id?`（预期修正链：同一 metric/fiscal_period 的新快照指向上一版，用于"预期修正"特征）。
@@ -276,6 +280,11 @@ UQ `(security_id, quote_ts, price_type, vendor_source_id)`。迟到报价（`rec
 | rule_version / model_versions | text / jsonb | 含 LLM provider/model/prompt_version |
 | prediction_readiness | jsonb | 见 §3.5 |
 | supersedes_analysis_id | text? | |
+
+### 3.4c 时点基本面与估值（1.0；DP 5.03）
+
+- **`fundamental_snapshots`**（只追加）：`fundamental_id PK`（`fun_…`）、`security_id`、`metric`（`revenue_q`、`revenue_fy`、`gross_profit_q`…；`config/horizon.yaml` fundamentals）、`fiscal_period`（报告期本身：`q|起|止` 或 `fy|起|止`；companyfacts 的 fy / fp 描述的是申报而不是报告期）、`period_end`、`value`、`unit`、`form?`、`accession?`、`source_id`、`filed_at`（申报日 00:00 ET）、`available_at`（申报日 23:59 ET：只知道日期时按当日结束可用）、`restates_fundamental_id?`（同一报告期较晚申报的不同数值）。`(security_id, metric, fiscal_period, accession)` 唯一。
+- **`valuation_snapshots`**（只追加）：`valuation_id PK`（`val_…`）、`security_id`、`metric`、`value`、`as_of_date`、`source_id`、`received_at`、`available_at`。D-16 之前没有来源、不写入；中期特征 hz-0.1 不使用估值。
 
 ### 3.4b LLM 调用留痕（0.7.2）
 
@@ -353,7 +362,7 @@ UQ `(security_id, quote_ts, price_type, vendor_source_id)`。迟到报价（`rec
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | target_row_id **PK** | text | `tgt_regular_60m_v1` |
-| target_id | enum | `regular_60m`, `regular_60m_move`, `regular_to_close`, `next_regular_session`, `overnight_gap`, `event_outcome` |
+| target_id | enum | `regular_60m`, `regular_60m_move`, `regular_to_close`, `next_regular_session`, `overnight_gap`, `event_outcome`；1.0 增 `close_1d`, `close_5d`, `close_20d`（§3.7c） |
 | target_definition_version | text | `td-0.2` |
 | track | enum | `stock_reaction`, `event_outcome`, `conditional_scenario` |
 | classes | text[] | 股价：`["outperform","flat","underperform"]`；事件：例 `["closing_confirmed","termination_confirmed","no_confirmation"]` |
@@ -496,6 +505,20 @@ UQ `(security_id, quote_ts, price_type, vendor_source_id)`。迟到报价（`rec
 
 规则：对照数据**只读**，不得回写或修改任何已发布预测；它们进入训练只通过下一版 `training_dataset_versions`（D-22 每周检查、D-19 切分），见 MP §7.1。
 
+### 3.7c 中期目标（1.0；roadmap-0.3 §1；DP 5.04–5.08）
+
+| target_id | 窗口 | 类别 / 输出 |
+|---|---|---|
+| `close_1d` | 发布后的第一个官方收盘 → 再下一个官方收盘 | 跑赢 / 持平 / 跑输（阈值 = 0.25 × σ̂ₕ） |
+| `close_5d` | 同上起点 → 第 5 个官方收盘 | 同上 + `interval`（p10 / p50 / p90 相对 pp = 校准乘数 × σ̂ₕ） |
+| `close_20d` | 同上起点 → 第 20 个官方收盘 | 同上；只在内部展示，不进入买卖信号（roadmap §0A.5） |
+
+- 相对表现 = 个股总收益 − 同行篮子（D-08 权重）加权总收益，均按官方收盘价与 `daily_bars` 当日因子计算；窗口内的拆股、分红不会被当作价格跳变。`window_rule = {start: first_official_close_after_publish, settle_price: official_close, sessions, interval}`。
+- σ̂ₕ（`sigma-h-0.1`）：同一证券、同一期限、已在 as_of 前结束的窗口相对收益的零均值 EWMA（半衰期 60 个交易日，至少 40 个）；锁定在 `locked.sigma_model_version / sigma_hat_pp / threshold_*`。
+- 发布：`sched-0.2` 的 16:30 槽位 `s1630_horizon`（`sampling_rule = schedule_slot`，主评分），输入只用当时可得的日线、基本面与事件；未批准模型的预测为 `internal_shadow`；没有任何模型的目标不写行。只有 `config/horizon.yaml enabled = true`（默认 false，由人打开）时才排程。
+- 结算：起止官方收盘价写成 `reference_quotes`（`price_type = official_close`，`adjustment_basis = raw_official_close`）；缺个股价 → `unsettleable/no_sync_end_quote`，缺篮子成分价 → `unsettleable/benchmark_unavailable`（超过 24 小时宽限才判定，之前为未到期）。
+- 评估（`horizon-0.1`）：主评分只用不重叠窗口（每 k 个交易日一个），按自然月整块 bootstrap；留出 ≥ 504 个交易日、影子 ≥ 63 个已结算交易日、独立窗口 ≥ 30（不足为 `inconclusive`），Brier 配对差 CI 上界 < 0、BSS（对 `class_frequency`）CI 下界 > 0、覆盖率下降 ≤ 10pp、关键分组退化 ≤ 0.005。
+
 ### 3.7b 研发后台预测对照、复盘与漂移（0.7.9；MP §7.1 ②–⑤，D-44；DP 3.11、3.12、3.15）
 
 - **`fva_reports`**（只追加）：`report_id PK`（`fvr_…`）、`target_id`、`as_of`、`config_version`（`fvr-0.1`）、`window_sessions`（60）、`model_version_ids`、`groups jsonb {all, slot, security, regime: [{key, n_settled, n_sessions, enough, hit_rate, brier, bss_class_frequency, coverage_p80, coverage_p90, mean_width_pp, residual, residual_ci95, residual_kind, calibration_gap, flags}]}`、`calibration_by_slot jsonb[] {slot, n, bins [{p_low, p_high, n, mean_forecast, observed}], gap, enough}`、`flags jsonb[] {dim, key, kind ∈ {calibration_gap, residual_bias}, …}`、`created_at`。只用主评分（时刻表）预测；残差：方向 = 预测类概率 − 命中（> 0 为过度自信），波动 = |实际| − p50；分组 < 30 条只报数量、不标记。
@@ -523,7 +546,7 @@ UQ `(security_id, quote_ts, price_type, vendor_source_id)`。迟到报价（`rec
 
 ### 3.9 任务队列
 
-**`jobs`**：`job_id PK`、`job_type ∈ {ingest_doc, analyze_event, build_snapshot, run_forecast, settle_due, replay_day, build_dataset, train, evaluate, shadow_score, pipeline_step, onboarding_step, source_healthcheck}`、`pipeline_run_id?`、`onboarding_id?`、`payload jsonb`、`idempotency_key UQ`、`status ∈ {queued, running, succeeded, failed, retry_wait, dead}`、`attempts`、`max_attempts=5`、`run_after`（指数退避 2^n × 15s）、`locked_by`、`locked_at`、`last_error`。消费：`SELECT … FOR UPDATE SKIP LOCKED`；锁超时 5 分钟回收。
+**`jobs`**：`job_id PK`、`job_type ∈ {ingest_doc, analyze_event, build_snapshot, run_forecast, settle_due, replay_day, build_dataset, train, evaluate, shadow_score, pipeline_step, onboarding_step, source_healthcheck, fva_daily, compliance_check, horizon_publish, horizon_settle}`（0.7.9 增 `fva_daily`、`compliance_check`；1.0 增 `horizon_publish`、`horizon_settle`）、`pipeline_run_id?`、`onboarding_id?`、`payload jsonb`、`idempotency_key UQ`、`status ∈ {queued, running, succeeded, failed, retry_wait, dead}`、`attempts`、`max_attempts=5`、`run_after`（指数退避 2^n × 15s）、`locked_by`、`locked_at`、`last_error`。消费：`SELECT … FOR UPDATE SKIP LOCKED`；锁超时 5 分钟回收。
 
 ### 3.10 运营：一键流水线、新公司接入、数据源健康、告警
 

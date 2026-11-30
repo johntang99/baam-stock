@@ -37,7 +37,7 @@ import type { SubmissionInput } from "../submissions.ts";
 
 import { snapshotExpired } from "../validity.ts";
 import type { Validity } from "../validity.ts";
-import { DataError } from "./types.ts";
+import { DataError, HORIZON_ROWS } from "./types.ts";
 import type {
   CandidateDecision,
   DataSource,
@@ -131,6 +131,8 @@ export function supabaseSource(db: SupabaseClient): DataSource {
       if (f.security_id) q = q.eq("security_id", f.security_id);
       if (f.status) q = q.eq("status", f.status);
       if (f.target_id) q = q.in("target_row_id", await targetRows(f.target_id));
+      if (f.horizon === "mid") q = q.in("target_row_id", HORIZON_ROWS);
+      if (f.horizon === "short") q = q.not("target_row_id", "in", `(${HORIZON_ROWS.join(",")})`);
       return rows<Predictions>(await q);
     },
     async prediction(id: string) {

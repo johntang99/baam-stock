@@ -119,6 +119,25 @@ def enqueue_back_office(conn: Conn, session_date: date) -> list[tuple[str, bool]
     return out
 
 
+def enqueue_horizon(conn: Conn, session_date: date, security_ids: list[str]) -> list[tuple[str, bool]]:
+    """DP 5.08: the 16:30 horizon slot and the day's horizon settlement — ONLY when config/horizon.yaml `enabled` is
+    true (default false; a person turns it on, nothing here does)."""
+    if not load("horizon")["enabled"]:
+        return []
+    s = get_calendar().session(session_date)
+    if s.close_at is None:
+        return []
+    out = []
+    for sec in security_ids:
+        at = s.close_at + timedelta(minutes=int(load("jobs")["horizon_publish"]["after_close_min"]))
+        out.append(enqueue(conn, "horizon_publish", {"security_id": sec, "session_date": session_date.isoformat()},
+                           f"horizon_publish|{sec}|{session_date.isoformat()}", at))  # fmt: skip
+    at = s.close_at + timedelta(minutes=int(load("jobs")["horizon_settle"]["after_close_min"]))
+    out.append(enqueue(conn, "horizon_settle", {"session_date": session_date.isoformat()},
+                       f"horizon_settle|{session_date.isoformat()}", at))  # fmt: skip
+    return out
+
+
 def enqueue_event_snapshot(conn: Conn, security_id: str, event_id: str, as_of: datetime) -> tuple[str, bool]:
     t = ensure_utc(as_of, "as_of").floor("1s").to_pydatetime()
     return enqueue(

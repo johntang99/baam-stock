@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 import pandas as pd
@@ -425,7 +425,36 @@ def make_handlers(ctx: LiveContext) -> dict[str, Callable[[Conn, Job, datetime],
         r = run_checks(conn, now)
         ctx.log.append({"job": "compliance_check", "status": r.status, "n_findings": len(r.findings)})
 
+    def horizon_publish(conn: Conn, job: Job, now: datetime) -> None:
+        """DP 5.08: one security's 16:30 horizon forecasts (refuses to run while horizon.enabled is false)."""
+        from sr.config import load
+        from sr.horizon.forecast import publish_session
+
+        if not load("horizon")["enabled"]:
+            ctx.log.append({"job": "horizon_publish", "skipped": "horizon.enabled is false"})
+            return
+        p = job.payload
+        r = publish_session(conn, p["security_id"], date.fromisoformat(p["session_date"]))
+        ctx.log.append(
+            {"job": "horizon_publish", "predictions": r.prediction_ids, "shadow": r.shadow_prediction_ids}
+        )
+
+    def horizon_settle(conn: Conn, job: Job, now: datetime) -> None:
+        """DP 5.08: settle every horizon forecast whose window has ended (append-only; not_due ones wait)."""
+        from sr.horizon.settle import HORIZON_ROWS
+        from sr.horizon.settle import settle as settle_h
+
+        rows = conn.execute(
+            """select prediction_id from predictions where target_row_id = any(%s) and status = 'published'
+                  and target_end_at <= %s order by prediction_id""",
+            (list(HORIZON_ROWS), now),
+        ).fetchall()
+        res = [settle_h(conn, r["prediction_id"], now).status for r in rows]
+        ctx.log.append({"job": "horizon_settle", "n": len(res), "settled": res.count("settled")})
+
     return {
+        "horizon_publish": horizon_publish,
+        "horizon_settle": horizon_settle,
         "fva_daily": fva_daily,
         "compliance_check": compliance_check,
         "train": train,

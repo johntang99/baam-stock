@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/fundamental_snapshots.schema.json",
+  "title": "fundamental_snapshots",
+  "description": "DC §3.4c (contract-1.0); point-in-time filing facts (SEC XBRL companyfacts), available from the filing; restatements are new rows (DP 5.03)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "fundamental_id": {
+      "type": "string",
+      "pattern": "^fun_"
+    },
+    "security_id": {
+      "type": "string"
+    },
+    "metric": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "fiscal_period": {
+      "type": "string"
+    },
+    "period_end": {
+      "$ref": "common.schema.json#/$defs/date"
+    },
+    "value": {
+      "type": "number"
+    },
+    "unit": {
+      "type": "string"
+    },
+    "form": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "accession": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "source_id": {
+      "type": "string"
+    },
+    "filed_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "available_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "restates_fundamental_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "fundamental_id",
+    "security_id",
+    "metric",
+    "fiscal_period",
+    "period_end",
+    "value",
+    "unit",
+    "source_id",
+    "filed_at",
+    "available_at"
+  ],
+  "additionalProperties": false
+}

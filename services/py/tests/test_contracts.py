@@ -48,7 +48,7 @@ def examples() -> list[Path]:
 
 # ---------------- schemas & examples ----------------
 def test_schema_version_is_current() -> None:
-    assert SV == "contract-0.7.9"
+    assert SV == "contract-1.0"
     import sr
 
     assert sr.SCHEMA_VERSION == SV
@@ -58,8 +58,8 @@ def test_all_schemas_are_valid_draft_2020_12() -> None:
     for s in ALL.values():
         Draft202012Validator.check_schema(s)
     assert (
-        len(ENTITIES) == 62 and len(TABLED) == 60
-    )  # 0.7.3: + model_versions; 0.7.4: + forecast_vs_actual, forecast_accuracy_rollups; 0.7.5: + onboarding_audit; 0.7.6: + macro_releases, insider_transactions, docket_entries, expectation_snapshots, milestone_candidates; 0.7.8: + model_evaluations, model_deployments (tabled), model_review_events, training_dataset_diffs; 0.7.9: + access_invitations, access_grants, audience_assessments, error_review_items, error_reviews, drift_checks, fva_reports, compliance_runs, audit_log
+        len(ENTITIES) == 65 and len(TABLED) == 63
+    )  # 0.7.3: + model_versions; 0.7.4: + forecast_vs_actual, forecast_accuracy_rollups; 0.7.5: + onboarding_audit; 0.7.6: + macro_releases, insider_transactions, docket_entries, expectation_snapshots, milestone_candidates; 0.7.8: + model_evaluations, model_deployments (tabled), model_review_events, training_dataset_diffs; 0.7.9: + access_invitations, access_grants, audience_assessments, error_review_items, error_reviews, drift_checks, fva_reports, compliance_runs, audit_log; 1.0: + daily_bars, fundamental_snapshots, valuation_snapshots
 
 
 @pytest.mark.parametrize("path", examples(), ids=lambda p: p.name)

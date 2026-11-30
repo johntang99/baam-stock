@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/valuation_snapshots.schema.json",
+  "title": "valuation_snapshots",
+  "description": "DC §3.4c (contract-1.0); point-in-time valuation values; no source until D-16 (DP 5.03)",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "valuation_id": {
+      "type": "string",
+      "pattern": "^val_"
+    },
+    "security_id": {
+      "type": "string"
+    },
+    "metric": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "value": {
+      "type": "number"
+    },
+    "as_of_date": {
+      "$ref": "common.schema.json#/$defs/date"
+    },
+    "source_id": {
+      "type": "string"
+    },
+    "received_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "available_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "valuation_id",
+    "security_id",
+    "metric",
+    "value",
+    "as_of_date",
+    "source_id",
+    "received_at",
+    "available_at"
+  ],
+  "additionalProperties": false
+}

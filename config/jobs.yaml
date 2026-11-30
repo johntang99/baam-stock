@@ -17,3 +17,7 @@ fva_daily:                   # DP 3.11/3.12/3.15: review queue, drift checks (+ 
   after_close_min: 110       # after shadow_score
 compliance_check:            # DP 3.13: restricted content and display licences
   after_close_min: 120
+horizon_publish:             # DP 5.08: the 16:30 horizon slot (only queued when config/horizon.yaml enabled: true)
+  after_close_min: 30
+horizon_settle:              # DP 5.08: settle horizon windows whose last close has a daily bar
+  after_close_min: 45

@@ -6,7 +6,7 @@
   "$defs": {
     "schema_version": {
       "type": "string",
-      "const": "contract-0.7.9"
+      "const": "contract-1.0"
     },
     "timestamp": {
       "type": "string",
@@ -76,7 +76,10 @@
         "regular_to_close",
         "next_regular_session",
         "overnight_gap",
-        "event_outcome"
+        "event_outcome",
+        "close_1d",
+        "close_5d",
+        "close_20d"
       ]
     },
     "coverage_tier": {

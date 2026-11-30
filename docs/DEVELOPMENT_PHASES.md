@@ -267,6 +267,34 @@ uv run pytest services/py/tests -q -k "replay or settle or train"
 
 ---
 
+## Phase 5 · 中期预测（roadmap-0.3 §1；contract-1.0）
+
+**目标**：在短线框架之外，增加 `close_1d` / `close_5d` / `close_20d` 相对同行篮子的预测（按官方收盘价）。**编码在第 1 个月完成**（roadmap §0A）；**开启使用**仍按 roadmap §1.2 的门槛：Phase 3 完成、至少一个短线目标 `live` 且连续 60 个交易日无回滚、日线 ≥ 10 年且公司行为完整，再加本阶段的评分门槛（留出 ≥ 2 年、影子 ≥ 3 个月）。定时发布在开关 `config/horizon.yaml enabled` 之后，默认关闭，只能由人打开。
+
+| 工作项 | 预期文件 |
+|---|---|
+| P5-1 contract-1.0：新 `target_id`、`daily_bars`、`fundamental_snapshots`、`valuation_snapshots`、`sched-0.2`、任务类型 | `supabase/migrations/0016_horizon.sql`、`config/horizon.yaml` |
+| P5-2 日线：`DailyBarSource`、合成源、只追加入库与更正、时点读取、总收益指数 | `sr/horizon/bars.py` |
+| P5-3 时点基本面（SEC XBRL companyfacts）与估值（D-16 前不写入） | `sr/horizon/fundamentals.py` |
+| P5-4 窗口、相对收益、σ̂ₕ 与类别 | `sr/horizon/labels.py` |
+| P5-5 特征 hz-0.1 与数据集（时间切分、按期限的禁区、不重叠主评分行） | `sr/horizon/{features,dataset}.py` |
+| P5-6 训练（多项 logit + 校准 + 区间乘数） | `sr/horizon/train.py` |
+| P5-7 评估与门槛 `horizon-0.1`（不重叠窗口、按月分块 bootstrap、独立样本计数） | `sr/horizon/evaluate.py`、`config/gates/horizon-0.1.yaml` |
+| P5-8 16:30 发布、影子、按官方收盘价结算、任务与 CLI（开关默认关闭） | `sr/horizon/{forecast,settle}.py`、`sr/jobs/*`、`sr/cli.py` |
+| P5-9 预测页"短线 / 中期"切换 | `apps/web/app/(market)/predictions/**` |
+
+**验收标准**
+
+- AC-62 窗口：16:30 发布的预测从下一个官方收盘起算，第 k 个官方收盘结束；节假日与半日市按日历；σ̂ₕ 读取 as_of 之后结束的窗口即报错。
+- AC-63 日线与公司行为：窗口内的 2 拆 1 结算结果与无拆股时一致（不当作下跌）；原始收盘价保留；更正为新版本，按 as_of 读到当时的版本。
+- AC-64 基本面时点：申报当日 16:30 的预测看不到当天申报的数字，次日起可见；后续申报的不同数值作为重述新行，同值的比较期数字不重复入库。
+- AC-65 数据集与评估：留出正好 504 个交易日；各切分之间有 k + 1 个交易日禁区；主评分只用不重叠窗口；按自然月分块 bootstrap。
+- AC-66 门槛：留出 < 504 → `holdout_sessions_lt_504`；影子 < 63 个交易日 → 不能提交审批（数据库函数拒绝）；独立窗口 < 30 → `inconclusive`（`close_20d` 只在内部展示）；BSS CI 下界不大于 0 → 不通过。
+- AC-67 开关：`horizon.enabled` 默认关闭；关闭时不排程、任务与命令拒绝发布；没有任何自动打开的逻辑；未批准模型的预测只在内部显示。
+- AC-68 端到端（合成 ≥ 10 年日线）：数据集 → 训练 → 留出评估（门槛通过）→ 16:30 发布 → 影子 → 结算（窗口内拆股）全部跑通；已发布预测与结算不可修改。
+
+---
+
 ## Phase 4+ · 后续阶段
 
 - AC-24 `regular_to_close`、`next_regular_session` 独立标签、训练与评估，达标后逐项开放；`overnight_gap` 可选目标并标注"跳空非可执行收益"。
@@ -390,6 +418,21 @@ uv run pytest services/py/tests -q -k "replay or settle or train"
 | 3.13 | 审计日志与合规检查（受限内容、授权展示） | T7 | 2 | 2.07 |
 | 3.15 | 研发后台"预测对照"：分组准确率、校准、残差、复盘队列、漂移触发 | T4/T5 | 3 | 1.26, 3.04 |
 | 3.14 | Phase 3 验收（AC-19～AC-22、AC-28 P3 扩展、AC-31、AC-33、AC-55） | — | 1 | 全部 |
+
+### Phase 5（roadmap-0.3 快速路线，第 1 个月编码）
+
+| ID | 任务 | 线 | 人日 | 依赖 |
+|---|---|---|---|---|
+| 5.01 | contract-1.0（只追加）：目标、日线、基本面、估值、sched-0.2 | T1 | 1 | 3.14 |
+| 5.02 | 日线源接口、合成源、入库与更正、时点读取、总收益指数 | T1 | 2 | 5.01 |
+| 5.03 | SEC XBRL 时点基本面、估值接口 | T1 | 2 | 5.01 |
+| 5.04 | 窗口、相对收益、σ̂ₕ 与类别 | T4 | 1.5 | 5.02 |
+| 5.05 | 特征 hz-0.1 与数据集 | T4 | 2 | 5.03, 5.04 |
+| 5.06 | 训练 | T4 | 1.5 | 5.05 |
+| 5.07 | 评估与门槛 horizon-0.1 | T4 | 2 | 5.06 |
+| 5.08 | 发布、影子、结算、任务与 CLI（开关默认关闭） | T3/T4 | 2.5 | 5.07 |
+| 5.09 | 预测页"短线 / 中期" | T5 | 1 | 5.08 |
+| 5.10 | Phase 5 验收（编码部分，AC-62～AC-68） | — | 0.5 | 全部 |
 
 **合计**：Phase 0～3 约 26 + 76.5 + 90.5 + 48.5 = **241.5 人日**（0.3 版约 183；0.4 加 PPT 蓝图缺口约 28；0.5 加时刻表与预测—实际对照约 12；0.6 加采集与推理可见约 9；0.7 加用户补充信息与增量补充运行约 9.5）。Phase 4 的期权与其他目标另行估算。
 

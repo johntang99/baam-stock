@@ -1,0 +1,66 @@
+# Phase 5 · mid-horizon forecasts (roadmap-0.3 §1; DP 5.01-5.09; contract-1.0; OQ-75). Relative to the security's
+# peer basket (D-08), on official closes. Everything that runs on its own is behind `enabled` (default off, roadmap
+# §0A.1: gates control switching on, not coding); research commands (dataset, train, evaluate) work regardless.
+version: horizon-0.1
+enabled: false                     # schedules and publishes the 16:30 horizon slot; turned on by a person only
+target_definition_version: tdh-0.1
+invalid_rules_version: inv-0.1
+targets:                           # -> prediction_targets rows (seed)
+  - target_row_id: tgt_close_1d_v1
+    target_id: close_1d
+    sessions: 1
+    output_kind: class_probs
+    interval: false
+  - target_row_id: tgt_close_5d_v1
+    target_id: close_5d
+    sessions: 5
+    output_kind: class_probs
+    interval: true                 # + expected relative-move quantiles (p10/p50/p90), roadmap §1.1
+  - target_row_id: tgt_close_20d_v1
+    target_id: close_20d
+    sessions: 20
+    output_kind: class_probs
+    interval: true
+signal_targets: [close_1d, close_5d]   # roadmap §0A.5: close_20d never feeds signals (internal only)
+classes: [outperform, flat, underperform]
+threshold: {type: vol_scaled, k: 0.25, sigma_model: sigma-h-0.1, on_missing_sigma: abstain}   # D-09 structure
+window:
+  start: first_official_close_after_publish    # an order after the 16:30 publication can trade the next close
+  settle_price: official_close
+  bars_available_after_close_min: 15            # synthetic / default vendor delay of the daily bar
+  settle_grace_hours: 24                        # a missing bar after this is unsettleable (before: not_due)
+sigma:                             # sigma-h-0.1: EWMA (zero mean) of realised k-session relative returns, ended by as_of
+  sigma_model_version: sigma-h-0.1
+  lookback_sessions: 250
+  half_life_sessions: 60
+  min_obs: 40
+schedule:                          # -> forecast_schedules sched-0.2 = sched-0.1 + the horizon slot (sched-0.1 unchanged)
+  schedule_id: sched_us_regular_v2
+  schedule_version: sched-0.2
+  effective_from: "2027-01-04"     # roadmap §0A.2 month 2 (the live clocks); only used once `enabled` is turned on
+  extra_slots:
+    - {slot_id: s1630_horizon, time_et: "16:30", kind: post_close_outlook, target_ids: [close_1d, close_5d, close_20d], start_rule: "first_official_close_after_publish (contract-1.0)"}
+features:                          # hz-0.1: all from data available by the forecast time
+  feature_set_version: hz-0.1
+  names: [rel_mom_1d, rel_mom_5d, rel_mom_20d, rel_mom_60d, rel_vol_20d, own_vol_20d, basket_mom_20d,
+          dist_high_60d, revenue_yoy, gross_margin_chg_yoy, days_since_filing, event_count_5d]
+  valuation: false                 # valuation_snapshots stay out of the features until a licensed source exists (D-16)
+fundamentals:
+  metrics: {revenue: [Revenues, RevenueFromContractWithCustomerExcludingAssessedTax, SalesRevenueNet], gross_profit: [GrossProfit]}
+  forms: [10-Q, 10-K]
+  available_time_et: "23:59"       # companyfacts gives the filing DATE only: usable from the end of that day (conservative)
+model:
+  family: market_logit
+  C: 0.5
+  max_iter: 2000
+  interval_quantiles: {p10: 0.10, p50: 0.50, p90: 0.90}
+dataset:
+  label_version: lbl-h-0.1
+  holdout_sessions: 504            # >= 2 years (roadmap §0A.3)
+  validation_sessions: 126
+  calibration_sessions: 126
+  min_train_sessions: 250
+  embargo: horizon                 # embargo = the target's sessions + 1 between splits (overlapping windows)
+eval:
+  block: month                     # session-block bootstrap by calendar month (roadmap §1.4)
+  primary: non_overlapping         # primary score: one window every `sessions` sessions (fixed phase per dataset)

@@ -36,7 +36,7 @@ import { ack, buildOps, requeue } from "./fixture-ops.ts";
 import type { OpsStore } from "./fixture-ops.ts";
 import type { OnbStore } from "./fixture-onboarding.ts";
 import { displayStates, snapshotExpired } from "../validity.ts";
-import { DataError, ROLE_RANK, STEP_LABELS } from "./types.ts";
+import { DataError, HORIZON_ROWS, ROLE_RANK, STEP_LABELS } from "./types.ts";
 import type {
   CandidateRow,
   CollectionView,
@@ -183,6 +183,35 @@ function build(): Store {
     valid_until: "2026-12-01T15:10:02.000Z",
   } as Predictions);
   predictions.push(pevent);
+  // DP 5.09 · mid-horizon forecasts at the 16:30 slot (sched-0.2), SYNTHETIC: the models are not approved, so they are
+  // internal ("模型验证中"); the window starts at the next official close
+  for (const [t, end, probs] of [
+    ["close_1d", "2026-12-03T21:00:00.000Z", { outperform: 0.41, flat: 0.22, underperform: 0.37 }],
+    ["close_5d", "2026-12-09T21:00:00.000Z", { outperform: 0.46, flat: 0.19, underperform: 0.35 }],
+  ] as const) {
+    predictions.push({
+      ...p60,
+      prediction_id: `pred_nvda_20261201_1630_${t}`,
+      run_id: `run_nvda_20261201_1630_${t}`,
+      target_row_id: `tgt_${t}_v1`,
+      status: "published",
+      display_tier: "internal_shadow",
+      is_primary: true,
+      sampling_rule: "schedule_slot",
+      schedule_slot_id: "s1630_horizon",
+      schedule_version: "sched-0.2",
+      scheduled_for: "2026-12-01T21:30:00.000Z",
+      published_at: "2026-12-01T21:30:00.000Z",
+      valid_until: "2026-12-02T21:00:00.000Z",
+      target_end_at: end,
+      t0_quote_id: null,
+      t0_benchmark_quote_ids: [],
+      probabilities: { ...probs },
+      predicted_class: "outperform",
+      interval: t === "close_5d" ? { unit: "relative_pp", method: "sigma_h_multipliers", quantiles: { p10: -4.1, p50: 0.2, p90: 4.4 } } : null,
+      supersedes_prediction_id: null,
+    } as Predictions);
+  }
   const deal = dealFixture();
   const lit = caseFixture();
   const collections = new Map(PILOT.map((p) => [`sec_${p.ticker.toLowerCase()}`, collectionFixture(p.ticker, p.ticker === "NVDA" ? 540 : 36)]));
@@ -379,6 +408,7 @@ export function fixtureSource(now: () => number = Date.now, clock: string = FIXT
       return s.predictions
         .filter((p) => !f.security_id || p.security_id === f.security_id)
         .filter((p) => !f.target_id || p.target_row_id === `tgt_${f.target_id}_v1`)
+        .filter((p) => !f.horizon || (f.horizon === "mid") === HORIZON_ROWS.includes(p.target_row_id))
         .filter((p) => !f.status || p.status === f.status)
         .slice(0, f.limit ?? 100);
     },

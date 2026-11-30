@@ -20,7 +20,7 @@ import { LIVE, SHADOW_READY } from "./fixture-admin.ts";
 import { DataError, ROLE_RANK } from "./types.ts";
 import type { Viewer } from "./types.ts";
 
-const SV = "contract-0.7.9" as const;
+const SV = "contract-1.0" as const;
 const AS_OF = "2026-12-09T23:00:00.000Z";
 export const RECAL = "mdl_fx_regular_60m_recal_v1";
 export const SLICE_OK = ["sec_nvda|midday|no_news", "sec_nvda|late|no_news"];

@@ -1,0 +1,21 @@
+# Mid-horizon gate (roadmap-0.3 §1.2, §1.4, §0A.3; D-21 structure; DP 5.07; AC-65, AC-66; OQ-75). Same conditions as
+# gate-0.1 on NON-OVERLAPPING windows, plus the horizon's own sample rules. Passing only allows a researcher to
+# submit; a reviewer approves by hand. Entering use additionally needs a short-horizon model live for 60 sessions
+# without rollback (roadmap §1.2) — checked by people at the month-4 review, not here.
+gate_config_version: horizon-0.1
+default:
+  holdout_sessions_min: 504                    # >= 2 years of holdout sessions
+  shadow_sessions_min: 63                      # >= 3 months of settled shadow sessions
+  min_independent_windows: 30                  # non-overlapping windows on the common rows; fewer -> inconclusive
+  brier_paired_improvement_ci_upper_lt: 0.0
+  bss_vs_class_frequency_ci_lower_gt: 0.0      # roadmap: BSS > 0 and its CI lower bound > 0
+  max_coverage_drop_pp: 10
+  max_key_group_degradation_brier: 0.005
+  key_groups: [security]
+  key_group_min_rows: 30
+approval:
+  require_distinct_reviewer: true
+bootstrap:
+  n_resamples: 2000
+  ci: 0.95
+  block: month

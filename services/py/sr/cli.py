@@ -136,6 +136,19 @@ def main(argv: list[str] | None = None) -> int:
     bo.add_argument("--as-of", default=None)
     cp = sub.add_parser("compliance", help="restricted content and display-licence checks once (DP 3.13)")
     cp.add_argument("--as-of", default=None)
+    hz = sub.add_parser(
+        "horizon", help="mid-horizon research and runs (DP 5.02-5.08; publishing needs horizon.enabled)"
+    )
+    hz.add_argument("action", choices=["dataset", "train", "evaluate", "publish", "settle"])
+    hz.add_argument("--target", default="close_5d", choices=["close_1d", "close_5d", "close_20d"])
+    hz.add_argument("--securities", default="sec_nvda,sec_amd,sec_avgo,sec_mu")
+    hz.add_argument("--from", dest="start", default="2016-01-04")
+    hz.add_argument("--to", dest="end", default=None)
+    hz.add_argument("--dataset", default=None)
+    hz.add_argument("--model", default=None)
+    hz.add_argument("--comparator", default=None)
+    hz.add_argument("--date", default=None, help="publish: session date")
+    hz.add_argument("--as-of", default=None)
     for name in PHASE1:
         sub.add_parser(name, help="Phase 1 (not implemented yet)")
     a = ap.parse_args(argv)
@@ -143,6 +156,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_training(a)
     if a.cmd in ("audience", "recalibrate", "back-office", "compliance"):
         return cmd_back_office(a)
+    if a.cmd == "horizon":
+        return cmd_horizon(a)
     if a.cmd == "run":
         return cmd_run(a)
     if a.cmd == "replay":
@@ -578,6 +593,72 @@ def cmd_back_office(a: argparse.Namespace) -> int:
 
             c = run_checks(conn, at)
             out = {"compliance_run_id": c.compliance_run_id, "status": c.status, "checks": c.checks}
+        print(json.dumps(out, indent=2, default=str))
+        return 0
+    finally:
+        conn.close()
+
+
+def cmd_horizon(a: argparse.Namespace) -> int:
+    """sr horizon dataset / train / evaluate / publish / settle (DP 5.05-5.08). Prints JSON. `publish` refuses while
+    config/horizon.yaml enabled is false; nothing here deploys a model or turns the flag on."""
+    from datetime import UTC, date, datetime
+
+    from sr.config import load
+    from sr.db import connect
+
+    at = datetime.fromisoformat(a.as_of) if a.as_of else datetime.now(UTC)
+    if a.action == "publish" and not load("horizon")["enabled"]:  # refuse before touching anything
+        print(
+            "horizon.enabled is false: publishing is off (turned on by a person in config/horizon.yaml)",
+            file=sys.stderr,
+        )
+        return 2
+    conn = connect(autocommit=True)
+    try:
+        out: dict[str, Any]
+        if a.action == "dataset":
+            from sr.horizon.dataset import build_dataset
+
+            end = date.fromisoformat(a.end) if a.end else at.date()
+            d = build_dataset(conn, a.securities.split(","), a.target, date.fromisoformat(a.start), end, at)
+            out = {"dataset_version_id": d.dataset_version_id, "n_rows": d.row["n_rows"], "splits": d.row["splits"],
+                   "exclusions": d.row["exclusions"]}  # fmt: skip
+        elif a.action == "train":
+            from sr.horizon.train import train
+
+            t = train(conn, a.dataset)
+            out = {
+                "training_run_id": t.training_run_id,
+                "model_version_id": t.model_version_id,
+                "reused": t.reused,
+            }
+        elif a.action == "evaluate":
+            from sr.horizon.evaluate import evaluate
+
+            e = evaluate(conn, a.model, a.comparator, a.dataset, at)
+            out = {
+                "evaluation_id": e.evaluation_id,
+                "gate_result": e.gate.result,
+                "failed_conditions": e.gate.failed_conditions,
+            }
+        elif a.action == "publish":
+            if not load("horizon")["enabled"]:
+                print(
+                    "horizon.enabled is false: publishing is off (turned on by a person in config/horizon.yaml)",
+                    file=sys.stderr,
+                )
+                return 2
+            from sr.horizon.forecast import publish_session
+
+            day = date.fromisoformat(a.date) if a.date else at.date()
+            out = {s: publish_session(conn, s, day).prediction_ids for s in a.securities.split(",")}
+        else:
+            from sr.horizon.settle import HORIZON_ROWS, settle
+
+            rows = conn.execute("select prediction_id from predictions where target_row_id = any(%s) and status = 'published'",
+                                (list(HORIZON_ROWS),)).fetchall()  # fmt: skip
+            out = {r["prediction_id"]: settle(conn, r["prediction_id"], at).status for r in rows}
         print(json.dumps(out, indent=2, default=str))
         return 0
     finally:

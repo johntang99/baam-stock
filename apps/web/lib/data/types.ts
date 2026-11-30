@@ -123,9 +123,14 @@ export interface RunRequest {
 export interface PredictionFilter {
   security_id?: string;
   target_id?: string;
+  horizon?: "short" | "mid"; // contract-1.0: mid = close_1d / close_5d / close_20d (DP 5.09)
   status?: string;
   limit?: number;
 }
+
+// contract-1.0 mid-horizon targets (config/horizon.yaml); close_20d is internal only (roadmap §0A.5)
+export const HORIZON_TARGETS = ["close_1d", "close_5d", "close_20d"] as const;
+export const HORIZON_ROWS = HORIZON_TARGETS.map((t) => `tgt_${t}_v1`);
 
 export interface EventFilter {
   security_id?: string;

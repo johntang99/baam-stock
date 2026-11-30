@@ -17,8 +17,8 @@ class Common(RootModel[Any]):
     )
 
 
-class SchemaVersion(RootModel[Literal["contract-0.7.9"]]):
-    root: Literal["contract-0.7.9"]
+class SchemaVersion(RootModel[Literal["contract-1.0"]]):
+    root: Literal["contract-1.0"]
 
 
 class Timestamp(RootModel[AwareDatetime]):
@@ -74,6 +74,9 @@ class TargetId(StrEnum):
     next_regular_session = "next_regular_session"
     overnight_gap = "overnight_gap"
     event_outcome = "event_outcome"
+    close_1d = "close_1d"
+    close_5d = "close_5d"
+    close_20d = "close_20d"
 
 
 class CoverageTier(StrEnum):

@@ -30,7 +30,9 @@
         "onboarding_step",
         "source_healthcheck",
         "fva_daily",
-        "compliance_check"
+        "compliance_check",
+        "horizon_publish",
+        "horizon_settle"
       ]
     },
     "pipeline_run_id": {

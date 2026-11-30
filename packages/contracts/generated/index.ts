@@ -1,5 +1,5 @@
 /* AUTO-GENERATED from packages/contracts/schemas by scripts/gen-ts.mjs. Do not edit. */
-export type SchemaVersion = "contract-0.7.9"
+export type SchemaVersion = "contract-1.0"
 
 export type Audience = ("internal" | "selected_v1" | "selected_v2" | "selected_v3")
 /**
@@ -56,7 +56,7 @@ message: string
 acknowledged_at?: (Timestamp | null)
 }
 
-export type TargetId = ("regular_60m" | "regular_60m_move" | "regular_to_close" | "next_regular_session" | "overnight_gap" | "event_outcome")
+export type TargetId = ("regular_60m" | "regular_60m_move" | "regular_to_close" | "next_regular_session" | "overnight_gap" | "event_outcome" | "close_1d" | "close_5d" | "close_20d")
 
 export interface AudienceAssessments {
 schema_version?: SchemaVersion
@@ -267,6 +267,24 @@ effective_at?: (Timestamp | null)
 ratio?: (number | null)
 cash_amount?: (number | null)
 source_id: string
+available_at: Timestamp
+}
+
+export interface DailyBars {
+schema_version?: SchemaVersion
+security_id: string
+session_date: IsoDate
+bar_version: number
+open?: (number | null)
+high?: (number | null)
+low?: (number | null)
+close: number
+official_close_ts: Timestamp
+volume?: (number | null)
+split_ratio: number
+dividend_cash: number
+source_id: string
+received_at: Timestamp
 available_at: Timestamp
 }
 
@@ -643,6 +661,23 @@ residual_pp?: (number | null)
 abs_move_error_pp?: (number | null)
 }
 
+export interface FundamentalSnapshots {
+schema_version?: SchemaVersion
+fundamental_id: string
+security_id: string
+metric: string
+fiscal_period: string
+period_end: IsoDate
+value: number
+unit: string
+form?: (string | null)
+accession?: (string | null)
+source_id: string
+filed_at: Timestamp
+available_at: Timestamp
+restates_fundamental_id?: (string | null)
+}
+
 export interface FvaReports {
 schema_version?: SchemaVersion
 report_id: string
@@ -694,7 +729,7 @@ available_at: Timestamp
 export interface Jobs {
 schema_version?: SchemaVersion
 job_id: string
-job_type: ("ingest_doc" | "analyze_event" | "build_snapshot" | "run_forecast" | "settle_due" | "replay_day" | "build_dataset" | "train" | "evaluate" | "shadow_score" | "pipeline_step" | "onboarding_step" | "source_healthcheck" | "fva_daily" | "compliance_check")
+job_type: ("ingest_doc" | "analyze_event" | "build_snapshot" | "run_forecast" | "settle_due" | "replay_day" | "build_dataset" | "train" | "evaluate" | "shadow_score" | "pipeline_step" | "onboarding_step" | "source_healthcheck" | "fva_daily" | "compliance_check" | "horizon_publish" | "horizon_settle")
 pipeline_run_id?: (string | null)
 onboarding_id?: (string | null)
 payload: {
@@ -1436,4 +1471,16 @@ supplement_run_id?: (string | null)
 visibility: ("submitter_and_reviewers" | "shared")
 }
 
-export const SCHEMA_VERSION = "contract-0.7.9" as const;
+export interface ValuationSnapshots {
+schema_version?: SchemaVersion
+valuation_id: string
+security_id: string
+metric: string
+value: number
+as_of_date: IsoDate
+source_id: string
+received_at: Timestamp
+available_at: Timestamp
+}
+
+export const SCHEMA_VERSION = "contract-1.0" as const;

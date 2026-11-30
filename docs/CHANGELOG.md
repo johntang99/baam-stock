@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## contract-1.0 · Phase 5 mid-horizon forecasts (DP 5.01–5.10; AC-62–AC-68) — 2026-11-30
+- **Contract contract-1.0** (append only; user OK 2026-11-30), migration `0016_horizon.sql`: `target_id` +
+  `close_1d`, `close_5d`, `close_20d`; tables `daily_bars`, `fundamental_snapshots`, `valuation_snapshots`;
+  `jobs.job_type` + `horizon_publish`, `horizon_settle`. Seed: three `prediction_targets` rows (tdh-0.1), schedule
+  `sched-0.2` (sched-0.1 + `s1630_horizon`; sched-0.1 unchanged), data source `src_sec_companyfacts`.
+- `sr/horizon/`: bars (synthetic source, append-only ingest with corrections, point-in-time reads, total-return
+  index), fundamentals (SEC XBRL companyfacts, point in time, restatements), labels (windows on official closes,
+  relative returns, sigma-h), features hz-0.1, dataset (splits, embargo, non-overlapping primary rows), train,
+  evaluate + gate `config/gates/horizon-0.1.yaml`, forecast (16:30 slot, shadow), settle (official closes).
+- Behind `config/horizon.yaml enabled: false` (default): `sr schedule --enqueue`… `enqueue_horizon` queues nothing,
+  the `horizon_publish` job and `sr horizon publish` refuse; nothing turns it on automatically.
+- Web: 短线 / 中期 tabs on `/predictions`. DP gains a formal Phase 5 section (5.01–5.10, AC-62–AC-68).
+- Tests: `test_horizon.py` (10), `e2e/horizon.spec.ts`. Acceptance: `docs/acceptance/phase5.md`. OQ-75.
+
 ## Phase 3 · 3.14 acceptance — 2026-11-30
 - **Phase 3 accepted on synthetic data**: `docs/acceptance/phase3.md` (AC-19–AC-22, AC-28 P3, AC-31, AC-33, the
   macro-shock cluster rule, AC-55). No contract change (contract-0.7.9).

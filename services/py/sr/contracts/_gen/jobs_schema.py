@@ -26,6 +26,8 @@ class JobType(StrEnum):
     source_healthcheck = "source_healthcheck"
     fva_daily = "fva_daily"
     compliance_check = "compliance_check"
+    horizon_publish = "horizon_publish"
+    horizon_settle = "horizon_settle"
 
 
 class Status(StrEnum):
