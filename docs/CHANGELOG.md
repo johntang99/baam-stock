@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## 1-minute history layer for intraday training — 2026-12-01
+- `sr databento build` also writes `cache/quotes_1m/<date>.parquet` from the bought bbo-1m (XNAS.ITCH 2018-05 → 2024-06)
+  and cbbo-1m (XNAS.BASIC 2024-07 →): the book at each minute end, split-adjusted (OQ-84).
+- `sr dataset --layer quotes_1m` builds intraday datasets from it (t0 = first minute end after the sample time, mids
+  keep their minute-end time); recorded as `source_versions.market_data_layer`. Live and settlement unchanged.
+- Tests: minute layer, split adjustment, minute provider as_of guard, minute window label (needs a full-minute wait;
+  refuses an unfinished window), minute dataset rows.
+- `build_rows_chunked` / `sr dataset --workers N`: pieces per security and 250 sessions with a sigma warm-up, in
+  processes; same rows as one run (test). 2018-05 → 2026-11, four pilots: 535,581 rows, 2,148 sessions, 83 min on 6.
+- Result (scratch DB, holdout 2026-01-21 → 11-25, 215 sessions, 53,493 rows): market_logit Brier 0.6452 vs
+  class_frequency 0.6444 (diff CI −0.0006 – 0.0022), hit rate 39.74 % vs 39.73 %; gbdt_direction 0.6452 (CI
+  −0.0005 – 0.0021), hit rate 39.2 %. gate-0.1 fails for both: with enough history, fs-0.2 price features show no
+  edge over the class frequencies for the 60-minute relative move. Nothing submitted.
+- Alpaca SIP quotes pass D-35 on six half-hour windows (97.6 % qualifying, 100 % sync; XNAS.BASIC 98.2 % / 100 %),
+  `docs/acceptance/alpaca_sip_check.md`, OQ-85.
+
 ## First real-data intraday results — 2026-12-01
 - Full-year intraday dataset (XNAS.BASIC 1-second, 2025-11-26 → 2026-11-25, four pilots): 58,788 rows, 246 sessions,
   35 min to build.

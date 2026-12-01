@@ -62,6 +62,10 @@ def main(argv: list[str] | None = None) -> int:
     ds.add_argument("--from", dest="start", required=True, type=date.fromisoformat)
     ds.add_argument("--to", dest="end", required=True, type=date.fromisoformat)
     ds.add_argument("--fixture", default=None, help="omit to use MARKETDATA_PROVIDER (databento)")
+    ds.add_argument("--layer", default="quotes_1s", choices=["quotes_1s", "quotes_1m"],
+                    help="databento quote layer: quotes_1m = 1-minute history from 2018 (OQ-84)")  # fmt: skip
+    ds.add_argument("--workers", type=int, default=1,
+                    help="build in pieces in this many processes (same rows; needs DIRECT_URL / DATABASE_URL)")  # fmt: skip
     ds.add_argument("--as-of", default=None)
     rr = sub.add_parser("report", help="line-by-line verification report of one prediction (Markdown)")
     rr.add_argument("--prediction", required=True)
@@ -299,15 +303,17 @@ def _models_and_history(conn: Any, a: argparse.Namespace) -> tuple[Any, Any]:
     return models, history
 
 
-def _provider(fixture: str | None, as_of: Any = None) -> Any:
+def _provider(fixture: str | None, as_of: Any = None, layer: str = "quotes_1s") -> Any:
     """--fixture PATH, else MARKETDATA_PROVIDER (fixture needs a path; databento reads the local cache)."""
     if fixture:
+        if layer != "quotes_1s":
+            raise ValueError("--layer needs the databento provider, not a fixture")
         from sr.marketdata.providers.fixture import FixtureProvider
 
         return FixtureProvider(fixture, as_of=as_of)
     from sr.marketdata.providers.databento import provider
 
-    return provider(as_of=as_of)
+    return provider(as_of=as_of, layer=layer)
 
 
 def cmd_dataset(a: argparse.Namespace) -> int:
@@ -319,7 +325,24 @@ def cmd_dataset(a: argparse.Namespace) -> int:
     at = datetime.fromisoformat(a.as_of.replace("Z", "+00:00")) if a.as_of else datetime.now(UTC)
     conn = connect(autocommit=True)
     try:
-        r = build_dataset(conn, _provider(a.fixture), a.securities.split(","), a.start, a.end, a.target, at)
+        secs = a.securities.split(",")
+        rows = None
+        if a.workers > 1:
+            import functools
+            import os
+
+            from sr.train.dataset import build_rows_chunked
+
+            if a.fixture:
+                raise ValueError("--workers needs the databento provider")
+            from sr.marketdata.providers.databento import provider as _p
+
+            rows = build_rows_chunked(functools.partial(_p, layer=a.layer), secs, a.start, a.end, a.target, at,
+                                      db_url=os.environ.get("DIRECT_URL") or os.environ.get("DATABASE_URL"),
+                                      workers=a.workers)  # fmt: skip
+        r = build_dataset(
+            conn, _provider(a.fixture, layer=a.layer), secs, a.start, a.end, a.target, at, rows=rows
+        )
     finally:
         conn.close()
     print(json.dumps({k: v for k, v in vars(r).items() if k != "frame"}, indent=2, default=str))

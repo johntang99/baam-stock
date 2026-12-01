@@ -287,3 +287,43 @@ def test_cli_provider_choice(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, fi
     monkeypatch.setenv("MARKETDATA_PROVIDER", "fixture")
     with pytest.raises(ValueError):
         cli._provider(None)
+
+
+# --------------------------------------------------------------------------- 1-minute history layer (OQ-84)
+def test_minute_layer_is_the_book_at_each_minute_end() -> None:
+    raw = bbo([
+        ("NVDA", "14:31:00", "14:30:20", 100.0, 100.02),  # ts_event is the last TRADE, not the book time
+        ("NVDA", "14:32:00.300", "14:31:59", 101.0, 101.02),  # received after 14:32:00 → first used at 14:33
+    ])  # fmt: skip
+    f = dbx.layer_from_bbo(raw, freq="1min").set_index("ts")
+    assert f.index.min() == T("14:31:00") and f.index.max() == T("21:00:00") and len(f) == 390
+    assert f.loc[T("14:31:00"), "quote_ts"] == T("14:31:00") == f.loc[T("14:31:00"), "received_at"]
+    assert f.loc[T("14:32:00"), "bid"] == 100.0 and f.loc[T("14:33:00"), "bid"] == 101.0
+    assert f.loc[T("14:32:00"), "quote_ts"] == T("14:31:00")  # no record of its own → shows as a minute old
+
+
+def test_split_adjust_divides_sessions_before_the_ex_date() -> None:
+    layer = dbx.layer_from_bbo(bbo([("NVDA", "14:31:00", "14:31:00", 1200.0, 1200.2),
+                                    ("AMD", "14:31:00", "14:31:00", 100.0, 100.02)]), freq="1min")  # fmt: skip
+    fac = dbx.split_factors([{"symbol": "NVDA", "ex_date": "2026-12-02", "ratio": 10},
+                             {"symbol": "NVDA", "ex_date": "2027-01-04", "ratio": 2}])  # fmt: skip
+    before = dbx.split_adjust(layer, D, fac)
+    nv = before[before["symbol"] == "NVDA"]
+    assert nv["bid"].iloc[0] == pytest.approx(60.0) and nv["ask"].iloc[0] == pytest.approx(60.01)
+    assert (before[before["symbol"] == "AMD"]["bid"] == 100.0).all()
+    after = dbx.split_adjust(layer, date(2027, 1, 4), fac)
+    assert (after[after["symbol"] == "NVDA"]["bid"] == 1200.0).all()
+
+
+def test_minute_provider_reads_its_own_layer_and_refuses_lookahead(tmp_path: Path) -> None:
+    (tmp_path / "cache/quotes_1m").mkdir(parents=True)
+    dbx._write(dbx.layer_from_bbo(bbo([("NVDA", "14:31:00", "14:31:00", 100.0, 100.02)]), freq="1min"),
+               tmp_path / "cache/quotes_1m/2026-12-01.parquet")  # fmt: skip
+    p = dbx.DatabentoProvider(tmp_path, layer="quotes_1m")
+    assert p.resolution == "1m" and p.sessions == [D]
+    assert len(p.quotes_1s(["NVDA"], T("14:30:00"), T("14:40:00"))) == 10
+    early = dbx.DatabentoProvider(tmp_path, as_of=T("14:35:00").to_pydatetime(), layer="quotes_1m")
+    with pytest.raises(LookaheadError):
+        early.quotes_1s(["NVDA"], T("14:30:00"), T("14:40:00"))
+    with pytest.raises(ValueError):
+        dbx.DatabentoProvider(tmp_path, layer="quotes_5m")

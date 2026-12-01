@@ -4,6 +4,10 @@ label_version: lbl-0.1
 sample:
   every_min: 5                      # 5-minute grid of the regular session (as the snapshots, D-17)
   t0_max_wait_s: 30                 # first sync qualifying quote after the grid time (DC §4)
+# 1-minute history layer (OQ-84; Databento bbo-1m / cbbo-1m, 2018-05 →): rows exist only at minute ends, so t0 is
+# the first minute end after the sample time — up to 60 s later instead of ~1 s (the window shifts by under a minute).
+minute_layer:
+  t0_max_wait_s: 60
 splits:
   order: [train, calibration, validation, holdout]
   shares: [0.70, 0.10, 0.10, 0.10]  # of trading days, rounded to whole days, each >= 1

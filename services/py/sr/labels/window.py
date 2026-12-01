@@ -52,13 +52,15 @@ def window_label(
     published_at: datetime,
     as_of: datetime | None = None,
     target_id: str = "regular_60m",
+    wait_s: int | None = None,
 ) -> WindowLabel:
-    """`quotes`: evaluated 1-second quotes (stock + basket) covering the window."""
+    """`quotes`: evaluated 1-second quotes (stock + basket) covering the window. `wait_s`: t0 search length (default
+    `dataset.sample.t0_max_wait_s`; the 1-minute history layer needs one full minute, OQ-84)."""
     rule = _target(target_id)["window_rule"]
     sync = load("quote_rules")["sync"]
     tol_ms = int(sync["tolerance_ms"])
     basket = list(weights)
-    wait_s = int(load("dataset")["sample"]["t0_max_wait_s"])
+    wait_s = int(load("dataset")["sample"]["t0_max_wait_s"]) if wait_s is None else int(wait_s)
     settle_s = int(rule["settle_tolerance_s"])
     pub = ensure_utc(published_at, "published_at")
     t0 = find_first_sync_qualifying(

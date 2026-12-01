@@ -3,8 +3,9 @@
 Three parts:
 - **Fetch** (`estimate` / `fetch`): historical requests are priced with the free `metadata.get_cost` first; `fetch`
   refuses above `max_usd` and without an explicit `yes`. Nothing in the pipeline calls it on its own.
-- **Cache** (`build_cache`): downloaded DBN files → the 1-second quote layer (`cache/quotes_1s.parquet`, the same
-  columns as the fixture), official open / close crosses (`cache/closes.parquet`) and consolidated daily bars
+- **Cache** (`build_cache`): downloaded DBN files → the 1-second quote layer (`cache/quotes_1s/<date>.parquet`, the
+  same columns as the fixture), the 1-minute quote layer for long history (`cache/quotes_1m/<date>.parquet` from
+  bbo-1m / cbbo-1m, split-adjusted; OQ-84), official open / close crosses (`cache/closes.parquet`) and consolidated daily bars
   (`cache/daily_ohlcv.parquet`). REAL vendor data: internal use only, kept in the git-ignored data directory.
 - **Read** (`DatabentoProvider`, `DatabentoDailyBars`): the `MarketDataProvider` / `DailyBarSource` interfaces over
   the cache, with the as_of guard (a read past as_of raises). `stream_quotes` is the live feed; it is OFF unless
@@ -185,9 +186,13 @@ def halts_from_status(st: pd.DataFrame) -> dict[str, list[tuple[pd.Timestamp, pd
     return out
 
 
-def layer_from_bbo(raw: pd.DataFrame, halts: dict[str, list[tuple[pd.Timestamp, pd.Timestamp, bool]]] | None = None) -> pd.DataFrame:  # fmt: skip
-    """1-second regular-session layer: at each second S the last record RECEIVED at or before S (never after).
-    quote_ts = the record's ts_event (latest update), received_at = its ts_recv."""
+def layer_from_bbo(raw: pd.DataFrame, halts: dict[str, list[tuple[pd.Timestamp, pd.Timestamp, bool]]] | None = None,
+                   freq: str = "1s") -> pd.DataFrame:  # fmt: skip
+    """Regular-session layer: at each grid time S (every second, or every minute with freq="1min") the last record
+    RECEIVED at or before S (never after). 1-second: quote_ts = the record's ts_event, received_at = its ts_recv.
+    1-minute (bbo-1m / cbbo-1m): the record is the book AT its interval end (ts_recv) and ts_event is the last TRADE
+    time, so quote_ts = received_at = ts_recv; a minute with no record of its own shows the older one as stale."""
+    minute = freq != "1s"
     raw = raw.dropna(subset=["bid_px_00", "ask_px_00"])
     raw = raw[(raw["bid_px_00"] > 0) & (raw["ask_px_00"] > 0)]
     if raw.empty:
@@ -197,7 +202,7 @@ def layer_from_bbo(raw: pd.DataFrame, halts: dict[str, list[tuple[pd.Timestamp, 
     for d in sorted(raw["ts_recv"].dt.tz_convert("America/New_York").dt.date.unique()):
         s = cal.session(d)
         if s.is_open and s.open_at is not None and s.close_at is not None:
-            grid_parts.append(pd.date_range(s.open_at, s.close_at, freq="1s", tz="UTC"))
+            grid_parts.append(pd.date_range(s.open_at, s.close_at, freq=freq, tz="UTC"))
     if not grid_parts:
         return pd.DataFrame(columns=LAYER_COLS)
     grid = pd.DatetimeIndex(pd.concat([pd.Series(g) for g in grid_parts])).as_unit("ns")
@@ -214,7 +219,7 @@ def layer_from_bbo(raw: pd.DataFrame, halts: dict[str, list[tuple[pd.Timestamp, 
             (luld if is_luld else halted).loc[w] = True
         out.append(pd.DataFrame({
             "ts": m["ts"], "symbol": str(sym), "security_id": sid_of(str(sym)),
-            "quote_ts": m["ts_event"], "received_at": m["ts_recv"],
+            "quote_ts": m["ts_recv"] if minute else m["ts_event"], "received_at": m["ts_recv"],
             "bid": m["bid_px_00"].astype(float), "ask": m["ask_px_00"].astype(float),
             "last": m["price"].astype(float).fillna((m["bid_px_00"] + m["ask_px_00"]) / 2),
             "halted": halted.to_numpy(), "luld_pause": luld.to_numpy(),
@@ -222,6 +227,33 @@ def layer_from_bbo(raw: pd.DataFrame, halts: dict[str, list[tuple[pd.Timestamp, 
     f = pd.concat(out, ignore_index=True).sort_values(["ts", "symbol"]).reset_index(drop=True)
     for c in ("ts", "quote_ts", "received_at"):
         f[c] = pd.to_datetime(f[c], utc=True).dt.as_unit("us")
+    return f
+
+
+def split_factors(splits: Sequence[dict[str, Any]] | None = None) -> dict[str, list[tuple[date, float]]]:
+    """{symbol: [(ex_date, ratio), …]} from config `databento.splits`."""
+    out: dict[str, list[tuple[date, float]]] = {}
+    for x in cfg()["splits"] if splits is None else splits:
+        out.setdefault(str(x["symbol"]), []).append((pd.Timestamp(x["ex_date"]).date(), float(x["ratio"])))
+    return out
+
+
+def split_adjust(
+    layer: pd.DataFrame, day: date, factors: dict[str, list[tuple[date, float]]]
+) -> pd.DataFrame:
+    """Back-adjust one session's prices to today's share count: divide by every later split's ratio, so overnight
+    and multi-day features (gap, 390-minute volatility) do not see a split as a price jump. Spreads and returns
+    inside the session are unchanged."""
+    f = layer.copy()
+    for sym, items in factors.items():
+        k = 1.0
+        for ex, ratio in items:
+            if day < ex:
+                k *= ratio
+        if k != 1.0:
+            w = f["symbol"] == sym
+            for c in ("bid", "ask", "last"):
+                f.loc[w, c] = f.loc[w, c] / k
     return f
 
 
@@ -343,9 +375,10 @@ def _et_date(ts: pd.Series) -> pd.Series:
 
 def build_quote_days(files: Sequence[Path], halts: dict[str, list[tuple[pd.Timestamp, pd.Timestamp, bool]]],
                      out_dir: Path, force: bool = False,
-                     chunks: Callable[[Path], Iterable[pd.DataFrame]] = _dbn_chunks) -> dict[str, int]:  # fmt: skip
-    """Streams 1-second BBO files (in time order) and writes one layer file per session, <out_dir>/<date>.parquet,
-    so a year never sits in memory. Sessions already built are skipped unless force."""
+                     chunks: Callable[[Path], Iterable[pd.DataFrame]] = _dbn_chunks, freq: str = "1s",
+                     factors: dict[str, list[tuple[date, float]]] | None = None) -> dict[str, int]:  # fmt: skip
+    """Streams BBO files (in time order) and writes one layer file per session, <out_dir>/<date>.parquet, so a year
+    never sits in memory. Sessions already built are skipped unless force. `factors`: split back-adjustment."""
     out_dir.mkdir(parents=True, exist_ok=True)
     done = {p.stem for p in out_dir.glob("*.parquet")}
     report = {"built": 0, "skipped": 0, "rows": 0}
@@ -357,9 +390,11 @@ def build_quote_days(files: Sequence[Path], halts: dict[str, list[tuple[pd.Times
             report["skipped"] += 1
             return
         raw = pd.concat(parts, ignore_index=True).drop_duplicates(subset=["ts_recv", "symbol"])
-        layer = layer_from_bbo(raw, halts)
+        layer = layer_from_bbo(raw, halts, freq)
         if layer.empty:  # not a session (weekend / holiday records)
             return
+        if factors:
+            layer = split_adjust(layer, day, factors)
         _write(layer, out_dir / f"{day.isoformat()}.parquet")
         done.add(day.isoformat())
         report["built"] += 1
@@ -381,8 +416,8 @@ def build_quote_days(files: Sequence[Path], halts: dict[str, list[tuple[pd.Times
 
 
 def build_cache(root: Path | None = None, force: bool = False) -> dict[str, Any]:
-    """DBN files in raw/ → cache/quotes_1s/<date>.parquet (one per session), cache/closes.parquet,
-    cache/daily_ohlcv.parquet."""
+    """DBN files in raw/ → cache/quotes_1s/<date>.parquet (one per session), cache/quotes_1m/<date>.parquet,
+    cache/closes.parquet, cache/daily_ohlcv.parquet."""
     c, base = cfg(), root or cache_dir()
     by = _raw_by_schema(base / "raw")
     out_dir = base / "cache"
@@ -399,6 +434,17 @@ def build_cache(root: Path | None = None, force: bool = False) -> dict[str, Any]
         first = {p: _first_ts(p) for p in qfiles}
         qfiles.sort(key=lambda p: first[p])
         report["quotes_1s"] = build_quote_days(qfiles, halts_from_status(st), out_dir / "quotes_1s", force)
+    mfiles = [
+        p
+        for k in c.get("minute_quotes", [])
+        for p in by.get(f"{k['dataset']}|{k['schema']}", [])
+        if p.exists()
+    ]
+    if mfiles:
+        first = {p: _first_ts(p) for p in mfiles}
+        mfiles.sort(key=lambda p: first[p])
+        report["quotes_1m"] = build_quote_days(mfiles, halts_from_status(st), out_dir / "quotes_1m", force,
+                                               freq="1min", factors=split_factors())  # fmt: skip
     stats = pd.concat(
         [frames(k) for k in by if k.endswith("|statistics")] or [pd.DataFrame()], ignore_index=True
     )
@@ -442,15 +488,20 @@ _DAY_CACHE: dict[str, pd.DataFrame] = {}
 
 
 class DatabentoProvider:
-    """MarketDataProvider over the local Databento cache (and the live feed when enabled)."""
+    """MarketDataProvider over the local Databento cache (and the live feed when enabled).
+    layer="quotes_1m": the 1-minute history layer (training datasets only; `quotes_1s` then returns minute rows)."""
 
     source_id = SOURCE_ID
 
     def __init__(self, root: Path | None = None, as_of: datetime | None = None,
-                 live_factory: Callable[[str], Any] | None = None) -> None:  # fmt: skip
+                 live_factory: Callable[[str], Any] | None = None, layer: str = "quotes_1s") -> None:  # fmt: skip
+        if layer not in ("quotes_1s", "quotes_1m"):
+            raise ValueError(f"unknown quote layer {layer!r}")
         base = (root or cache_dir()) / "cache"
         self.as_of = ensure_utc(as_of, "as_of") if as_of is not None else None
-        self._qdir, cp = base / "quotes_1s", base / "closes.parquet"
+        self.layer = layer
+        self.resolution = "1m" if layer == "quotes_1m" else "1s"
+        self._qdir, cp = base / layer, base / "closes.parquet"
         self._closes = pd.read_parquet(cp) if cp.exists() else pd.DataFrame()
         self.synthetic = False
         self._live_factory = live_factory
@@ -621,11 +672,13 @@ class DatabentoDailyBars:
         ].copy()
 
 
-def provider(as_of: datetime | None = None, fixture: str | None = None) -> Any:
+def provider(as_of: datetime | None = None, fixture: str | None = None, layer: str = "quotes_1s") -> Any:
     """MARKETDATA_PROVIDER = fixture (default; needs a fixture path) | databento."""
     name = os.environ.get("MARKETDATA_PROVIDER", "fixture")
     if name == "databento":
-        return DatabentoProvider(as_of=as_of)
+        return DatabentoProvider(as_of=as_of, layer=layer)
+    if layer != "quotes_1s":
+        raise ValueError(f"layer {layer!r} needs MARKETDATA_PROVIDER=databento")
     if name == "fixture":
         from sr.marketdata.providers.fixture import FixtureProvider
 

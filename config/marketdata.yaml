@@ -5,6 +5,11 @@ version: md-0.1
 databento:
   cache_dir: data/databento            # git-ignored; raw DBN under raw/, converted layers under cache/
   quotes: {dataset: XNAS.BASIC, schema: cbbo-1s}          # passed D-35 on the sample (EQUS.MINI failed)
+  # 1-minute history for training (OQ-84): Nasdaq BBO 2018-05 → 2024-06, Nasdaq Basic 2024-07 → (book at each
+  # minute end; split-adjusted in the cache). Never used for live forecasts or settlement.
+  minute_quotes:
+    - {dataset: XNAS.ITCH, schema: bbo-1m}
+    - {dataset: XNAS.BASIC, schema: cbbo-1m}
   status: {dataset: XNAS.ITCH, schema: status}            # halts; listing venue for most of the universe
   # official open / close crosses come from each security's listing exchange
   closes:

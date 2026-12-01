@@ -358,3 +358,71 @@ def test_basket_history_uses_the_build_time_basket_or_refuses(provider, monkeypa
     monkeypatch.setattr(ds, "load", lambda name: {**real_load(name), "basket_history": "strict"} if name == "dataset" else real_load(name))  # fmt: skip
     with pytest.raises(KeyError):
         ds.build_rows(None, provider, ["sec_nvda"], START, END, as_of=as_of)
+
+
+# ---------------------------------------------------------------- 1-minute history layer (OQ-84)
+def _minute_layer(provider: FrameProvider) -> pd.DataFrame:
+    """The synthetic 5-second quotes sampled at minute ends only, as the 1-minute layer stores them."""
+    d = provider.df
+    return d[d["ts"].dt.second == 0].assign(quote_ts=lambda x: x["ts"], received_at=lambda x: x["ts"])
+
+
+def test_minute_layer_mids_keep_their_minute_end() -> None:
+    q = pd.DataFrame({"ts": pd.to_datetime(["2026-12-01 15:19:00", "2026-12-01 15:20:00"], utc=True),
+                      "security_id": "sec_nvda", "mid": [1.0, 2.0]})  # fmt: skip
+    m = ds.minute_mids(q, "1m")["NVDA"]
+    assert (
+        m.loc[pd.Timestamp("2026-12-01 15:20", tz="UTC")] == 2.0
+    )  # the book at 15:20:00 is visible at 15:20:00
+    assert m.index.max() == pd.Timestamp("2026-12-01 15:20", tz="UTC")  # never labelled later or earlier
+
+
+def test_minute_layer_window_needs_a_full_minute_wait(provider: FrameProvider) -> None:
+    s = CAL.session(START)
+    assert s.open_at is not None and s.close_at is not None
+    mp = FrameProvider(_minute_layer(provider))
+    q = evaluate_quotes(
+        mp.quotes_1s(["sec_nvda", "sec_amd", "sec_mu"], s.open_at - timedelta(minutes=20), s.close_at)
+    )
+    t = s.open_at + timedelta(minutes=60)
+    w = {"sec_amd": 0.5, "sec_mu": 0.5}
+    assert (
+        window_label(q, "sec_nvda", w, t, s.close_at).invalid_reason == "no_sync_start_quote"
+    )  # 30 s default
+    lab = window_label(q, "sec_nvda", w, t, s.close_at, wait_s=60)
+    assert lab.status == "ok" and lab.t0_ts == pd.Timestamp(t + timedelta(minutes=1))
+    assert lab.t0_quote_ts is not None and lab.t0_quote_ts > pd.Timestamp(t)  # stamped after the sample time
+    assert lab.end_ts == pd.Timestamp(t + timedelta(minutes=61))
+    with pytest.raises(LookaheadError):  # the window had not ended by as_of
+        window_label(q, "sec_nvda", w, t, t + timedelta(minutes=30), wait_s=60)
+
+
+def test_minute_layer_dataset_rows(conn, provider, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    mp = FrameProvider(_minute_layer(provider))
+    mp.resolution = "1m"  # type: ignore[attr-defined]
+    mp.layer = "quotes_1m"  # type: ignore[attr-defined]
+    f = ds.build_rows(conn, mp, ["sec_nvda"], START, date(2026, 12, 3))
+    kept = f[f["exclusion"].isna()]
+    assert len(kept) > 0
+    assert ((kept["t0_ts"] - kept["sample_ts"]) == pd.Timedelta(minutes=1)).all()
+    assert (kept["t0_quote_ts"] > kept["sample_ts"]).all()
+    assert kept["f_rv_30m"].notna().any()
+
+
+def test_chunked_build_gives_the_same_rows(provider, rows) -> None:  # type: ignore[no-untyped-def]
+    """Pieces of 4 sessions with a warm-up (lookback 3 here, so warm-up really cuts in) == one long run."""
+    from sr.config import load
+
+    mp = pytest.MonkeyPatch()
+    try:
+        mp.setattr(ds, "benchmark_version",
+                   lambda conn, sec, d: ("bmv_semis_peer_ex_nvda_v1", {p: 1 / 11 for p in PEERS}))  # fmt: skip
+        mp.setattr(ds, "_event_sessions", lambda *a: EVENTS)
+        mp.setitem(load("sigma"), "lookback_sessions", 3)
+        mp.setitem(load("sigma"), "min_observations", 6)
+        whole = ds.build_rows(None, provider, ["sec_nvda"], START, END)
+        pieces = ds.build_rows_chunked(lambda: provider, ["sec_nvda"], START, END, chunk_sessions=4)
+    finally:
+        mp.undo()
+    assert whole["label"].notna().sum() > 0
+    pd.testing.assert_frame_equal(whole.reset_index(drop=True), pieces[whole.columns], check_like=True)

@@ -6,6 +6,8 @@ Rows are built day by day, in time order, for each security with a peer-basket b
   uses only windows from earlier sessions; `regular_60m_move` uses |relative return|;
   features = fs-0.2 at the sample time, from 1-minute mids labelled by minute END (so a bar is only visible once
   complete) — every feature function refuses data after its as_of.
+With the 1-minute history layer (provider.resolution == "1m", OQ-84) each row is the book at a minute END, so mids
+keep that time as their label, and t0 is the first minute end after the sample time (wait `minute_layer.t0_max_wait_s`).
 Then: event clusters (D-19), `news_time_unknown`, time-ordered splits with a 1-trading-day embargo, cluster
 integrity across boundaries, exclusion counts, an availability audit, a Parquet manifest and one
 `training_dataset_versions` row. Nothing is ever updated: a new build is a new version (parent link optional).
@@ -16,11 +18,12 @@ from __future__ import annotations
 import json
 import math
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pandas as pd
@@ -28,7 +31,7 @@ import pandas as pd
 from sr.calendar import get_calendar, is_target_available
 from sr.calendar.calendar import ET, Session
 from sr.config import load, repo_root
-from sr.db import Conn, jsonb
+from sr.db import Conn, connect, jsonb
 from sr.features.calendar_feats import calendar_features
 from sr.features.cross_asset import cross_asset_features
 from sr.features.lead_lag import lead_lag_features
@@ -62,14 +65,18 @@ def security_of(symbol: str) -> str:
     return "sec_" + symbol.lstrip("^").lower()
 
 
-def minute_mids(q: pd.DataFrame) -> dict[str, pd.Series]:
-    """Last valid NBBO mid per minute, indexed by the minute's END (10:19:xx -> 10:20:00)."""
+def minute_mids(q: pd.DataFrame, resolution: str = "1s") -> dict[str, pd.Series]:
+    """Last valid NBBO mid per minute, indexed by the minute's END (10:19:xx -> 10:20:00). A 1-minute layer row at
+    10:20:00 already is the book at that minute end, so it keeps its time (10:20:00 -> 10:20:00)."""
     v = q[q["mid"].notna()]
     out = {}
     for sid, g in v.groupby("security_id"):
         s = g.set_index("ts")["mid"].sort_index()
-        m = s.groupby(pd.DatetimeIndex(s.index).floor("1min")).last()
-        m.index = m.index + pd.Timedelta(minutes=1)
+        if resolution == "1m":
+            m = s.groupby(pd.DatetimeIndex(s.index).ceil("1min")).last()
+        else:
+            m = s.groupby(pd.DatetimeIndex(s.index).floor("1min")).last()
+            m.index = m.index + pd.Timedelta(minutes=1)
         out[symbol_of(str(sid))] = m
     return out
 
@@ -222,13 +229,15 @@ def build_rows(
         raise ValueError(f"no open sessions between {start} and {end}")
     last_close = sessions[-1].close_at
     assert last_close is not None
-    build_as_of = ensure_utc(as_of or last_close + timedelta(hours=1), "as_of").to_pydatetime()
+    build_as_of = _build_as_of(sessions, as_of)
     if build_as_of < last_close:
         raise ValueError("as_of is before the last session in the dataset has closed")
     refs = [security_of(s) for s in cfg["reference_symbols"]]
     warm = timedelta(minutes=int(load("quote_rules")["qualifying"]["median_spread_window_min"]))
     sig_cfg = load("sigma")
     lookback, bucket_min = int(sig_cfg["lookback_sessions"]), int(sig_cfg["bucket_minutes"])
+    resolution = getattr(provider, "resolution", "1s")
+    wait_s = int(cfg["minute_layer"]["t0_max_wait_s"]) if resolution == "1m" else None
     rows: list[dict[str, Any]] = []
     for sec in securities:
         cover, unknown = _event_sessions(conn, sec, build_as_of, sessions)
@@ -248,7 +257,7 @@ def build_rows(
             ids = [sec, *weights, *refs]
             raw = provider.quotes_1s([i for i in ids if _has(provider, i)], s.open_at - warm, s.close_at)
             q = evaluate_quotes(raw) if len(raw) else raw
-            day_series = minute_mids(q) if len(q) else {}
+            day_series = minute_mids(q, resolution) if len(q) else {}
             series = {
                 k: pd.concat([prev_series[k], v]) if k in prev_series else v for k, v in day_series.items()
             }
@@ -276,7 +285,7 @@ def build_rows(
                     r["exclusion"] = r["exclusion"] or av.abstain_reason
                     rows.append(r)
                     continue
-                lab = window_label(q, sec, weights, t, build_as_of, target_id) if len(q) else None
+                lab = window_label(q, sec, weights, t, build_as_of, target_id, wait_s) if len(q) else None
                 if lab is None or lab.status != "ok" or lab.relative_return_pp is None:
                     r["exclusion"] = r["exclusion"] or (lab.invalid_reason if lab else "no_sync_start_quote")
                     rows.append(r)
@@ -315,6 +324,87 @@ def build_rows(
             history.extend(day_windows)  # only after the day: sigma never sees same-session windows
             prev_series = {k: v[v.index > (s.close_at - timedelta(minutes=400))] for k, v in series.items()}
     return pd.DataFrame(rows)
+
+
+def _build_as_of(sessions: list[Session], as_of: datetime | None) -> datetime:
+    last_close = sessions[-1].close_at
+    assert last_close is not None
+    return ensure_utc(as_of or last_close + timedelta(hours=1), "as_of").to_pydatetime()
+
+
+def _chunk_rows(job: tuple[Any, ...]) -> pd.DataFrame:
+    """One (security, session range) piece; runs in a worker process when workers > 1."""
+    db_url, conn, make_provider, sec, s0, s1, keep_from, target_id, as_of = job
+    own = conn is None and db_url is not None
+    c = connect(db_url, autocommit=True) if own else conn
+    try:
+        f = build_rows(c, make_provider(), [sec], s0, s1, target_id, as_of)
+    finally:
+        if own:
+            c.close()
+    out: pd.DataFrame = f[f["session_date"] >= keep_from].reset_index(drop=True)
+    return out
+
+
+def build_rows_chunked(
+    make_provider: Callable[[], Any],
+    securities: Iterable[str],
+    start: date,
+    end: date,
+    target_id: str = "regular_60m",
+    as_of: datetime | None = None,
+    *,
+    conn: Conn | None = None,
+    db_url: str | None = None,
+    chunk_sessions: int = 250,
+    workers: int = 1,
+) -> pd.DataFrame:
+    """The same rows as `build_rows`, built in pieces of `chunk_sessions` sessions per security (in `workers`
+    processes; each opens its own connection to `db_url`). A piece starts `lookback_sessions + 2` sessions early so
+    sigma and the previous-session series see exactly what one long run would; those warm-up rows are dropped, and
+    event clusters are recomputed over the whole range."""
+    sessions = _sessions(start, end)
+    if not sessions:
+        raise ValueError(f"no open sessions between {start} and {end}")
+    build_as_of = _build_as_of(sessions, as_of)
+    warm = int(load("sigma")["lookback_sessions"]) + 2
+    days = [s.session_date for s in sessions]
+    jobs = []
+    for sec in securities:
+        for i in range(0, len(days), chunk_sessions):
+            j = min(i + chunk_sessions, len(days)) - 1
+            pc = None if workers > 1 else conn
+            jobs.append(
+                (
+                    db_url,
+                    pc,
+                    make_provider,
+                    sec,
+                    days[max(0, i - warm)],
+                    days[j],
+                    days[i],
+                    target_id,
+                    build_as_of,
+                )
+            )
+    if workers > 1:
+        with ProcessPoolExecutor(max_workers=workers) as ex:
+            parts = list(ex.map(_chunk_rows, jobs))
+    else:
+        parts = [_chunk_rows(j) for j in jobs]
+    f = pd.concat(parts, ignore_index=True)
+    own = conn is None and db_url is not None
+    c = connect(db_url, autocommit=True) if own else conn
+    try:
+        of = {sec: clusters(_event_sessions(cast(Conn, c), sec, build_as_of, sessions)[0])
+              for sec in dict.fromkeys(securities)}  # fmt: skip
+    finally:
+        if own and c is not None:
+            c.close()
+    # rebuilt from plain values, so the column gets the same type as in one long run
+    f["event_cluster"] = pd.Series([of[x].get(d) for x, d in zip(f["security_id"], f["session_date"], strict=True)],
+                                   index=f.index)  # fmt: skip
+    return f
 
 
 def _has(provider: Any, security_id: str) -> bool:
@@ -406,6 +496,7 @@ def build_dataset(
             "benchmark_version_ids": sorted(f["benchmark_version_id"].dropna().unique().tolist()),
             "basket_history": cfg.get("basket_history", "strict"),
             "market_data_source": getattr(provider, "source_id", "unknown"),
+            "market_data_layer": getattr(provider, "layer", "quotes_1s"),
         },
         "time_range": {"start": days[0].isoformat(), "end": days[-1].isoformat()},
         "splits": splits,
