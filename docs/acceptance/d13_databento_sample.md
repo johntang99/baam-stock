@@ -1,0 +1,57 @@
+# D-13 vendor sample: Databento (DP 1.01, 1.02)
+
+Date: 2026-11-30. Plan: Databento Standard (live licence not activated). Sample bought with the user's approval
+(estimate $0.86, cap $2; list prices, possibly covered by the plan). The data is **real vendor data** and is
+for internal use only. It lives in `data/databento/` (git-ignored) and is never committed or redistributed.
+
+How to re-run:
+```bash
+uv run python scripts/databento_inspect.py --json data/databento/inspect.json   # free: datasets, ranges, cost estimates
+uv run python scripts/databento_sample.py --dry-run                              # free: re-estimate the bundle
+uv run python scripts/databento_sample.py --max-usd 2                            # spends credits; needs approval
+uv run python scripts/databento_to_fixture.py data/databento/raw/cbbo1s_xnasbasic.dbn.zst data/databento/cbbo1s_xnasbasic.parquet --status data/databento/raw/status_xnas.dbn.zst
+uv run python scripts/validate_sample.py --fixture data/databento/cbbo1s_xnasbasic.parquet
+```
+
+## Sample
+
+17 symbols: NVDA, AMD, AVGO, MU, TSM, MRVL, INTC, QCOM, TXN, ADI, AMAT, LRCX, KLAC, SOXX, SMH, QQQ, SPY.
+
+| File | Dataset / schema | Period |
+|---|---|---|
+| 1-second best bid/ask | XNAS.BASIC `cbbo-1s` (combined across Nasdaq's venues) | 2026-11-24, 25 |
+| 1-second best bid/ask | EQUS.MINI `bbo-1s` | 2026-11-24, 25 |
+| Minute bars | EQUS.MINI `ohlcv-1m` | 2026-10-27 → 11-25 |
+| Official open / close (closing cross) | XNAS.ITCH, XNYS.PILLAR (TSM), ARCX.PILLAR (SPY) `statistics` | 2018-05-01 → 2026-11-25 |
+| Daily bars | EQUS.SUMMARY `ohlcv-1d` (consolidated); XNAS.ITCH `ohlcv-1d` | 2024-07-01 → / 2018-05-01 → |
+| Trading status, instrument definitions | XNAS.ITCH `status`, `definition` | 2026-11-24, 25 |
+
+## Results
+
+**1-second quotes (D-35 thresholds, `validate_sample.py`, rules qr-0.1):**
+
+| Source | Coverage | Qualifying quotes (≥ 95 %) | Peer-basket sync (≥ 95 %) | Result |
+|---|---|---|---|---|
+| XNAS.BASIC cbbo-1s | 100 % all 17 | **97.8 %** (pilots 99.95–99.996 %; lowest QCOM 94.2 %, ADI 93.8 % — wide spreads) | **99.1 %** | ✅ PASS |
+| EQUS.MINI bbo-1s | 100 % | 47.4 % (stale and wide quotes) | 0.3 % | ❌ FAIL |
+
+**Official closes:** the listing exchange's closing-cross price (`stat_type` 11) with its timestamp, plus the
+opening cross (`stat_type` 1), for every session since 2018-05-01: 2,156 sessions per symbol (NVDA on
+2026-11-25: 149.30 at 16:00:00.46 ET). EQUS.SUMMARY daily closes equal these official closes on all 9,075
+overlapping rows (from 2024-07). The single-exchange XNAS.ITCH daily close matches only 7.2 % of rows, so it is
+**not** a close source.
+
+**Halts:** the two sample days had no halts. The status file only shows session transitions, so halt / LULD
+handling is untested on real data. It needs a day with a known halt (to do).
+
+**Vendor quality flags:** Databento marks a few days as "degraded" (for example 2018-05-01, 2021-07-07,
+2021-10-26, 2025-12-15, 2026-01-12, 2026-08-31). Record them as data-quality flags; don't drop them silently.
+
+## What this does not yet show
+
+- **Live latency** (quote → buffer p95 < 1 s): historical records are already sampled to the second. This needs
+  the live feed, which needs the live licence (professional or commercial use: confirm with Databento first).
+- **Daily history ≥ 10 years:** the data starts 2018-05-01 (about 8.6 years). 2016 to April 2018 needs a top-up or a
+  decision to accept 8.6 years (OQ-78).
+- **Splits and dividends:** not in these datasets; still needed for adjusted returns (OQ-78).
+- **News time** (`news_time_known_pct`): D-15, not market data.

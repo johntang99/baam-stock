@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## D-13 Databento sample (DP 1.01, 1.02) — 2026-11-30
+- Vendor: Databento (Standard plan). `scripts/databento_inspect.py` (free metadata and cost estimates only),
+  `scripts/databento_sample.py` (re-estimates first, refuses above `--max-usd`), `scripts/databento_to_fixture.py`
+  (DBN 1-second BBO → the 1-second layer parquet the validator reads). Dependency `databento`; `.env.example`
+  gains `DATABENTO_API_KEY=` (the key lives only in `.env.local`).
+- Sample (≈ $0.86, user-approved): XNAS.BASIC cbbo-1s passes D-35 (97.8 % qualifying, 99.1 % sync); EQUS.MINI
+  fails; official closes from the listing exchanges since 2018-05-01. Report `docs/acceptance/d13_databento_sample.md`. OQ-78.
+
 ## contract-1.2 · Phase 7 trader service (DP 7.01–7.10; AC-77–AC-85) — 2026-11-30
 - **Contract contract-1.2** (append only), migration `0018_trading.sql`: schema `trading` (broker_accounts, risk_limits,
   mode_changes, reminders, orders, trade_approvals, fills, positions, kill_switch_events, reconciliations,
