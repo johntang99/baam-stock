@@ -55,3 +55,16 @@ handling is untested on real data. It needs a day with a known halt (to do).
   decision to accept 8.6 years (OQ-78).
 - **Splits and dividends:** not in these datasets; still needed for adjusted returns (OQ-78).
 - **News time** (`news_time_known_pct`): D-15, not market data.
+
+## Connection (2026-11-30, OQ-79)
+
+`MARKETDATA_PROVIDER=databento` reads the local cache (`uv run sr databento build`). On the real sample:
+- The cache's 1-second layer gives the same D-35 result (97.8 % / 99.1 %, PASS).
+- `sr databento load-daily` (scratch database) loaded 31,956 daily bars for 15 securities (2018-05-01 → 2026-11-25).
+  A reload changed nothing. Refused: KLAC (2026-06-12) and SOXX (2026-11-05), unverified jumps. SMH has 200
+  missing closes from before its listing move.
+- With KLAC loaded under an *assumed* 10:1 ratio (diagnostic in the scratch database only, not a confirmation), a
+  close_5d dataset built 8,348 real rows (train 2018-07 → 2023-11, holdout 2024-11 → 2026-11) and a model trained.
+- Not yet possible: the Phase 1 intraday run needs trained intraday models, so it needs months of 1-second and
+  minute history. Free estimates: 1 year of XNAS.BASIC cbbo-1s ≈ $39.71 list (Standard may include 1 year of L1);
+  minute bars 2024-07 → ≈ $4.87.

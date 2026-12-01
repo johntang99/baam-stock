@@ -1,5 +1,5 @@
-"""MarketDataProvider interface (MP §3.2). Vendor adapters (D-13, not selected) implement this; Phase 0 ships
-only the synthetic Parquet fixture implementation. No real paid API is called and no keys are stored."""
+"""MarketDataProvider interface (MP §3.2). Implementations: the synthetic Parquet fixture and Databento (D-13,
+`providers/databento.py`). No paid call happens without an approved, capped fetch; no keys are stored."""
 
 from __future__ import annotations
 

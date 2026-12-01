@@ -51,6 +51,7 @@ uv run sr horizon dataset|train|evaluate|publish|settle --target close_5d …   
 uv run trader status --account ACCT; uv run trader kill|resume|confirm|reject …   # 交易服务（DP 7.10；TRADER_DATABASE_URL，角色 trader_service；真实下单关闭）
 uv run sr signals define-example|backtest|start-paper|paper|submit|approve …   # 买卖信号（DP 6.02–6.08；模拟盘需 paper_enabled）
 uv run sr audience <mdl>; uv run sr back-office [--as-of …]; uv run sr compliance; uv run sr recalibrate <mdl>   # 可见层级评估、复盘/漂移/报表、合规（DP 3.10–3.15；再校准只进影子）
+uv run sr databento estimate|fetch|build|load-daily|splits …   # D-13 Databento（estimate 免费；fetch 花钱，须 --max-usd 与 --yes 且经用户批准；实时默认关闭）
 uv run python scripts/drill.py                 # 运维演练（合成数据、临时库；需 TEST_DATABASE_URL），记录写入 docs/runbooks/drills/
 ```
 
@@ -62,5 +63,6 @@ uv run python scripts/drill.py                 # 运维演练（合成数据、�
   3. **contract-1.0 与 Phase 5 完成（编码，合成数据）**：`close_1d` / `close_5d` / `close_20d`、日线与时点基本面、`sr/horizon/`、门槛 horizon-0.1、16:30 槽位（`config/horizon.yaml enabled` 默认关闭）；迁移 0016；AC-62～AC-68（`docs/acceptance/phase5.md`，2026-11-30；OQ-75）。开启使用仍按 roadmap §1.2。
   4. **contract-1.1 与 Phase 6 完成（编码，合成数据）**：信号定义六要素与版本、成本模型、滚动前推含成本回测与门槛 signal-0.1、模拟盘（`config/signals.yaml paper_enabled` 默认关闭）、审批流程、`/admin/signals`；迁移 0017；AC-69～AC-76（`docs/acceptance/phase6.md`，2026-11-30；OQ-76）。研究系统内不发送任何订单。下一步：Phase 7 `services/trader/`（`trading` schema、模拟版 `BrokerAdapter`、风控、对账、审计、kill switch；真实下单默认关闭；契约增量需用户同意）。
   5. **contract-1.2 与 Phase 7 完成（编码，模拟券商）**：`services/trader/` 独立包与 `trading` schema、角色 `trader_service`、模拟版 `BrokerAdapter`（真实券商占位构造即报错）、两人签字的模式与额度、7a / 7b / 7c 交易循环、风控与数据前提、kill switch（人工 + 自动，只能由人恢复）、每日对账、审计哈希链、演练、CLI 与运维手册；迁移 0018；AC-77～AC-85（`docs/acceptance/phase7.md`，2026-11-30；OQ-77）。**真实下单默认关闭**，开启须券商选定、法律 / 税务 / 内部授权确认、研究员与审核人书面签字后由人手动操作。
+  6. **D-13 = Databento（2026-11-30）**：样本通过 D-35（XNAS.BASIC cbbo-1s；`docs/acceptance/d13_databento_sample.md`，OQ-78）；`sr/marketdata/providers/databento.py` 连接完成（MARKETDATA_PROVIDER=databento、日线自 2018-05、拆股须列入 `config/marketdata.yaml`，OQ-79）。待办：人工核实 KLAC 2026-06-12、SOXX 2026-11-05 跳变；分红来源；实时授权；更长历史的购买（需批准）。
   - 需要用户并行推进：D-13 行情样本（含历史 NBBO 与 ≥ 10 年日线）、D-15 新闻授权、D-16 共识数据、券商候选与模拟账户、法律 / 税务 / 内部授权确认。
 - 数据库测试：设置 `TEST_DATABASE_URL`（管理员连接串，测试会建临时库）后运行 pytest；CI 自带 postgres:17。

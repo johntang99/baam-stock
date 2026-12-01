@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## D-13 Databento connection (MarketDataProvider + daily bars) — 2026-11-30
+- `sr/marketdata/providers/databento.py`: capped fetch (free estimate first; refuses above `--max-usd` or without
+  `--yes`), cache build (DBN → 1-second layer, official open / close crosses, consolidated daily bars),
+  `DatabentoProvider` (quotes_1s / get_bars / get_official_close with the as_of guard; live `stream_quotes` OFF
+  unless `databento.live.enabled`), `DatabentoDailyBars`, `provider()` (MARKETDATA_PROVIDER = fixture | databento).
+- `sr databento estimate | fetch | build | load-daily | splits`; `config/marketdata.yaml` md-0.1; data source
+  `src_databento` (seed regenerated).
+- Real-data checks (scratch DB): 31,956 daily bars for 15 securities from 2018-05-01, reload unchanged; KLAC and
+  SOXX refused for unverified jumps; a close_5d dataset and training run on real bars (KLAC diagnostic only).
+- Tests `services/py/tests/test_databento.py` (13, no network). OQ-79.
+
 ## D-13 Databento sample (DP 1.01, 1.02) — 2026-11-30
 - Vendor: Databento (Standard plan). `scripts/databento_inspect.py` (free metadata and cost estimates only),
   `scripts/databento_sample.py` (re-estimates first, refuses above `--max-usd`), `scripts/databento_to_fixture.py`

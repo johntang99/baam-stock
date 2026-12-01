@@ -165,6 +165,17 @@ def main(argv: list[str] | None = None) -> int:
     sg.add_argument("--actor", default=None)
     sg.add_argument("--note", default=None)
     sg.add_argument("--as-of", default=None)
+    dbn = sub.add_parser(
+        "databento",
+        help="D-13 Databento: estimate / fetch (spends, needs --yes) / build cache / load daily bars",
+    )
+    dbn.add_argument("action", choices=["estimate", "fetch", "build", "load-daily", "splits"])
+    dbn.add_argument("--kinds", default="quotes,status", help="estimate/fetch: quotes,status,closes,daily")
+    dbn.add_argument("--symbols", default=None, help="default: the 17-symbol universe")
+    dbn.add_argument("--from", dest="start", default=None)
+    dbn.add_argument("--to", dest="end", default=None)
+    dbn.add_argument("--max-usd", type=float, default=None, help="fetch: refuse above this estimate")
+    dbn.add_argument("--yes", action="store_true", help="fetch: a person approved the estimate")
     for name in PHASE1:
         sub.add_parser(name, help="Phase 1 (not implemented yet)")
     a = ap.parse_args(argv)
@@ -174,6 +185,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_back_office(a)
     if a.cmd == "horizon":
         return cmd_horizon(a)
+    if a.cmd == "databento":
+        return cmd_databento(a)
     if a.cmd == "signals":
         return cmd_signals(a)
     if a.cmd == "run":
@@ -615,6 +628,68 @@ def cmd_back_office(a: argparse.Namespace) -> int:
         return 0
     finally:
         conn.close()
+
+
+UNIVERSE = "NVDA,AMD,AVGO,MU,TSM,MRVL,INTC,QCOM,TXN,ADI,AMAT,LRCX,KLAC,SOXX,SMH,QQQ,SPY"
+
+
+def cmd_databento(a: argparse.Namespace) -> int:
+    """sr databento (D-13, OQ-78). estimate is free; fetch spends credits and needs --max-usd and --yes after a person
+    approved the estimate; build converts downloaded files; load-daily appends daily_bars; splits lists candidates."""
+    import json as _json
+    from datetime import date as _date
+
+    from sr.marketdata.providers import databento as dbx
+
+    syms = (a.symbols or UNIVERSE).split(",")
+    if a.action in ("estimate", "fetch"):
+        if not (a.start and a.end):
+            print("--from and --to are required", file=sys.stderr)
+            return 2
+        import databento as db
+
+        reqs = [
+            r
+            for k in a.kinds.split(",")
+            for r in dbx.plan(k, syms, _date.fromisoformat(a.start), _date.fromisoformat(a.end))
+        ]
+        client = db.Historical(dbx.api_key())
+        if a.action == "estimate":
+            est = dbx.estimate(client, reqs)
+            print(_json.dumps({"total_usd": round(sum(e["usd"] for e in est), 4), "requests": est}, indent=2))
+            return 0
+        cap = a.max_usd if a.max_usd is not None else float(dbx.cfg()["fetch"]["default_max_usd"])
+        out = dbx.fetch(client, reqs, cap, a.yes)
+        print(_json.dumps(out, indent=2, default=str))
+        return 1 if "refused" in out else 0
+    if a.action == "build":
+        print(_json.dumps(dbx.build_cache(), indent=2))
+        return 0
+    if a.action == "splits":
+        import pandas as pd
+
+        cl = pd.read_parquet(dbx.cache_dir() / "cache" / "closes.parquet")
+        print(_json.dumps(dbx.split_candidates(cl), indent=2, default=str))
+        return 0
+    from sr.db import connect
+    from sr.horizon.bars import ingest_bars
+
+    src = dbx.DatabentoDailyBars()
+    sids = [dbx.sid_of(s) for s in syms]
+    f = src.frame[src.frame["security_id"].isin(sids)]
+    conn = connect(autocommit=True)
+    try:
+        counts = ingest_bars(conn, f, src.source_id)
+    finally:
+        conn.close()
+    print(
+        _json.dumps(
+            {"counts": counts, "refused_unconfirmed_splits": src.refused, "missing_closes": src.missing},
+            indent=2,
+            default=str,
+        )
+    )
+    return 0
 
 
 def cmd_horizon(a: argparse.Namespace) -> int:

@@ -10,7 +10,7 @@
 - `metrics()`: per-symbol and overall vendor latency (`received_at - quote_ts`) p50 / p95 and last-tick age.
 
 `SimulatedFeed` replays a recorded 1-second fixture as a tick stream (synthetic, 虚构). Outage windows drop ticks,
-for tests and drills. No vendor is wired in: the D-13 adapter goes in `sr/marketdata/providers/<vendor>.py`.
+for tests and drills. The D-13 vendor adapter is `sr/marketdata/providers/databento.py` (live feed off by default).
 """
 
 from __future__ import annotations

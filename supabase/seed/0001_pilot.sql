@@ -9,6 +9,7 @@ insert into data_sources (source_id, kind, provider, license_scope, verification
   ('src_federal_register', 'policy', 'federal_register', 'public', 'proposed', 's', 'D-15'),
   ('src_alfred', 'macro', 'alfred_stlouisfed', 'public', 'proposed', 'minute', 'D-15; DP 2.19 macro first releases (ALFRED vintages); live needs FRED_API_KEY'),
   ('src_courtlistener', 'court', 'courtlistener_recap', 'public', 'proposed', 'day', 'D-15; DP 2.20 dockets; live needs COURTLISTENER_API_TOKEN'),
+  ('src_databento', 'market_data', 'databento', 'licensed_internal', 'proposed', 'ms', 'D-13 (OQ-78): XNAS.BASIC cbbo-1s quotes, listing-exchange closing crosses, EQUS.SUMMARY daily bars; internal use only; key DATABENTO_API_KEY'),
   ('src_user_submission', 'user_submission', 'user_submission', 'licensed_internal', 'proposed', 's', 'DP 2.27 user-submitted links / text (D-47); not trusted by default, verified per submission'),
   ('src_sec_companyfacts', 'filing', 'sec_edgar_xbrl', 'public', 'proposed', 'day', 'contract-1.0 / DP 5.03: XBRL companyfacts (filing date only, point in time)');
 

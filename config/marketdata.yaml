@@ -1,0 +1,33 @@
+# Market-data provider settings (D-13 = Databento, OQ-78). The provider is chosen by MARKETDATA_PROVIDER
+# (fixture | databento); the key is DATABENTO_API_KEY in .env.local only. Nothing here spends money on its own:
+# historical downloads run only through `sr databento fetch --max-usd … --yes` (a person approves the estimate).
+version: md-0.1
+databento:
+  cache_dir: data/databento            # git-ignored; raw DBN under raw/, converted layers under cache/
+  quotes: {dataset: XNAS.BASIC, schema: cbbo-1s}          # passed D-35 on the sample (EQUS.MINI failed)
+  status: {dataset: XNAS.ITCH, schema: status}            # halts; listing venue for most of the universe
+  # official open / close crosses come from each security's listing exchange
+  closes:
+    default: XNAS.ITCH
+    by_symbol: {TSM: XNYS.PILLAR, SPY: ARCX.PILLAR}
+  daily_ohlcv: {dataset: EQUS.SUMMARY, schema: ohlcv-1d}  # consolidated; equals the official close (2024-07 →)
+  stat_types: {open: 1, close: 11}                        # Databento StatType OPENING_PRICE / CLOSE_PRICE
+  live:
+    enabled: false        # needs the Databento live licence (professional-use terms to be confirmed); a person turns it on
+  fetch:
+    default_max_usd: 2.0  # a fetch refuses when the free estimate is above --max-usd
+  # Splits. Databento's equity datasets carry no corporate actions, so a close-to-close jump near a whole ratio is
+  # a split CANDIDATE; the daily-bar loader refuses a security with any candidate not listed here.
+  # status: proposed = detected in the official closes AND matches the public announcement as known to Claude
+  #         (confirm against the issuer's notice); confirmed = checked by a person.
+  split_detection: {min_ratio: 1.6, tolerance_pct: 12}
+  splits:
+    - {symbol: NVDA, ex_date: 2021-07-20, ratio: 4,  status: proposed}
+    - {symbol: NVDA, ex_date: 2024-06-10, ratio: 10, status: proposed}
+    - {symbol: AVGO, ex_date: 2024-07-15, ratio: 10, status: proposed}
+    - {symbol: LRCX, ex_date: 2024-10-03, ratio: 10, status: proposed}
+    - {symbol: SMH,  ex_date: 2023-05-05, ratio: 2,  status: proposed}
+    - {symbol: SOXX, ex_date: 2024-03-07, ratio: 3,  status: proposed}
+    # Unverified jumps in the 2026-11-30 sample (after Claude's knowledge; a person must check and add them):
+    #   KLAC 2026-06-12 (prev/close ≈ 9.48), SOXX 2026-11-05 (≈ 3.42)
+  dividends: none          # not in these datasets: dividend_cash = 0 (total return excludes dividends; OQ-79)
