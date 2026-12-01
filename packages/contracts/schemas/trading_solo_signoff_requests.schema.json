@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/trading_solo_signoff_requests.schema.json",
+  "title": "trading_solo_signoff_requests",
+  "description": "DC §3.11 (contract-1.3); trading.solo_signoff_requests — a paper account's mode or limits change requested by one person, confirmable by the same person 24 h or more later (OQ-82); append-only",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "request_id": {
+      "type": "string",
+      "pattern": "^ssr_"
+    },
+    "account_id": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "mode",
+        "limits"
+      ]
+    },
+    "payload": {
+      "type": "object"
+    },
+    "requested_by": {
+      "type": "string"
+    },
+    "note": {
+      "type": "string",
+      "minLength": 1
+    },
+    "requested_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "request_id",
+    "account_id",
+    "kind",
+    "payload",
+    "requested_by",
+    "note",
+    "requested_at"
+  ],
+  "additionalProperties": false
+}

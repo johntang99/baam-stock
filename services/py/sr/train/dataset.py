@@ -235,7 +235,14 @@ def build_rows(
         prev_series: dict[str, pd.Series] = {}
         for s in sessions:
             assert s.open_at is not None and s.close_at is not None
-            bmv, weights = benchmark_version(conn, sec, s.session_date)
+            try:
+                bmv, weights = benchmark_version(conn, sec, s.session_date)
+            except KeyError:
+                if cfg.get("basket_history", "strict") != "end_version":
+                    raise
+                # OQ-80: no basket version existed yet on that session; use the one in force at build time (today's
+                # basket for history, as Phase 5 does, OQ-75), recorded as source_versions.basket_history.
+                bmv, weights = benchmark_version(conn, sec, build_as_of.astimezone(ET).date())
             ids = [sec, *weights, *refs]
             raw = provider.quotes_1s([i for i in ids if _has(provider, i)], s.open_at - warm, s.close_at)
             q = evaluate_quotes(raw) if len(raw) else raw
@@ -387,6 +394,7 @@ def build_dataset(
             "sigma_model_version": load("sigma")["sigma_model_version"],
             "calendar_version": get_calendar().session(days[0]).calendar_version,
             "benchmark_version_ids": sorted(f["benchmark_version_id"].dropna().unique().tolist()),
+            "basket_history": cfg.get("basket_history", "strict"),
             "market_data_source": getattr(provider, "source_id", "unknown"),
         },
         "time_range": {"start": days[0].isoformat(), "end": days[-1].isoformat()},

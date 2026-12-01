@@ -7,8 +7,9 @@
   trader verify-audit
 
 Switching a mode or setting risk limits needs two people and a written sign-off (`mode` / `limits` with --actor,
---approved-by and --signoff). There is no option to turn real orders on, and there is no real broker in this
-repository.
+--approved-by and --signoff). Shadow phase, paper accounts only (OQ-82): one person may `solo-request` a mode or limits
+change and `solo-confirm` it themselves 24 hours or more later; it is recorded as solo. There is no option to turn real
+orders on, and there is no real broker in this repository.
 """
 
 from __future__ import annotations
@@ -20,10 +21,12 @@ from typing import Any
 
 from trader.controls import (
     change_mode,
+    confirm_solo,
     current_mode,
     decide_order,
     kill_active,
     limits,
+    request_solo,
     resume,
     set_limits,
     trigger_kill,
@@ -50,6 +53,17 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--order", required=True)
         p.add_argument("--actor", required=True)
         p.add_argument("--note")
+    p = sub.add_parser("solo-request")  # shadow phase, paper accounts only (OQ-82)
+    p.add_argument("--account", required=True)
+    p.add_argument("--actor", required=True)
+    p.add_argument("--kind", choices=("mode", "limits"), required=True)
+    p.add_argument("--set", dest="mode_value")
+    p.add_argument("--limits-json")
+    p.add_argument("--note", required=True)
+    p = sub.add_parser("solo-confirm")
+    p.add_argument("--request", required=True)
+    p.add_argument("--actor", required=True)
+    p.add_argument("--note", required=True)
     sub.add_parser("verify-audit")
     a = ap.parse_args(argv)
     conn = connect()
@@ -78,6 +92,17 @@ def main(argv: list[str] | None = None) -> int:
                     conn, a.account, json.loads(a.limits_json), a.actor, a.approved_by, a.signoff, a.note
                 )
             }
+        elif a.cmd == "solo-request":
+            payload = ({"mode": a.mode_value, "real_orders": False} if a.kind == "mode"
+                       else {"limits": json.loads(a.limits_json)})  # fmt: skip
+            out = {"request_id": request_solo(conn, a.account, a.kind, payload, a.actor, a.note),
+                   "confirm_after": "24 hours from now (trader solo-confirm --request … --actor … --note …)"}  # fmt: skip
+        elif a.cmd == "solo-confirm":
+            try:
+                out = {"applied": confirm_solo(conn, a.request, a.actor, a.note)}
+            except Exception as e:  # noqa: BLE001 — the database explains (too early, mismatch, real account)
+                print(str(e).splitlines()[0], file=sys.stderr)
+                return 2
         elif a.cmd in ("confirm", "reject"):
             try:
                 out = {"approval_id": decide_order(conn, a.order, a.cmd, a.actor, a.note)}

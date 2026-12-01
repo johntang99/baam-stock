@@ -273,3 +273,17 @@ def test_databento_daily_bars_load_append_only(conn) -> None:  # type: ignore[no
     assert list(late["session_date"]) == [date(2026, 11, 2), date(2026, 11, 3)]  # 11-04 not yet available
     src = conn.execute("select license_scope from data_sources where source_id = 'src_databento'").fetchone()
     assert src is not None
+
+
+def test_cli_provider_choice(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, fixture_path: Path) -> None:
+    from sr import cli
+    from sr.marketdata.providers.fixture import FixtureProvider
+
+    assert isinstance(cli._provider(str(fixture_path)), FixtureProvider)  # --fixture wins
+    monkeypatch.setenv("MARKETDATA_PROVIDER", "databento")
+    monkeypatch.setattr(dbx, "cache_dir", lambda: _cache(tmp_path))
+    p = cli._provider(None, T("21:00:00.9").to_pydatetime())
+    assert isinstance(p, dbx.DatabentoProvider) and p.as_of == T("21:00:00.9")
+    monkeypatch.setenv("MARKETDATA_PROVIDER", "fixture")
+    with pytest.raises(ValueError):
+        cli._provider(None)

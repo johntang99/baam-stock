@@ -20,7 +20,10 @@ Post = Callable[[str, dict[str, str], bytes], int]
 
 
 def http_post(url: str, headers: dict[str, str], body: bytes) -> int:
-    req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+    # Resend's edge refuses Python-urllib's default user agent (Cloudflare 1010), so name the client
+    req = urllib.request.Request(
+        url, data=body, headers={"User-Agent": "baam-stock-ops/1.0", **headers}, method="POST"
+    )
     with urllib.request.urlopen(req, timeout=10) as r:  # noqa: S310 (configured https URL)
         return int(r.status)
 

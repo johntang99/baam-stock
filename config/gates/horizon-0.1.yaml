@@ -15,6 +15,7 @@ default:
   key_group_min_rows: 30
 approval:
   require_distinct_reviewer: true
+  allow_solo_review: true                     # shadow phase (OQ-82): the submitter may approve after >= 24 h, recorded as solo; real money still needs two people
 bootstrap:
   n_resamples: 2000
   ci: 0.95

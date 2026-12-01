@@ -1,5 +1,25 @@
 # baam-stock
 
+lsof -ti:4020 | xargs kill -9
+rm -rf .next
+npm run dev
+
+npm install
+
+
+vercel firewall attack-mode enable
+
+
+npm run build
+
+git add .
+git commit -m "Update: describe your changes"
+git pull --rebase
+git push
+
+
+
+
 US-stock short-term research and forecast system: first NVDA, AMD, AVGO and MU, then TSM and MRVL.
 It is for **research and validation only**. It does not execute trades and is not investment advice.
 All sample data in this repository is **synthetic (虚构)**.

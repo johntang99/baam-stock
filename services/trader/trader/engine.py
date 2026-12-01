@@ -32,6 +32,7 @@ from trader.broker import (
     BrokerOrder,
     BrokerRejected,
     RealOrdersDisabled,
+    broker_name,
     last_closed_session,
 )
 from trader.controls import account, current_mode, kill_active, limits, trigger_kill
@@ -203,6 +204,13 @@ def risk_check(conn: Conn, account_id: str, lim: dict[str, Any] | None, o: dict[
     return why
 
 
+def _qty(notional: float, px: float) -> float:
+    """Shares for a notional; whole shares (rounded down) when the broker needs them (config whole_shares)."""
+    if config().get("whole_shares", False) or broker_name() == "alpaca_paper":
+        return float(int(notional / px))
+    return round(notional / px, 6)
+
+
 def _legs(
     conn: Conn, sig: dict[str, Any], equity: float, now: datetime, account_id: str
 ) -> list[dict[str, Any]]:
@@ -218,7 +226,9 @@ def _legs(
         if px is None or px <= 0:
             return []
         notional = float(sig["size_pct"]) / 100 * equity
-        qty = round(notional / px, 6)
+        qty = _qty(notional, px)
+        if qty <= 0:
+            return []
         side = "buy" if sig["direction"] == "long" else "sell"
         legs = [
             {
@@ -230,9 +240,9 @@ def _legs(
             }
         ]
         hp = last_price(conn, hedge, now)
-        if hedged and hp:
+        if hedged and hp and _qty(notional, hp) > 0:
             legs.append({"leg": "hedge", "security_id": hedge, "side": "sell" if side == "buy" else "buy",
-                         "qty": round(notional / hp, 6), "notional": notional})  # fmt: skip
+                         "qty": _qty(notional, hp), "notional": notional})  # fmt: skip
     else:  # exit: close exactly what the entry signal's legs filled
         entry = sig["reasons"].get("entry_signal_id")
         legs = []
@@ -291,13 +301,17 @@ def _send(
 
 
 def _signals(conn: Conn, account_id: str, since: date) -> list[dict[str, Any]]:
+    """Approved signals not yet handled; a REAL account skips anything approved solo (OQ-82: real money needs two people)."""
     return [dict(r) for r in conn.execute(
         """select s.*, d.rules, d.input_model_version_ids from signals s join signal_definitions d using (signal_definition_id)
             where d.status = 'approved' and s.action in ('enter', 'exit') and s.session_date >= %s
               and not exists (select 1 from trading.reminders r where r.account_id = %s and r.signal_id = s.signal_id)
               and not exists (select 1 from trading.orders o where o.account_id = %s and o.signal_id = s.signal_id)
+              and (not %s or not exists (select 1 from solo_reviews v
+                     where (v.object_type = 'signal_definition' and v.object_id = d.signal_definition_id)
+                        or (v.object_type = 'model_version' and v.object_id = any(d.input_model_version_ids))))
             order by s.session_date, s.generated_at, s.signal_id""",
-        (since, account_id, account_id),
+        (since, account_id, account_id, account(conn, account_id)["kind"] == "real"),
     ).fetchall()]  # fmt: skip
 
 

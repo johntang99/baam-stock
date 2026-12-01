@@ -113,6 +113,7 @@ def apply_horizon_gate(
     meta = {"version": VERSION, "shadow_sessions_min": int(g["shadow_sessions_min"]),
             "holdout_sessions_min": int(g["holdout_sessions_min"]),
             "require_distinct_reviewer": bool(c["approval"]["require_distinct_reviewer"]),
+        "allow_solo_review": bool(c["approval"].get("allow_solo_review", False)),
             "holdout_sessions": holdout_sessions, "shadow_days": shadow_sessions, "n_independent_windows": n_ind,
             "degraded_groups": degraded, "block": c["bootstrap"]["block"]}  # fmt: skip
     if failed:

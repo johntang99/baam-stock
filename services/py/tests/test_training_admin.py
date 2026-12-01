@@ -662,3 +662,27 @@ def test_lifecycle_rules_and_read_policies(conn, provider, tmp_path) -> None:  #
         "metrics"
     ]
     assert e["gate"]["shadow_sessions_min"] == 20 and json.dumps(e)  # the thresholds it was judged with
+
+
+def test_solo_review_of_a_model_after_24_hours(conn, provider, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """OQ-82 (shadow phase): the submitter may approve their own model 24 h or more after submitting, recorded in
+    solo_reviews; before that the database refuses. SYNTHETIC."""
+    c, cand, res = shadow_line(conn, provider, tmp_path)
+    sh = res.outputs["shadow_prediction_ids"][0]
+    lp = conn.execute(
+        "select shadow_of_prediction_id from predictions where prediction_id = %s", (sh,)
+    ).fetchone()["shadow_of_prediction_id"]
+    settle_all(conn, provider, [sh, lp])
+    clone_sessions(conn, sh, 19)
+    ev = passing_evaluation(conn, cand, c.models.direction_id)
+    deploy.submit(conn, cand, ev, "u_me")
+    with pytest.raises(psycopg.errors.Error, match="cannot approve their own model version yet"):
+        deploy.approve(conn, cand, "u_me", "too soon", role="reviewer")
+    conn.execute("set session_replication_role = replica")  # test-only time travel past the append-only guard
+    conn.execute("update model_review_events set at = now() - interval '25 hours' "
+                 "where model_version_id = %s and action = 'submit'", (cand,))  # fmt: skip
+    conn.execute("set session_replication_role = origin")
+    deploy.approve(conn, cand, "u_me", "SYNTHETIC: re-read the evaluation a day later", role="reviewer")
+    assert deploy.deployed_model(conn, "regular_60m") == cand
+    sr = conn.execute("select * from solo_reviews where object_id = %s", (cand,)).fetchone()
+    assert sr["object_type"] == "model_version" and sr["actor"] == "u_me"

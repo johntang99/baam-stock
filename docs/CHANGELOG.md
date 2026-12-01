@@ -1,5 +1,35 @@
 # CHANGELOG
 
+## contract-1.3: solo review for the shadow phase — 2026-12-01
+- Migration 0019 (user-approved; OQ-82): `solo_reviews`; `model_approve` / `signal_definition_approve` let the submitter
+  approve after 24 h when the gate allows it (`allow_solo_review: true` in gate-0.1, horizon-0.1, signal-0.1, written to
+  the gate metadata); `trading.solo_signoff_requests`; the two-person CHECKs on `trading.risk_limits` /
+  `trading.mode_changes` became a trigger that also accepts a matured solo request on a paper account without real
+  orders.
+- Trader: `request_solo` / `confirm_solo`, `trader solo-request` / `solo-confirm`; real accounts skip signals approved
+  solo. Paper only; real money still needs two different people.
+- DC, JSON Schemas (`solo_reviews`, `trading_solo_signoff_requests`), examples and generated code at contract-1.3.
+  Tests: `services/trader/tests/test_solo.py` (4), solo approval of a model and of a signal definition.
+
+## Worker server, Alpaca paper broker, alert fix — 2026-12-01
+- DigitalOcean droplet `baam-worker` set up (hardened; code + secrets env; `infra/systemd/baam-worker.service`
+  installed disabled; smoke check against Supabase passed). `infra/deploy.md`.
+- Alerts: email via Resend failed with Cloudflare 1010 on Python's default user agent; `http_post` now names the
+  client. A test alert reached the operator.
+- Trader: `trader/alpaca.py` AlpacaPaperBroker (paper endpoint only), `broker_name()` / `make_broker()` (TRADER_BROKER:
+  paper | alpaca_paper), whole-share sizing for Alpaca. Tests `services/trader/tests/test_alpaca.py` (9, no network).
+  OQ-81. Real orders stay off; no real broker adapter exists.
+- Databento: `Request` refuses a mangled symbol list (a comma string split into letters cost $0.55 once); the fetch
+  log writes dates as text. Minute trade bars 2023-11 → 2026-11 bought ($5.81, user-approved).
+
+## Real-data intraday datasets — 2026-12-01
+- `sr dataset` builds an intraday training dataset from the provider; `sr run` / `sr replay` take `--fixture` or
+  MARKETDATA_PROVIDER (databento). Session files are shared across provider instances.
+- `config/dataset.yaml basket_history: end_version` (OQ-80): sessions before a basket's first version use the
+  build-time basket, recorded in `source_versions`; `strict` refuses. Tests: basket history, CLI provider choice.
+- Minute quote history bought (XNAS.BASIC cbbo-1m 2024-07 →, XNAS.ITCH bbo-1m 2018-05 → 2024-06; user-approved). The
+  minute trade bars were refused by the account's monthly limit.
+
 ## Remote Supabase migrated; alert override — 2026-12-01
 - Supabase project brought from 0003 to 0018 (user-approved): backup, rehearsal on a restored copy, then one
   transaction per migration with its history row; seed synced without overwriting; verified identical to a fresh build.

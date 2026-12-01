@@ -16,3 +16,5 @@ preconditions:                            # pause NEW positions (exits still all
   pause_on_model_not_live: true
 reconciliation:
   qty_tolerance: 0
+broker: paper                             # paper (simulated, in-process) | alpaca_paper (Alpaca's paper endpoint; OQ-81). No real broker exists here
+whole_shares: false                       # true for alpaca_paper: closing orders take whole shares only (sizes round down)

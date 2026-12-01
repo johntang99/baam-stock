@@ -18,8 +18,16 @@ repository, CI or a developer machine.
 
 Changing a mode (7a → 7b → 7c) or risk limits: `trader mode` / `trader limits` with `--actor` (researcher),
 `--approved-by` (reviewer, a different person) and `--signoff` (reference to the written sign-off). The database refuses
-a single person or an empty sign-off. Every step is in `trading.audit_events`; `trader verify-audit` checks the hash
+a single person or an empty sign-off — except the shadow-phase solo review below. Every step is in `trading.audit_events`; `trader verify-audit` checks the hash
 chain.
+
+**Solo review (shadow phase, paper accounts only; contract-1.3, OQ-82).** With no second person, one person may
+`trader solo-request --account ACCT --actor NAME --kind mode --set alerts_7a --note "…"` (or `--kind limits
+--limits-json '{…}'`) and, 24 hours or more later, `trader solo-confirm --request ssr_… --actor NAME --note "…"`.
+The change is recorded as solo (`signoff_ref solo:ssr_…`, note "solo review: …"). The database refuses it on a real
+account, with real orders, before 24 hours, with different content, or twice. Models and signal definitions work the
+same way in the research system: the submitter may approve after 24 hours (`solo_reviews`). A real account skips any
+signal whose definition or input model was approved solo, so real money still needs a second person.
 
 Drill (before going live and every quarter, on a **paper** account): `trader.ops.drill` runs manual stop → no new
 orders → disconnect stops → reconnect does not resume → a person resumes, and writes the result to the audit chain.

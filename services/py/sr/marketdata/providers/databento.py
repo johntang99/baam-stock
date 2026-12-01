@@ -90,6 +90,12 @@ class Request:
     start: str
     end: str  # exclusive
 
+    def __post_init__(self) -> None:
+        # a paid request with a mangled symbol list (a comma string split into letters) wastes credits;
+        # the universe has no one-letter tickers, so one-letter symbols are refused
+        if isinstance(self.symbols, str) or any(len(s) < 2 or "," in s for s in self.symbols):
+            raise ValueError(f"{self.name}: symbols must be a tuple of tickers, got {self.symbols!r:.80}")
+
     def kwargs(self) -> dict[str, Any]:
         return {"dataset": self.dataset, "schema": self.schema, "symbols": list(self.symbols),
                 "start": self.start, "end": self.end}  # fmt: skip
@@ -152,7 +158,7 @@ def fetch(
             "fetched_at": datetime.now(UTC).isoformat(),
         }
         with (raw / "manifest.jsonl").open("a") as f:
-            f.write(json.dumps(rec) + "\n")
+            f.write(json.dumps(rec, default=str) + "\n")
         result["files"].append(path.name)
     return result
 
@@ -432,6 +438,9 @@ def _write(df: pd.DataFrame, path: Path) -> None:
 
 
 # ------------------------------------------------------------------------------------------------ read
+_DAY_CACHE: dict[str, pd.DataFrame] = {}
+
+
 class DatabentoProvider:
     """MarketDataProvider over the local Databento cache (and the live feed when enabled)."""
 
@@ -442,7 +451,6 @@ class DatabentoProvider:
         base = (root or cache_dir()) / "cache"
         self.as_of = ensure_utc(as_of, "as_of") if as_of is not None else None
         self._qdir, cp = base / "quotes_1s", base / "closes.parquet"
-        self._days: dict[date, pd.DataFrame] = {}
         self._closes = pd.read_parquet(cp) if cp.exists() else pd.DataFrame()
         self.synthetic = False
         self._live_factory = live_factory
@@ -456,12 +464,14 @@ class DatabentoProvider:
         return sorted(date.fromisoformat(p.stem) for p in self._qdir.glob("*.parquet"))
 
     def _day(self, d: date) -> pd.DataFrame:
-        if d not in self._days:
-            p = self._qdir / f"{d.isoformat()}.parquet"
-            if len(self._days) >= 5:  # keep a few sessions in memory
-                self._days.pop(next(iter(self._days)))
-            self._days[d] = pd.read_parquet(p) if p.exists() else pd.DataFrame(columns=LAYER_COLS)
-        return self._days[d]
+        """Session files are shared by every provider instance (replay makes one per time step); a few stay loaded."""
+        p = self._qdir / f"{d.isoformat()}.parquet"
+        key = str(p)
+        if key not in _DAY_CACHE:
+            if len(_DAY_CACHE) >= 6:
+                _DAY_CACHE.pop(next(iter(_DAY_CACHE)))
+            _DAY_CACHE[key] = pd.read_parquet(p) if p.exists() else pd.DataFrame(columns=LAYER_COLS)
+        return _DAY_CACHE[key]
 
     @property
     def symbols(self) -> list[str]:

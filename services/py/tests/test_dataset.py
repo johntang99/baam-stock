@@ -332,3 +332,29 @@ def test_move_dataset_row(conn, provider, rows, tmp_path) -> None:  # type: igno
     b = r.row["class_balance"]
     assert set(b) == {"p50", "p80", "p90"} and 0 <= b["p50"] <= b["p80"] <= b["p90"]
     assert r.row["target_id"] == "regular_60m_move" and "insufficient_data" not in r.row["exclusions"]
+
+
+def test_basket_history_uses_the_build_time_basket_or_refuses(provider, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """OQ-80: sessions before a basket's first version use the version in force at build time (end_version), and the
+    whole build refuses under strict. SYNTHETIC."""
+    first = date(2026, 12, 10)  # pretend the basket's first version starts here
+    asked: list[date] = []
+
+    def bv(conn, sec, d):  # type: ignore[no-untyped-def]
+        asked.append(d)
+        if d < first:
+            raise KeyError(f"no benchmark version for {sec} on {d}")
+        return ("bmv_semis_peer_ex_nvda_v1", {p: 1 / 11 for p in PEERS})
+
+    monkeypatch.setattr(ds, "benchmark_version", bv)
+    monkeypatch.setattr(ds, "_event_sessions", lambda *a: EVENTS)
+    as_of = datetime(2026, 12, 17, 15, 0, tzinfo=UTC)
+    f = ds.build_rows(None, provider, ["sec_nvda"], START, END, as_of=as_of)
+    assert (
+        f["session_date"].min() == START and (f["benchmark_version_id"] == "bmv_semis_peer_ex_nvda_v1").all()
+    )
+    assert date(2026, 12, 17) in asked  # the fallback looked up the build-time (as_of) basket
+    real_load = ds.load
+    monkeypatch.setattr(ds, "load", lambda name: {**real_load(name), "basket_history": "strict"} if name == "dataset" else real_load(name))  # fmt: skip
+    with pytest.raises(KeyError):
+        ds.build_rows(None, provider, ["sec_nvda"], START, END, as_of=as_of)

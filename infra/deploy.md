@@ -1,6 +1,6 @@
 # Deployment (DP 2.13) — staging and production
 
-Status 2026-12-01: **the Supabase project is migrated (0001–0018, seed in sync); workers not deployed yet.** The worker
+Status 2026-12-01: **the Supabase project is migrated (0001–0018, seed in sync); the worker server is set up with the worker installed but disabled.** The worker
 server will be a DigitalOcean droplet (New York, Ubuntu 24.04, 8 GB / 4 vCPU), the web stays on Vercel. Before
 2026-12-01 there was no staging or production environment; the files below describe how one is built. Nothing here enables real orders or trading (CLAUDE.md 交易执行).
 
@@ -37,6 +37,25 @@ backup store). Alerts: the server sets `OPS_NOTIFY_CHANNEL=email` with `RESEND_A
   (`docs/runbooks/backup-restore.md`).
 - Parquet (1-second layer, backfill, evidence store): `scripts/verify_parquet_backup.py` writes a SHA-256 manifest
   of every file and verifies a copy against it; run daily after the copy job.
+
+## Worker server (DigitalOcean droplet `baam-worker`, created 2026-12-01)
+
+NYC1, Ubuntu 24.04, Basic Regular 8 GB / 4 vCPU / 160 GB. The address lives only in the operators' notes (the repo is
+public). Set up on 2026-12-01:
+- Hardening: ufw allows SSH only; key-only login (no passwords, root by key only); fail2ban; unattended security
+  upgrades; 4 GB swap; clock in UTC. Login keys: the owner's key and the deploy key `baam-stock deploy`.
+- User `baam`; code at `/home/baam/baam-stock` (git clone of `main`, `uv sync --frozen`).
+- Secrets in `/home/baam/baam.env` (chmod 600): database URLs, DATABENTO_API_KEY, SEC_EDGAR_USER_AGENT, the Resend
+  keys, OPS_ALERT_EMAIL_TO, plus `MARKETDATA_PROVIDER=databento`, `LLM_PROVIDER=fake`, `OPS_NOTIFY_CHANNEL=email`.
+  No LLM keys and no broker keys.
+- `infra/systemd/baam-worker.service` installed **disabled**. Smoke check passed: Supabase reachable at 0018,
+  `sr worker --once` drains an empty queue, the notifier resolves to email.
+- Still to do before enabling: real-data models registered in the remote database, daily bars loaded, the Databento
+  cache (or a daily update job) on the server, and the slot / live units. The live feed stays off until the Databento
+  live licence is confirmed. Real orders stay off (CLAUDE.md 交易执行).
+
+Update the code: `sudo -u baam git -C /home/baam/baam-stock pull && sudo -u baam uv sync --frozen`, then
+`systemctl restart baam-worker` if it is enabled.
 
 ## Remote migration log
 

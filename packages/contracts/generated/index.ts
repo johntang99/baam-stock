@@ -1,5 +1,5 @@
 /* AUTO-GENERATED from packages/contracts/schemas by scripts/gen-ts.mjs. Do not edit. */
-export type SchemaVersion = "contract-1.2"
+export type SchemaVersion = "contract-1.3"
 
 export type Audience = ("internal" | "selected_v1" | "selected_v2" | "selected_v3")
 /**
@@ -1434,6 +1434,17 @@ state: ("open" | "filled" | "expired" | "cancelled")
 idempotency_key: string
 }
 
+export interface SoloReviews {
+schema_version?: SchemaVersion
+solo_review_id: string
+object_type: ("model_version" | "signal_definition")
+object_id: string
+actor: string
+submitted_at: Timestamp
+approved_at: Timestamp
+note: string
+}
+
 export interface SourceDocumentVersions {
 schema_version?: SchemaVersion
 doc_version_id: string
@@ -1620,6 +1631,19 @@ source: string
 calendar_version: string
 }
 
+export interface TradingSoloSignoffRequests {
+schema_version?: SchemaVersion
+request_id: string
+account_id: string
+kind: ("mode" | "limits")
+payload: {
+
+}
+requested_by: string
+note: string
+requested_at: Timestamp
+}
+
 export interface TradingTradeApprovals {
 schema_version?: SchemaVersion
 approval_id: string
@@ -1782,4 +1806,4 @@ received_at: Timestamp
 available_at: Timestamp
 }
 
-export const SCHEMA_VERSION = "contract-1.2" as const;
+export const SCHEMA_VERSION = "contract-1.3" as const;

@@ -1,0 +1,19 @@
+# Job worker on the DigitalOcean droplet (infra/deploy.md). Installed DISABLED: enable only after real-data models
+# are registered in the remote database and a person approves going live in shadow. Never enables real orders.
+# Secrets come from /home/baam/baam.env (chmod 600, never in the repo).
+[Unit]
+Description=baam-stock job worker (sr worker)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=baam
+WorkingDirectory=/home/baam/baam-stock
+EnvironmentFile=/home/baam/baam.env
+ExecStart=/home/baam/.local/bin/uv run --frozen sr worker
+Restart=always
+RestartSec=30
+MemoryMax=6G
+
+[Install]
+WantedBy=multi-user.target

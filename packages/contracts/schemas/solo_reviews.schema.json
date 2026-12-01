@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://baam-stock.local/contracts/solo_reviews.schema.json",
+  "title": "solo_reviews",
+  "description": "DC §3.10a (contract-1.3); one person approved their own model version or signal definition 24 h or more after submitting it (shadow phase, OQ-82); append-only",
+  "x-tabled": true,
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "solo_review_id": {
+      "type": "string",
+      "pattern": "^srv_"
+    },
+    "object_type": {
+      "type": "string",
+      "enum": [
+        "model_version",
+        "signal_definition"
+      ]
+    },
+    "object_id": {
+      "type": "string"
+    },
+    "actor": {
+      "type": "string"
+    },
+    "submitted_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "approved_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "note": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "solo_review_id",
+    "object_type",
+    "object_id",
+    "actor",
+    "submitted_at",
+    "approved_at",
+    "note"
+  ],
+  "additionalProperties": false
+}

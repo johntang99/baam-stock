@@ -395,3 +395,36 @@ def test_ac76_off_by_default_and_never_on_by_itself(conn) -> None:  # type: igno
 
     assert main(["signals", "paper", "--definition", "sigdef_x"]) == 2
     assert main(["signals", "start-paper", "--definition", "sigdef_x"]) == 2
+
+
+def test_solo_review_of_a_signal_definition_after_24_hours(conn, book) -> None:  # type: ignore[no-untyped-def]
+    """OQ-82 (shadow phase): the submitter may approve their own definition 24 h or more after submitting; it is
+    recorded in solo_reviews. SYNTHETIC."""
+    did = book["definition"]
+    bt = run_backtest(conn, did, PILOTS, START, date(2026, 11, 27), AS_OF)
+    assert bt.gate.result == "pass" and bt.gate.meta["allow_solo_review"] is True
+    conn.execute("update signal_definitions set status = 'paper' where signal_definition_id = %s", (did,))
+    for i in range(70):  # SYNTHETIC paper clock
+        conn.execute(
+            """insert into signal_performance (signal_definition_id, mode, session_date, ref_id, daily_net_return, equity, drawdown,
+                   n_open, turnover, deviation, computed_at) values (%s, 'paper', %s, 'paper', %s, 1, 0, 0, 0, %s, now())""",
+            (did, date(2027, 1, 4) + timedelta(days=i), bt.result.metrics["mean_daily_return"],
+             json.dumps({"ok": True}) if i == 69 else None),
+        )  # fmt: skip
+    defs.submit(conn, did, bt.backtest_run_id, "u_me", "SYNTHETIC")
+    with pytest.raises(psycopg.errors.Error, match="cannot approve their own signal definition yet"):
+        defs.approve(conn, did, "u_me", "too soon")
+    conn.execute(
+        "set session_replication_role = replica"
+    )  # test-only time travel past the append-only guards
+    conn.execute("update audit_log set at = now() - interval '25 hours' where object_id = %s and action = 'signal_submitted'",
+                 (did,))  # fmt: skip
+    conn.execute("set session_replication_role = origin")
+    defs.approve(conn, did, "u_me", "SYNTHETIC: re-read the backtest a day later")
+    sr = conn.execute("select * from solo_reviews where object_id = %s", (did,)).fetchone()
+    assert sr["object_type"] == "signal_definition" and sr["actor"] == "u_me"
+    assert sr["approved_at"] - sr["submitted_at"] >= timedelta(hours=24)
+    st = conn.execute(
+        "select status from signal_definitions where signal_definition_id = %s", (did,)
+    ).fetchone()
+    assert st["status"] == "approved"

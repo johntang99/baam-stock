@@ -87,6 +87,7 @@ def apply_gate(comp: Comparison, param_layers: str | None = None, version: str =
         "shadow_sessions_min": int(g["shadow_sessions_min"]),
         "holdout_sessions_min": int(g["holdout_sessions_min"]),
         "require_distinct_reviewer": bool(cfg["approval"]["require_distinct_reviewer"]),
+        "allow_solo_review": bool(cfg["approval"].get("allow_solo_review", False)),
         "holdout_days": holdout_days,
         "shadow_days": shadow_days,
         "degraded_groups": degraded,

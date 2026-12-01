@@ -27,6 +27,7 @@ company_offset:
   require_holdout_and_shadow_improvement: true
 approval:
   require_distinct_reviewer: true             # the submitter cannot approve their own model
+  allow_solo_review: true                     # shadow phase (OQ-82): the submitter may approve after >= 24 h, recorded as solo; real money still needs two people
 bootstrap:
   n_resamples: 2000                           # D-30
   ci: 0.95

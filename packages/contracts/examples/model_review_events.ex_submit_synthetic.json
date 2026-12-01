@@ -1,5 +1,5 @@
 {
-  "schema_version": "contract-1.2",
+  "schema_version": "contract-1.3",
   "review_event_id": "mre_synthetic_0001",
   "model_version_id": "mdl_regular_60m_market_event_logit_v1",
   "action": "submit",

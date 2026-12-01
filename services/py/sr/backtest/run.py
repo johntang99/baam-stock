@@ -50,7 +50,8 @@ def apply_signal_gate(metrics: dict[str, Any], version: str = "signal-0.1") -> G
     if float(metrics.get("max_adv_participation") or 0) > float(g["max_adv_participation"]):
         failed.append("capacity_exceeded")
     meta = {"version": version, "paper_sessions_min": int(c["paper"]["paper_sessions_min"]),
-            "require_distinct_reviewer": bool(c["approval"]["require_distinct_reviewer"])}  # fmt: skip
+            "require_distinct_reviewer": bool(c["approval"]["require_distinct_reviewer"]),
+            "allow_solo_review": bool(c["approval"].get("allow_solo_review", False))}  # fmt: skip
     return GateOutcome("fail" if failed else "pass", failed, meta)
 
 

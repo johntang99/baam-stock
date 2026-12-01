@@ -13,3 +13,4 @@ paper:
   paper_sessions_min: 63               # >= 3 months of paper trading on the same definition version
 approval:
   require_distinct_reviewer: true
+  allow_solo_review: true                     # shadow phase (OQ-82): the submitter may approve after >= 24 h, recorded as solo; real money still needs two people

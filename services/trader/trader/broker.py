@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -149,6 +150,28 @@ class PaperBroker:
                 x = previous_session(x)
             total += q * (px or 0.0)
         return total
+
+
+BROKER_ENV = "TRADER_BROKER"  # overrides config `broker`: paper | alpaca_paper (no real broker is selectable)
+BROKERS = ("paper", "alpaca_paper")
+
+
+def broker_name() -> str:
+    from trader.core import config
+
+    name = os.environ.get(BROKER_ENV) or str(config().get("broker", "paper"))
+    if name not in BROKERS:
+        raise RealOrdersDisabled(f"unknown broker {name!r}: only {', '.join(BROKERS)} exist (no real broker)")
+    return name
+
+
+def make_broker(price: Callable[[str, date], float | None]) -> BrokerAdapter:
+    """The configured broker. Both choices are simulated money: the in-process PaperBroker or Alpaca's paper endpoint."""
+    if broker_name() == "alpaca_paper":
+        from trader.alpaca import AlpacaPaperBroker
+
+        return AlpacaPaperBroker()
+    return PaperBroker(price=price)
 
 
 class RealBroker:

@@ -39,7 +39,9 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--targets", default="regular_60m,regular_60m_move")
     r.add_argument("--mode", choices=["replay", "dry_run"], required=True)
     r.add_argument("--as-of", required=True, help="ISO timestamp with timezone, e.g. 2026-12-01T15:00:00Z")
-    r.add_argument("--fixture", required=True, help="Parquet 1-second quote layer (synthetic until D-13)")
+    r.add_argument(
+        "--fixture", default=None, help="Parquet 1-second layer; omit to use MARKETDATA_PROVIDER (databento)"
+    )
     r.add_argument(
         "--reuse-policy", choices=["reuse_if_unchanged", "force_recompute"], default="reuse_if_unchanged"
     )
@@ -49,9 +51,18 @@ def main(argv: list[str] | None = None) -> int:
     )
     rp.add_argument("--security", required=True)
     rp.add_argument("--date", required=True, type=date.fromisoformat)
-    rp.add_argument("--fixture", required=True)
+    rp.add_argument("--fixture", default=None, help="omit to use MARKETDATA_PROVIDER (databento)")
     rp.add_argument("--out", default=None, help="report directory (default data/replay)")
     _model_args(rp)
+    ds = sub.add_parser(
+        "dataset", help="build an intraday training dataset version (DP 1.11) from the provider"
+    )
+    ds.add_argument("--securities", default="sec_nvda,sec_amd,sec_avgo,sec_mu")
+    ds.add_argument("--target", default="regular_60m", choices=["regular_60m", "regular_60m_move"])
+    ds.add_argument("--from", dest="start", required=True, type=date.fromisoformat)
+    ds.add_argument("--to", dest="end", required=True, type=date.fromisoformat)
+    ds.add_argument("--fixture", default=None, help="omit to use MARKETDATA_PROVIDER (databento)")
+    ds.add_argument("--as-of", default=None)
     rr = sub.add_parser("report", help="line-by-line verification report of one prediction (Markdown)")
     rr.add_argument("--prediction", required=True)
     lv = sub.add_parser("live", help="md-ingest + move scanner over the synthetic feed (DP 2.01-2.03)")
@@ -188,6 +199,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_horizon(a)
     if a.cmd == "databento":
         return cmd_databento(a)
+    if a.cmd == "dataset":
+        return cmd_dataset(a)
     if a.cmd == "signals":
         return cmd_signals(a)
     if a.cmd == "run":
@@ -286,18 +299,44 @@ def _models_and_history(conn: Any, a: argparse.Namespace) -> tuple[Any, Any]:
     return models, history
 
 
+def _provider(fixture: str | None, as_of: Any = None) -> Any:
+    """--fixture PATH, else MARKETDATA_PROVIDER (fixture needs a path; databento reads the local cache)."""
+    if fixture:
+        from sr.marketdata.providers.fixture import FixtureProvider
+
+        return FixtureProvider(fixture, as_of=as_of)
+    from sr.marketdata.providers.databento import provider
+
+    return provider(as_of=as_of)
+
+
+def cmd_dataset(a: argparse.Namespace) -> int:
+    from datetime import UTC, datetime
+
+    from sr.db import connect
+    from sr.train.dataset import build_dataset
+
+    at = datetime.fromisoformat(a.as_of.replace("Z", "+00:00")) if a.as_of else datetime.now(UTC)
+    conn = connect(autocommit=True)
+    try:
+        r = build_dataset(conn, _provider(a.fixture), a.securities.split(","), a.start, a.end, a.target, at)
+    finally:
+        conn.close()
+    print(json.dumps({k: v for k, v in vars(r).items() if k != "frame"}, indent=2, default=str))
+    return 0
+
+
 def cmd_run(a: argparse.Namespace) -> int:
     from datetime import datetime
 
     from sr.db import connect
-    from sr.marketdata.providers.fixture import FixtureProvider
     from sr.pipeline.orchestrator import RunContext, run_pipeline
 
     as_of = datetime.fromisoformat(a.as_of.replace("Z", "+00:00"))
     conn = connect()
     try:
         models, history = _models_and_history(conn, a)
-        ctx = RunContext(FixtureProvider(a.fixture, as_of=as_of), models, history)
+        ctx = RunContext(_provider(a.fixture, as_of), models, history)
         res = run_pipeline(
             conn, a.security.split(","), a.targets.split(","), a.mode, as_of, ctx, reuse_policy=a.reuse_policy
         )
@@ -323,7 +362,6 @@ def cmd_replay(a: argparse.Namespace) -> int:
     from pathlib import Path
 
     from sr.db import connect
-    from sr.marketdata.providers.fixture import FixtureProvider
     from sr.pipeline.orchestrator import RunContext
     from sr.replay.runner import replay_day
 
@@ -334,8 +372,8 @@ def cmd_replay(a: argparse.Namespace) -> int:
             conn,
             a.security,
             a.date,
-            lambda t: RunContext(FixtureProvider(a.fixture, as_of=t), models, history),
-            lambda t: FixtureProvider(a.fixture, as_of=t),
+            lambda t: RunContext(_provider(a.fixture, t), models, history),
+            lambda t: _provider(a.fixture, t),
             out_dir=Path(a.out) if a.out else None,
         )
         conn.commit()

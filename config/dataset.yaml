@@ -10,5 +10,9 @@ splits:
   embargo_days: 1                   # D-19: >= 1 full trading day between groups (after train, calibration, validation)
 event_cluster:
   extend_sessions: 2                # an event covers its first public session .. + 2 sessions
+# Peer baskets before their first version (v1 starts 2026-11-26): strict = refuse; end_version = use the version in
+# force at build time (as_of) for earlier sessions (today's basket for history, as Phase 5, OQ-75), recorded in
+# source_versions (OQ-80).
+basket_history: end_version
 reference_symbols: [QQQ, SPY, SMH, ^VIX]   # fs-0.2 cross-asset / lead-lag inputs (missing -> feature None)
 output_dir: data/datasets           # gitignored; manifest_path is relative to the repo root

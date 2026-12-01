@@ -106,6 +106,46 @@ def set_limits(conn: Conn, account_id: str, values: dict[str, Any], researcher: 
     return rid
 
 
+def request_solo(
+    conn: Conn, account_id: str, kind: str, payload: dict[str, Any], actor: str, note: str
+) -> str:
+    """Shadow phase (OQ-82): one person asks for a paper-account mode or limits change; they confirm it themselves
+    24 hours or more later (`confirm_solo`). The database refuses solo sign-off on real accounts and real orders."""
+    if account(conn, account_id)["kind"] != "paper":
+        raise ValueError("solo review is for paper accounts only; a real account needs two different people")
+    if kind == "mode" and payload.get("real_orders"):
+        raise ValueError("real orders need two different people")
+    if kind == "limits":
+        missing = [k for k in LIMIT_KEYS if k not in payload["limits"]]
+        if missing:
+            raise ValueError(f"limits need {', '.join(missing)}")
+    rid = new_id("ssr")
+    conn.execute(
+        "insert into trading.solo_signoff_requests (request_id, account_id, kind, payload, requested_by, note) values (%s, %s, %s::trading.solo_signoff_kind, %s, %s, %s)",
+        (rid, account_id, kind, jsonb(payload), actor, note),
+    )
+    audit(conn, account_id, actor, "solo_requested", "solo_signoff_request", rid, {"kind": kind, **payload})
+    return rid
+
+
+def confirm_solo(conn: Conn, request_id: str, actor: str, note: str) -> str:
+    """The same person confirms their own request (>= 24 h later; checked by the database). Recorded as solo."""
+    r = conn.execute(
+        "select * from trading.solo_signoff_requests where request_id = %s", (request_id,)
+    ).fetchone()
+    if r is None:
+        raise ValueError("unknown solo request")
+    if r["requested_by"] != actor:
+        raise ValueError(
+            "a solo request is confirmed by the person who made it; a second person signs normally"
+        )
+    ref = f"solo:{request_id}"
+    p = r["payload"]
+    if r["kind"] == "mode":
+        return change_mode(conn, r["account_id"], p["mode"], actor, actor, ref, f"solo review: {note}")
+    return set_limits(conn, r["account_id"], p["limits"], actor, actor, ref, f"solo review: {note}")
+
+
 def decide_order(conn: Conn, order_id: str, decision: str, actor: str, note: str | None = None) -> str:
     """Step 7b: a person confirms or rejects one order draft (the database refuses a system actor)."""
     o = conn.execute(
