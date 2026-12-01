@@ -34,7 +34,7 @@ from sr.features.cross_asset import cross_asset_features
 from sr.features.lead_lag import lead_lag_features
 from sr.features.vol_regime import vol_regime_features
 from sr.ids import new_id
-from sr.labels.sigma import estimate_sigma
+from sr.labels.sigma import estimate_sigma, time_bucket
 from sr.labels.thresholds import Abstain, classify, lock_threshold
 from sr.labels.window import window_label
 from sr.marketdata.quote_rules import evaluate_quotes
@@ -227,6 +227,8 @@ def build_rows(
         raise ValueError("as_of is before the last session in the dataset has closed")
     refs = [security_of(s) for s in cfg["reference_symbols"]]
     warm = timedelta(minutes=int(load("quote_rules")["qualifying"]["median_spread_window_min"]))
+    sig_cfg = load("sigma")
+    lookback, bucket_min = int(sig_cfg["lookback_sessions"]), int(sig_cfg["bucket_minutes"])
     rows: list[dict[str, Any]] = []
     for sec in securities:
         cover, unknown = _event_sessions(conn, sec, build_as_of, sessions)
@@ -250,7 +252,12 @@ def build_rows(
             series = {
                 k: pd.concat([prev_series[k], v]) if k in prev_series else v for k, v in day_series.items()
             }
+            # sigma reads only the last `lookback_sessions` sessions and depends on (session, time bucket) alone, so
+            # older windows are dropped and one estimate per bucket is reused: same result, linear instead of quadratic
+            keep_from = sessions[max(0, sessions.index(s) - lookback - 1)].open_at
+            history = [h for h in history if h["window_start"] >= keep_from]
             hist_df = pd.DataFrame(history, columns=["window_start", "window_end", "relative_return_pp"])
+            sigma_by_bucket: dict[int, Any] = {}
             constituents = [symbol_of(c) for c in weights]
             day_windows = []
             for t in _grid(s):
@@ -288,7 +295,10 @@ def build_rows(
                 }
                 if target_id == "regular_60m":
                     assert lab.t0_ts is not None
-                    sig = estimate_sigma(hist_df, lab.t0_ts.to_pydatetime(), t)
+                    b = time_bucket(lab.t0_ts, bucket_min)
+                    if b not in sigma_by_bucket:
+                        sigma_by_bucket[b] = estimate_sigma(hist_df, lab.t0_ts.to_pydatetime(), t)
+                    sig = sigma_by_bucket[b]
                     lock = lock_threshold(sig.sigma_hat_pp)
                     if isinstance(lock, Abstain):
                         r["exclusion"] = r["exclusion"] or lock.abstain_reason

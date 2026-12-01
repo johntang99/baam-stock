@@ -91,6 +91,7 @@ def train(
         "features": c["features"],
         "dataset": dataset_version_id,
         "seed": seed,
+        "calibration": load("train")["calibration"],  # the calibrator settings shape the model too (OQ-83)
     }
     config_hash = hashlib.sha256(json.dumps(hashed, sort_keys=True, default=str).encode()).hexdigest()
     key = f"hz|{dataset_version_id}|{config_hash}"
@@ -110,7 +111,12 @@ def train(
                          "C": float(mc["C"])}  # fmt: skip
     cal = kept[kept["split"] == "calibration"]
     raw = model.raw_proba(design(cal, feats)) if len(cal) else np.zeros((0, 3))
-    model.calibrator = Calibrator.fit(raw, _y(cal), int(load("train")["calibration"]["isotonic_min_rows"]))
+    model.calibrator = Calibrator.fit(
+        raw,
+        _y(cal),
+        int(load("train")["calibration"]["isotonic_min_rows"]),
+        float(load("train")["calibration"].get("prob_floor", 0.0)),
+    )
     freq = {k: float((tr["label"] == k).mean()) for k in CLASSES}
     interval = None
     if tcfg["interval"] and len(cal):

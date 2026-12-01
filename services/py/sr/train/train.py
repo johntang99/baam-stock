@@ -350,7 +350,12 @@ def calibrate(model: Any, kept: pd.DataFrame) -> Any:
     classes = model.classes
     yc = cal["label"].map({c: i for i, c in enumerate(classes)}).to_numpy()
     raw = model.raw_proba(design(cal, model.features)) if len(cal) else np.zeros((0, len(classes)))
-    model.calibrator = Calibrator.fit(raw, yc, int(load("train")["calibration"]["isotonic_min_rows"]))
+    model.calibrator = Calibrator.fit(
+        raw,
+        yc,
+        int(load("train")["calibration"]["isotonic_min_rows"]),
+        float(load("train")["calibration"].get("prob_floor", 0.0)),
+    )
     return model
 
 

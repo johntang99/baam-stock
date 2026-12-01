@@ -104,14 +104,15 @@ def fit_post(rows: list[dict[str, Any]], c: dict[str, Any]) -> tuple[dict[str, C
     p = np.asarray([[float(r["probabilities"][k]) for k in CLASSES] for r in rows], dtype=float)
     y = np.asarray([CLASSES.index(r["outcome_class"]) for r in rows], dtype=int)
     iso = int(c["isotonic_min_rows"])
-    post = {POOLED: Calibrator.fit(p, y, iso)}
+    floor = float(c.get("prob_floor", 0.0))
+    post = {POOLED: Calibrator.fit(p, y, iso, floor)}
     groups = {POOLED: len(rows)}
     key = str(c["group_by"])
     slots = np.asarray([r.get(key) or "" for r in rows])
     for s in sorted(set(slots) - {""}):
         m = slots == s
         if int(m.sum()) >= int(c["group_min_rows"]):
-            post[str(s)] = Calibrator.fit(p[m], y[m], iso)
+            post[str(s)] = Calibrator.fit(p[m], y[m], iso, floor)
             groups[str(s)] = int(m.sum())
     return post, groups
 

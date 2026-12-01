@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## First real-data intraday results — 2026-12-01
+- Full-year intraday dataset (XNAS.BASIC 1-second, 2025-11-26 → 2026-11-25, four pilots): 58,788 rows, 246 sessions,
+  35 min to build.
+- market_logit: validation BSS vs class_frequency +0.0069 (CI 0.0019 – 0.0123), hit rate 42.6 %; holdout (23 sessions)
+  Brier 0.641 vs 0.635 (CI −0.006 – 0.022), hit rate 41.5 % vs 39.2 % — gate-0.1 fails (holdout < 60 sessions, Brier CI
+  not below 0). gbdt_direction worse than the baseline (validation BSS −0.0078). market_event_logit = market_logit
+  (no events loaded in the scratch DB).
+- `fit_gbdt_direction` leaves out features with no value on any train row (VIX on Databento data) and records them.
+
+## Calibration floor; first real-data horizon results — 2026-12-01
+- `Calibrator` gains a stored `floor` (`prob_floor: 0.01`, OQ-83); older artifacts unchanged. Horizon training hashes the
+  calibration settings. Tests `test_calibrate_floor.py`.
+- Real daily bars 2018-05 → 2026-11, four pilots (scratch DB): close_1d / 5d / 20d datasets 8,428 / 8,348 / 8,048 rows;
+  the market_logit models do not beat class_frequency on the holdout (Brier 0.685 vs 0.656, 0.693 vs 0.660,
+  0.665 vs 0.636) — horizon-0.1 fails, so nothing is submitted.
+
+## Dataset build: linear sigma lookup — 2026-12-01
+- `build_rows` re-scanned the whole growing history for every row (quadratic: a real year ran 7 h without finishing).
+  It now drops windows older than `lookback_sessions` and reuses one sigma per (session, 30-min bucket). Output is
+  identical (checked row for row against the previous code on 32 real NVDA sessions: 2,496 rows).
+
 ## contract-1.3: solo review for the shadow phase — 2026-12-01
 - Migration 0019 (user-approved; OQ-82): `solo_reviews`; `model_approve` / `signal_definition_approve` let the submitter
   approve after 24 h when the gate allows it (`allow_solo_review: true` in gate-0.1, horizon-0.1, signal-0.1, written to

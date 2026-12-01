@@ -34,3 +34,4 @@ recalibration:                       # rolling recalibration (MP §7.1 ③): a n
   group_min_rows: 60
   min_rows: 60
   isotonic_min_rows: 300             # = train.yaml calibration.isotonic_min_rows; fewer -> Platt
+  prob_floor: 0.01                # OQ-83: no class below 1 % after recalibration

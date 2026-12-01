@@ -31,13 +31,17 @@ def _renorm(p: np.ndarray) -> np.ndarray:
 class Calibrator:
     method: Literal["isotonic", "platt", "identity"]
     params: list[dict[str, Any]] = field(default_factory=list)  # one entry per class
+    floor: float = (
+        0.0  # minimum probability per class before renormalising (0 = none, as in artifacts before OQ-83)
+    )
 
     @classmethod
-    def fit(cls, probs: np.ndarray, y: np.ndarray, isotonic_min_rows: int) -> Calibrator:
-        """probs (n × K) uncalibrated; y class indices 0..K-1."""
+    def fit(cls, probs: np.ndarray, y: np.ndarray, isotonic_min_rows: int, floor: float = 0.0) -> Calibrator:
+        """probs (n × K) uncalibrated; y class indices 0..K-1. `floor`: no class ever gets less than this
+        (isotonic steps can reach 0, and one wrong 0 makes log-loss infinite; OQ-83)."""
         n, k = probs.shape
         if n == 0:
-            return cls("identity")
+            return cls("identity", floor=floor)
         method: Literal["isotonic", "platt"] = "isotonic" if n >= isotonic_min_rows else "platt"
         params = []
         for c in range(k):
@@ -51,22 +55,27 @@ class Calibrator:
                     continue
                 lr = LogisticRegression(C=1e6, max_iter=1000).fit(_logit(probs[:, c]).reshape(-1, 1), target)
                 params.append({"a": float(lr.coef_[0, 0]), "b": float(lr.intercept_[0])})
-        return cls(method, params)
+        return cls(method, params, floor)
 
     def transform(self, probs: np.ndarray) -> np.ndarray:
         if self.method == "identity":
-            return _renorm(probs.copy())
+            return self._floored(_renorm(probs.copy()))
         out = np.empty_like(probs, dtype=float)
         for c, p in enumerate(self.params):
             if self.method == "isotonic":
                 out[:, c] = np.interp(probs[:, c], p["x"], p["y"])
             else:
                 out[:, c] = 1.0 / (1.0 + np.exp(-(p["a"] * _logit(probs[:, c]) + p["b"])))
-        return _renorm(out)
+        return self._floored(_renorm(out))
+
+    def _floored(self, p: np.ndarray) -> np.ndarray:
+        if self.floor <= 0:
+            return p
+        return _renorm(np.maximum(p, self.floor))
 
     def to_dict(self) -> dict[str, Any]:
-        return {"method": self.method, "params": self.params}
+        return {"method": self.method, "params": self.params} | ({"floor": self.floor} if self.floor else {})
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> Calibrator:
-        return cls(d["method"], list(d["params"]))
+        return cls(d["method"], list(d["params"]), float(d.get("floor", 0.0)))

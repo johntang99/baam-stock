@@ -27,6 +27,7 @@ market_logit:
   max_iter: 2000
 calibration:
   isotonic_min_rows: 300            # fewer calibration rows -> Platt (sigmoid)
+  prob_floor: 0.01                  # OQ-83: no class below 1 % after calibration (stored in each new model's artifact)
 metrics:
   subsets: [train, calibration, validation]
   ece_bins: 10

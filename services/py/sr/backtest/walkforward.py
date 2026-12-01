@@ -55,7 +55,10 @@ def oos_forecasts(frame: pd.DataFrame, seed: int = 20261130, c: dict[str, Any] |
         model = fit_logit(tr, feats, float(mc["C"]), int(mc["max_iter"]), seed + i)
         y = cal["label"].map({k: j for j, k in enumerate(CLASSES)}).to_numpy(dtype=int)
         model.calibrator = Calibrator.fit(
-            model.raw_proba(design(cal, feats)), y, int(load("train")["calibration"]["isotonic_min_rows"])
+            model.raw_proba(design(cal, feats)),
+            y,
+            int(load("train")["calibration"]["isotonic_min_rows"]),
+            float(load("train")["calibration"].get("prob_floor", 0.0)),
         )
         part = frame[
             (frame["session_date"] >= start) & ((frame["session_date"] < nxt) if nxt is not None else True)

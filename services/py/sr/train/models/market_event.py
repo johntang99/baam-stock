@@ -76,6 +76,10 @@ def fit_gbdt_direction(kept: pd.DataFrame, seed: int, features: list[str] | None
     if tr["label"].nunique() < 2:
         raise ValueError("the train split needs at least two label classes")
     y = tr["label"].map({c: i for i, c in enumerate(CLASSES)}).to_numpy()
+    # a column with no value on any train row (e.g. VIX on Databento data, OQ-80) cannot be binned: leave it out
+    X = design(tr, feats)
+    empty = [f for j, f in enumerate(feats) if np.isnan(X[:, j]).all()]
+    feats = [f for f in feats if f not in empty]
     hp = {k: g[k] for k in ("max_iter", "learning_rate", "max_leaf_nodes", "min_samples_leaf")}
     clf = HistGradientBoostingClassifier(
         max_iter=int(hp["max_iter"]),
@@ -85,4 +89,9 @@ def fit_gbdt_direction(kept: pd.DataFrame, seed: int, features: list[str] | None
         random_state=seed,
     )
     clf.fit(design(tr, feats), y)
-    return GbdtDirection(feats, list(CLASSES), clf, hyperparams=hp | {"seed": seed})
+    return GbdtDirection(
+        feats,
+        list(CLASSES),
+        clf,
+        hyperparams=hp | {"seed": seed} | ({"dropped_empty_features": empty} if empty else {}),
+    )
