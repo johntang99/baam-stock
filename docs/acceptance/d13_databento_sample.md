@@ -68,3 +68,23 @@ handling is untested on real data. It needs a day with a known halt (to do).
 - Not yet possible: the Phase 1 intraday run needs trained intraday models, so it needs months of 1-second and
   minute history. Free estimates: 1 year of XNAS.BASIC cbbo-1s ≈ $39.71 list (Standard may include 1 year of L1);
   minute bars 2024-07 → ≈ $4.87.
+
+## One year of 1-second quotes (2026-11-30)
+
+Bought with the user's approval: XNAS.BASIC `cbbo-1s` + `status`, 17 symbols, 2025-11-26 → 2026-11-25, **$39.94**
+(13 monthly requests, each re-estimated and capped). 3.9 GB of raw files. The cache is built per session
+(`data/databento/cache/quotes_1s/<date>.parquet`, 251 sessions, about 100 M one-second rows). Streaming build peak
+memory: 1.5 GB. Databento flags 2025-12-15, 2026-01-12 and 2026-08-31 as degraded.
+
+D-35 on every session (`uv run python scripts/databento_validate_days.py`, sync probe every 300 s):
+
+| | Result |
+|---|---|
+| Mean qualifying quotes | **98.1 %** (≥ 95 %) ✅ |
+| Mean peer-basket sync | **98.6 %** (≥ 95 %) ✅ |
+| Sessions below 95 % | qualifying: 2025-12-26 (94.7 %, holiday-thin), 2026-11-19 (92.7 %); sync: 2026-02-13, 2026-04-06 (94.9 %) |
+| Pilots | NVDA 99.99 %, AMD 99.92 %, AVGO 99.94 %, MU 99.97 % |
+| Weakest | KLAC 85.4 % (74.2 % before 2026-06-12, 98.4 % after: consistent with a split, not yet confirmed), ADI 93.8 % (wide spreads) |
+
+This meets DP 1.01's "second-level history ≥ 1 year". Still open: minute history ≥ 3 years, live latency, and the
+KLAC / SOXX jumps.

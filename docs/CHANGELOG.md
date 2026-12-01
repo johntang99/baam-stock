@@ -9,7 +9,10 @@
   `src_databento` (seed regenerated).
 - Real-data checks (scratch DB): 31,956 daily bars for 15 securities from 2018-05-01, reload unchanged; KLAC and
   SOXX refused for unverified jumps; a close_5d dataset and training run on real bars (KLAC diagnostic only).
-- Tests `services/py/tests/test_databento.py` (13, no network). OQ-79.
+- Tests `services/py/tests/test_databento.py` (14, no network). OQ-79.
+- One year of XNAS.BASIC 1-second quotes bought ($39.94, user-approved). The cache is built per session (streaming,
+  incremental; `sr databento build [--force]`), and the provider reads only the sessions a request spans.
+  `scripts/databento_validate_days.py` runs D-35 on all 251 sessions: 98.1 % qualifying, 98.6 % sync.
 
 ## D-13 Databento sample (DP 1.01, 1.02) — 2026-11-30
 - Vendor: Databento (Standard plan). `scripts/databento_inspect.py` (free metadata and cost estimates only),

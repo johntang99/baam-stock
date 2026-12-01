@@ -21,7 +21,7 @@ from collections.abc import AsyncIterator, Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 import pandas as pd
 import pyarrow as pa
@@ -323,8 +323,60 @@ def _raw_by_schema(raw: Path) -> dict[str, list[Path]]:
     return {k: sorted(set(v)) for k, v in by.items()}
 
 
-def build_cache(root: Path | None = None) -> dict[str, Any]:
-    """DBN files in raw/ → cache/quotes_1s.parquet, cache/closes.parquet, cache/daily_ohlcv.parquet."""
+def _dbn_chunks(path: Path, rows: int = 2_000_000) -> Iterable[pd.DataFrame]:
+    import databento as db
+
+    for chunk in db.DBNStore.from_file(str(path)).to_df(count=rows):
+        yield chunk.reset_index()
+
+
+def _et_date(ts: pd.Series) -> pd.Series:
+    out: pd.Series = ts.dt.tz_convert("America/New_York").dt.date
+    return out
+
+
+def build_quote_days(files: Sequence[Path], halts: dict[str, list[tuple[pd.Timestamp, pd.Timestamp, bool]]],
+                     out_dir: Path, force: bool = False,
+                     chunks: Callable[[Path], Iterable[pd.DataFrame]] = _dbn_chunks) -> dict[str, int]:  # fmt: skip
+    """Streams 1-second BBO files (in time order) and writes one layer file per session, <out_dir>/<date>.parquet,
+    so a year never sits in memory. Sessions already built are skipped unless force."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    done = {p.stem for p in out_dir.glob("*.parquet")}
+    report = {"built": 0, "skipped": 0, "rows": 0}
+    pending: dict[date, list[pd.DataFrame]] = {}
+
+    def flush(day: date) -> None:
+        parts = pending.pop(day)
+        if not force and day.isoformat() in done:
+            report["skipped"] += 1
+            return
+        raw = pd.concat(parts, ignore_index=True).drop_duplicates(subset=["ts_recv", "symbol"])
+        layer = layer_from_bbo(raw, halts)
+        if layer.empty:  # not a session (weekend / holiday records)
+            return
+        _write(layer, out_dir / f"{day.isoformat()}.parquet")
+        done.add(day.isoformat())
+        report["built"] += 1
+        report["rows"] += len(layer)
+
+    for f in files:
+        for chunk in chunks(f):
+            if chunk.empty:
+                continue
+            chunk = chunk.assign(_d=_et_date(chunk["ts_recv"]))
+            for day, g in chunk.groupby("_d"):
+                pending.setdefault(cast(date, day), []).append(g.drop(columns="_d"))
+            newest = max(chunk["_d"])
+            for day in sorted(d for d in pending if d < newest):
+                flush(day)
+    for day in sorted(pending):
+        flush(day)
+    return report
+
+
+def build_cache(root: Path | None = None, force: bool = False) -> dict[str, Any]:
+    """DBN files in raw/ → cache/quotes_1s/<date>.parquet (one per session), cache/closes.parquet,
+    cache/daily_ohlcv.parquet."""
     c, base = cfg(), root or cache_dir()
     by = _raw_by_schema(base / "raw")
     out_dir = base / "cache"
@@ -336,11 +388,11 @@ def build_cache(root: Path | None = None) -> dict[str, Any]:
 
     report: dict[str, Any] = {}
     st = frames(f"{c['status']['dataset']}|{c['status']['schema']}")
-    q = frames(f"{c['quotes']['dataset']}|{c['quotes']['schema']}")
-    if not q.empty:
-        layer = layer_from_bbo(q.drop_duplicates(subset=["ts_recv", "symbol"]), halts_from_status(st))
-        _write(layer, out_dir / "quotes_1s.parquet")
-        report["quotes_1s"] = {"rows": len(layer), "symbols": int(layer["symbol"].nunique())}
+    qfiles = [p for p in by.get(f"{c['quotes']['dataset']}|{c['quotes']['schema']}", []) if p.exists()]
+    if qfiles:
+        first = {p: _first_ts(p) for p in qfiles}
+        qfiles.sort(key=lambda p: first[p])
+        report["quotes_1s"] = build_quote_days(qfiles, halts_from_status(st), out_dir / "quotes_1s", force)
     stats = pd.concat(
         [frames(k) for k in by if k.endswith("|statistics")] or [pd.DataFrame()], ignore_index=True
     )
@@ -363,6 +415,12 @@ def build_cache(root: Path | None = None) -> dict[str, Any]:
     return report
 
 
+def _first_ts(path: Path) -> pd.Timestamp:
+    import databento as db
+
+    return pd.Timestamp(db.DBNStore.from_file(str(path)).start)
+
+
 def _write(df: pd.DataFrame, path: Path) -> None:
     t = pa.Table.from_pandas(df, preserve_index=False)
     meta = {
@@ -383,8 +441,8 @@ class DatabentoProvider:
                  live_factory: Callable[[str], Any] | None = None) -> None:  # fmt: skip
         base = (root or cache_dir()) / "cache"
         self.as_of = ensure_utc(as_of, "as_of") if as_of is not None else None
-        qp, cp = base / "quotes_1s.parquet", base / "closes.parquet"
-        self._df = pd.read_parquet(qp) if qp.exists() else pd.DataFrame(columns=LAYER_COLS)
+        self._qdir, cp = base / "quotes_1s", base / "closes.parquet"
+        self._days: dict[date, pd.DataFrame] = {}
         self._closes = pd.read_parquet(cp) if cp.exists() else pd.DataFrame()
         self.synthetic = False
         self._live_factory = live_factory
@@ -394,12 +452,25 @@ class DatabentoProvider:
             raise LookaheadError(f"requested data up to {end_utc} after provider as_of {self.as_of}")
 
     @property
+    def sessions(self) -> list[date]:
+        return sorted(date.fromisoformat(p.stem) for p in self._qdir.glob("*.parquet"))
+
+    def _day(self, d: date) -> pd.DataFrame:
+        if d not in self._days:
+            p = self._qdir / f"{d.isoformat()}.parquet"
+            if len(self._days) >= 5:  # keep a few sessions in memory
+                self._days.pop(next(iter(self._days)))
+            self._days[d] = pd.read_parquet(p) if p.exists() else pd.DataFrame(columns=LAYER_COLS)
+        return self._days[d]
+
+    @property
     def symbols(self) -> list[str]:
-        return sorted(self._df["symbol"].unique().tolist())
+        s = self.sessions
+        return sorted(self._day(s[-1])["symbol"].unique().tolist()) if s else []
 
     @property
     def security_ids(self) -> set[str]:
-        return set(self._df["security_id"].unique().tolist())
+        return {sid_of(x) for x in self.symbols}
 
     def _sid(self, symbol: str) -> str:
         return symbol if symbol.startswith("sec_") else sid_of(symbol)
@@ -407,8 +478,14 @@ class DatabentoProvider:
     def quotes_1s(self, symbols: list[str], start_utc: datetime, end_utc: datetime) -> pd.DataFrame:
         self._check(end_utc)
         s, e = ensure_utc(start_utc, "start_utc"), ensure_utc(end_utc, "end_utc")
-        d = self._df
         sids = [self._sid(x) for x in symbols]
+        days = pd.date_range(
+            s.tz_convert("America/New_York").date(), e.tz_convert("America/New_York").date(), freq="D"
+        )
+        parts = [f for f in (self._day(x.date()) for x in days) if not f.empty]
+        if not parts:
+            return pd.DataFrame(columns=LAYER_COLS)
+        d = pd.concat(parts, ignore_index=True) if len(parts) > 1 else parts[0]
         return d[d["security_id"].isin(sids) & (d["ts"] >= s) & (d["ts"] <= e)].reset_index(drop=True)
 
     def get_bars(

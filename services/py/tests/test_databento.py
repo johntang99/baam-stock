@@ -91,6 +91,32 @@ def test_layer_uses_only_records_received_by_each_second_and_marks_halts() -> No
     assert f.loc[T("14:30:00"), "security_id"] == "sec_nvda"
 
 
+def test_quote_days_stream_per_session_and_are_incremental(tmp_path: Path) -> None:
+    d2 = date(2026, 12, 2)
+    a = bbo([("NVDA", "14:30:00", "14:29:59", 100.0, 100.02)])
+    b = pd.concat([bbo([("NVDA", "15:00:00", "14:59:59", 101.0, 101.02)]),
+                   bbo([("NVDA", "14:30:00", "14:29:59", 102.0, 102.02)]).assign(ts_recv=T("14:30:00", d2), ts_event=T("14:29:59", d2))])  # fmt: skip
+    sat = bbo([("NVDA", "15:00:00", "14:59:59", 1.0, 1.01)]).assign(ts_recv=T("15:00:00", date(2026, 12, 5)))
+    files = {
+        Path("m1"): [a, b.iloc[:1]],
+        Path("m2"): [b.iloc[1:], sat],
+        Path("sample"): [b.iloc[:1]],
+    }  # 12-01 spans files
+    out = tmp_path / "q"
+    r = dbx.build_quote_days(list(files), {}, out, chunks=lambda f: iter(files[f]))
+    assert (
+        r["built"] == 2
+        and r["skipped"] == 1
+        and sorted(p.stem for p in out.glob("*.parquet")) == ["2026-12-01", "2026-12-02"]
+    )
+    day1 = pd.read_parquet(out / "2026-12-01.parquet").set_index("ts")
+    assert day1.loc[T("14:59:59"), "bid"] == 100.0 and day1.loc[T("15:00:00"), "bid"] == 101.0
+    again = dbx.build_quote_days(list(files), {}, out, chunks=lambda f: iter(files[f]))
+    assert (
+        again["built"] == 0 and again["skipped"] >= 2
+    )  # built sessions are never rewritten (the sample overlap too)
+
+
 def test_halts_from_status() -> None:
     st = pd.DataFrame([
         {"symbol": "AMD", "ts_recv": T("15:00:00"), "is_trading": "N", "reason": 50},
@@ -154,7 +180,8 @@ def test_daily_bars_apply_configured_splits_and_refuse_unconfirmed(monkeypatch: 
 # --------------------------------------------------------------------------- provider reads and the as_of guard
 def _cache(tmp_path: Path) -> Path:
     (tmp_path / "cache").mkdir()
-    dbx._write(dbx.layer_from_bbo(bbo([("NVDA", "14:29:59", "14:29:58", 100.0, 100.02)])), tmp_path / "cache/quotes_1s.parquet")  # fmt: skip
+    (tmp_path / "cache/quotes_1s").mkdir()
+    dbx._write(dbx.layer_from_bbo(bbo([("NVDA", "14:29:59", "14:29:58", 100.0, 100.02)])), tmp_path / "cache/quotes_1s/2026-12-01.parquet")  # fmt: skip
     dbx._write(dbx.closes_from_statistics(stats([("NVDA", D, 11, 100.5, "21:00:00.4", "21:00:01")])), tmp_path / "cache/closes.parquet")  # fmt: skip
     return tmp_path
 

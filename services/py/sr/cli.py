@@ -176,6 +176,7 @@ def main(argv: list[str] | None = None) -> int:
     dbn.add_argument("--to", dest="end", default=None)
     dbn.add_argument("--max-usd", type=float, default=None, help="fetch: refuse above this estimate")
     dbn.add_argument("--yes", action="store_true", help="fetch: a person approved the estimate")
+    dbn.add_argument("--force", action="store_true", help="build: rebuild sessions already in the cache")
     for name in PHASE1:
         sub.add_parser(name, help="Phase 1 (not implemented yet)")
     a = ap.parse_args(argv)
@@ -663,7 +664,7 @@ def cmd_databento(a: argparse.Namespace) -> int:
         print(_json.dumps(out, indent=2, default=str))
         return 1 if "refused" in out else 0
     if a.action == "build":
-        print(_json.dumps(dbx.build_cache(), indent=2))
+        print(_json.dumps(dbx.build_cache(force=a.force), indent=2))
         return 0
     if a.action == "splits":
         import pandas as pd
