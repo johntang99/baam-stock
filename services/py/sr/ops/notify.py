@@ -77,7 +77,7 @@ class EmailNotifier:
 
 def get_notifier(post: Post = http_post) -> Notifier:
     cfg = load("ops")["notify"]
-    ch = cfg["channel"]
+    ch = os.environ.get("OPS_NOTIFY_CHANNEL") or cfg["channel"]  # the server sets email; dev / tests keep log
     if ch == "slack":
         url = os.environ.get(cfg["slack_webhook_env"], "")
         if not url:

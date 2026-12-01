@@ -11,7 +11,7 @@ health:
 backlog:
   settlement_overdue_s: 600       # settle_due jobs due more than this long ago -> settlement_backlog warning
 notify:
-  channel: log                    # log | slack | email. slack / email send outside: enable only on purpose
+  channel: log                    # log | slack | email (env OPS_NOTIFY_CHANNEL overrides; the server sets email). Sends outside: enable only on purpose
   min_severity: warning
   slack_webhook_env: SLACK_WEBHOOK_URL
   email:

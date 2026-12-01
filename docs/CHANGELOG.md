@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## Remote Supabase migrated; alert override — 2026-12-01
+- Supabase project brought from 0003 to 0018 (user-approved): backup, rehearsal on a restored copy, then one
+  transaction per migration with its history row; seed synced without overwriting; verified identical to a fresh build.
+  Log in `infra/deploy.md`.
+- `OPS_NOTIFY_CHANNEL` env overrides `config/ops.yaml` notify.channel (the server sets `email`; dev and tests stay `log`).
+- KLAC 10:1 (2026-06-12) and SOXX 3:1 (2026-11-05) splits confirmed by the user (ratio from previous close / ex-date
+  opening cross); all 17 securities now load (36,268 daily bars from 2018-05).
+
 ## D-13 Databento connection (MarketDataProvider + daily bars) — 2026-11-30
 - `sr/marketdata/providers/databento.py`: capped fetch (free estimate first; refuses above `--max-usd` or without
   `--yes`), cache build (DBN → 1-second layer, official open / close crosses, consolidated daily bars),

@@ -132,7 +132,17 @@ def test_notifiers_build_requests_without_sending(monkeypatch) -> None:  # type:
     assert json.loads(calls[0][2])["text"].startswith("[critical] source_down")
     assert notify.EmailNotifier("https://api.invalid/emails", "k", "from@invalid", "to@invalid", post).send(a)
     assert calls[1][1]["authorization"] == "Bearer k" and json.loads(calls[1][2])["to"] == ["to@invalid"]
+    monkeypatch.delenv("OPS_NOTIFY_CHANNEL", raising=False)
     assert isinstance(notify.get_notifier(post), notify.LogNotifier)  # default channel: log, nothing sent
+    monkeypatch.setenv("OPS_NOTIFY_CHANNEL", "email")  # the server's override
+    for k, v in (
+        ("RESEND_API_KEY", "k"),
+        ("RESEND_FROM", "from@invalid"),
+        ("OPS_ALERT_EMAIL_TO", "to@invalid"),
+    ):
+        monkeypatch.setenv(k, v)
+    assert isinstance(notify.get_notifier(post), notify.EmailNotifier)
+    monkeypatch.delenv("OPS_NOTIFY_CHANNEL")
     monkeypatch.setattr(
         notify, "load", lambda name: {"notify": {"channel": "slack", "slack_webhook_env": "NO_SUCH_ENV"}}
     )

@@ -28,6 +28,8 @@ databento:
     - {symbol: LRCX, ex_date: 2024-10-03, ratio: 10, status: proposed}
     - {symbol: SMH,  ex_date: 2023-05-05, ratio: 2,  status: proposed}
     - {symbol: SOXX, ex_date: 2024-03-07, ratio: 3,  status: proposed}
-    # Unverified jumps in the 2026-11-30 sample (after Claude's knowledge; a person must check and add them):
-    #   KLAC 2026-06-12 (prev/close ≈ 9.48), SOXX 2026-11-05 (≈ 3.42)
+    # Confirmed by the user 2026-12-01; ratio from the previous close / ex-date opening cross (KLAC 2411.64 / 238.41
+    # = 10.12, SOXX 450.41 / 143.08 = 3.15; NVDA's known 10:1 shows 10.04 the same way):
+    - {symbol: KLAC, ex_date: 2026-06-12, ratio: 10, status: confirmed}
+    - {symbol: SOXX, ex_date: 2026-11-05, ratio: 3,  status: confirmed}
   dividends: none          # not in these datasets: dividend_cash = 0 (total return excludes dividends; OQ-79)

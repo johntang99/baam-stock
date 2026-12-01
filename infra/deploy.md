@@ -1,7 +1,8 @@
 # Deployment (DP 2.13) — staging and production
 
-Status 2026-11-28: **defined, not deployed.** There is no staging or production environment yet; the files below
-describe how one is built. Nothing here enables real orders or trading (CLAUDE.md 交易执行).
+Status 2026-12-01: **the Supabase project is migrated (0001–0018, seed in sync); workers not deployed yet.** The worker
+server will be a DigitalOcean droplet (New York, Ubuntu 24.04, 8 GB / 4 vCPU), the web stays on Vercel. Before
+2026-12-01 there was no staging or production environment; the files below describe how one is built. Nothing here enables real orders or trading (CLAUDE.md 交易执行).
 
 ## Environments
 
@@ -17,8 +18,8 @@ describe how one is built. Nothing here enables real orders or trading (CLAUDE.m
 
 `SUPABASE_DB_URL` (direct, for migrations and backups), `SUPABASE_ACCESS_TOKEN`, `NEXT_PUBLIC_SUPABASE_URL`,
 `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `WORKER_DATABASE_URL`, `SEC_EDGAR_USER_AGENT`, `BACKUP_BUCKET` (+ credentials of the
-backup store). Optional: `SLACK_WEBHOOK_URL` or `RESEND_API_KEY` / `RESEND_FROM` / `OPS_ALERT_EMAIL_TO` when
-`config/ops.yaml` notify.channel is switched on. LLM keys only after a paid run is approved.
+backup store). Alerts: the server sets `OPS_NOTIFY_CHANNEL=email` with `RESEND_API_KEY` / `RESEND_FROM` / `OPS_ALERT_EMAIL_TO`
+(the recipient lives only in env files, never in the public repo); dev and tests keep `config/ops.yaml` channel `log`. LLM keys only after a paid run is approved.
 
 ## Pipeline (`.github/workflows/deploy.yml`, manual only)
 
@@ -36,3 +37,13 @@ backup store). Optional: `SLACK_WEBHOOK_URL` or `RESEND_API_KEY` / `RESEND_FROM`
   (`docs/runbooks/backup-restore.md`).
 - Parquet (1-second layer, backfill, evidence store): `scripts/verify_parquet_backup.py` writes a SHA-256 manifest
   of every file and verifies a copy against it; run daily after the copy job.
+
+## Remote migration log
+
+- 2026-12-01: the remote project had only 0001–0003 (with the seed of that time). Backup first
+  (`data/backups/remote_pre_0004_*.dump`, public + supabase_migrations). Rehearsed on a restored copy: 0004–0018
+  applied, then the seed synced (every seed insert as `on conflict do nothing`; TSM / MRVL coverage_tier batch2 →
+  inactive, as in 3.08); schema and seed tables identical to a fresh build. Then applied to Supabase the same way, one
+  transaction per migration together with its `supabase_migrations.schema_migrations` row. Verified: schema diff 0
+  lines against a fresh build (public + trading); seed tables identical (compared in UTC). Old v1 industry templates stay
+  (versioned history).
