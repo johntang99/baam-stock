@@ -6,6 +6,15 @@ event_features:                      # sr/features/event_feats.py; an event coun
   names: [event_active, event_log_minutes_since, event_count_72h]
   active_hours: 72                   # event_active = 1 if an event became known within the last 72 h
   none_minutes: 14400                # minutes-since value when no event is known (10 days), before log1p
+# evf-0.2 typed event timing (OQ-86): own / peer earnings releases and other filings, counted in trading sessions.
+# Read from the SEC filing calendar (sr.evidence.filings) or from DB events (category earnings / other).
+typed_event_features:
+  version: evf-0.2
+  names: [event_earn_first_session, event_earn_recent_3s, event_earn_gap, event_peer_earn_first_session,
+          event_peer_earn_recent_3s, event_other_24h]
+  recent_sessions: 3                 # "recent" = known after the close of the session this many sessions back
+  other_hours: 24
+  peers_from: semis_peer_v1          # config/benchmarks.yaml constituents (the row's own ticker excluded)
 market_event_logit:
   C: 1.0
   max_iter: 2000

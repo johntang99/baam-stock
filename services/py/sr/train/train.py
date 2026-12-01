@@ -546,6 +546,11 @@ def run_training(
     key = f"{dataset_version_id}|{config_hash}|{seed}|{code}" + (
         "" if recipe == "market_logit" else f"|{recipe}"
     )
+    if (
+        event_times is not None and recipe != "market_logit"
+    ):  # a given event table (e.g. the filing calendar) is an input
+        ev = event_times.astype(str).sort_values(list(event_times.columns)).to_csv(index=False)
+        key += "|events:" + hashlib.sha256(ev.encode()).hexdigest()[:16]
     prior = conn.execute("select * from training_runs where idempotency_key = %s", (key,)).fetchone()
     if prior is not None:  # same inputs: return the existing run, never train twice
         ms = conn.execute(

@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## SEC filing calendar and typed event timing (evf-0.2) — 2026-12-01
+- OQ-25 resolved: EDGAR `acceptanceDateTime` is real UTC (checked on NVDA / ADI / AMD / MU earnings 8-Ks);
+  `acceptance_datetime_tz: UTC`; synthetic fixtures converted (same instants). The old reading made filings 4–5 h late.
+- `sr filings sync|show` (`sr/evidence/filings.py`): EDGAR submissions metadata for the basket names → filing calendar
+  (2,417 filings 2017 →; earnings = 8-K item 2.02). Free, public, git-ignored.
+- evf-0.2 typed event features (own / peer earnings by trading session, earnings × gap, other filings 24 h),
+  recipes `event_typed_logit`, `gbdt_typed`, `--filings` for train / evaluate; evf-0.1 computed with sorted arrays
+  (same values, fast on 500k rows); DB event times carry the event category; live inference of evf-0.2 models reads
+  the calendar for the security and its peers (fails if missing).
+- Result (2018–2026 minute dataset, 215-session holdout): market_event_logit, event_typed_logit, gbdt_typed all fail
+  gate-0.1; on event rows a small, not significant improvement (Brier −0.0019, day-bootstrap CI −0.0062 – +0.0022).
+- Tests `test_filing_events.py` (categories, UTC parsing, older pages, point in time, peers, live calendar read).
+
 ## 1-minute history layer for intraday training — 2026-12-01
 - `sr databento build` also writes `cache/quotes_1m/<date>.parquet` from the bought bbo-1m (XNAS.ITCH 2018-05 → 2024-06)
   and cbbo-1m (XNAS.BASIC 2024-07 →): the book at each minute end, split-adjusted (OQ-84).

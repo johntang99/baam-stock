@@ -108,7 +108,10 @@ def main(argv: list[str] | None = None) -> int:
     tr = sub.add_parser("train", help="train one model on a dataset version (DP 1.12 / 3.02-3.03)")
     tr.add_argument("--dataset", required=True)
     tr.add_argument("--recipe", default="market_logit",
-                    choices=["market_logit", "market_event_logit", "gbdt_direction", "market_sector", "market_sector_company"])  # fmt: skip
+                    choices=["market_logit", "market_event_logit", "gbdt_direction", "market_sector", "market_sector_company",
+                             "event_typed_logit", "gbdt_typed"])  # fmt: skip
+    tr.add_argument("--filings", action="store_true",
+                    help="event features from the SEC filing calendar (sr filings sync) instead of DB events (OQ-86)")  # fmt: skip
     tr.add_argument("--seed", type=int, default=None)
     ev = sub.add_parser(
         "evaluate", help="candidate vs comparator: holdout + settled shadow, gate (DP 3.04-3.06)"
@@ -120,6 +123,12 @@ def main(argv: list[str] | None = None) -> int:
         "--as-of", default=None, help="ISO timestamp; shadow forecasts settled by then (default: now)"
     )
     ev.add_argument("--no-shadow", action="store_true")
+    ev.add_argument(
+        "--filings", action="store_true", help="event features from the SEC filing calendar (OQ-86)"
+    )
+    fl = sub.add_parser("filings", help="SEC filing calendar for event timing features (OQ-86; free, public)")
+    fl.add_argument("action", choices=["sync", "show"])
+    fl.add_argument("--tickers", default=None, help="default: pilots + basket peers + TSM, MRVL")
     dd = sub.add_parser("dataset-diff", help="compare two dataset versions row by row (DP 3.01)")
     dd.add_argument("base")
     dd.add_argument("new")
@@ -201,6 +210,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_back_office(a)
     if a.cmd == "horizon":
         return cmd_horizon(a)
+    if a.cmd == "filings":
+        return cmd_filings(a)
     if a.cmd == "databento":
         return cmd_databento(a)
     if a.cmd == "dataset":
@@ -595,6 +606,45 @@ def cmd_macro_backfill(a: argparse.Namespace) -> int:
     return 0
 
 
+def _filing_times(a: argparse.Namespace) -> Any:
+    """--filings: the stored SEC filing calendar as event times (OQ-86); else None (DB events)."""
+    if not getattr(a, "filings", False):
+        return None
+    import pandas as pd
+
+    from sr.evidence.filings import calendar_path, event_times_from_calendar
+
+    p = calendar_path()
+    if not p.exists():
+        raise FileNotFoundError(f"{p} missing: run `sr filings sync` first")
+    return event_times_from_calendar(pd.read_parquet(p))
+
+
+def cmd_filings(a: argparse.Namespace) -> int:
+    """sr filings sync|show (OQ-86): EDGAR submissions metadata -> data/sec/filing_calendar.parquet. Free."""
+    import pandas as pd
+
+    from sr.config import load as _load
+    from sr.evidence.filings import calendar_path, cfg, fetch_calendar
+    from sr.evidence.sources.transport import LiveTransport
+
+    p = calendar_path()
+    if a.action == "sync":
+        tickers = (a.tickers or ",".join(dict.fromkeys(
+            [*_load("benchmarks")["semis_peer_v1"]["constituents"], "TSM", "MRVL"]))).split(",")  # fmt: skip
+        sec = _load("evidence")["sec_edgar"]
+        tr = LiveTransport(sec["user_agent_env"], min(5.0, float(sec["max_requests_per_s"])))
+        f = fetch_calendar(tr, tickers, cfg()["since"])
+        p.parent.mkdir(parents=True, exist_ok=True)
+        f.to_parquet(p, index=False)
+    f = pd.read_parquet(p)
+    counts = f.groupby(["ticker", "category"]).size().unstack(fill_value=0)
+    print(json.dumps({"path": str(p), "rows": len(f), "from": str(f["accepted_at"].min()),
+                      "to": str(f["accepted_at"].max()), "by_ticker": counts.to_dict(orient="index")},
+                     indent=2, default=str))  # fmt: skip
+    return 0
+
+
 def cmd_training(a: argparse.Namespace) -> int:
     """sr train / evaluate / dataset-diff / model (DP 3.01-3.06). Prints JSON."""
     from datetime import UTC, datetime
@@ -606,7 +656,7 @@ def cmd_training(a: argparse.Namespace) -> int:
         if a.cmd == "train":
             from sr.train.train import run_training
 
-            r = run_training(conn, a.dataset, seed=a.seed, recipe=a.recipe)
+            r = run_training(conn, a.dataset, seed=a.seed, recipe=a.recipe, event_times=_filing_times(a))
             out: dict[str, Any] = {"training_run_id": r.training_run_id, "status": r.status, "reused": r.reused,
                                    "model_version_id": r.artifact_paths.get("model_version_id")}  # fmt: skip
         elif a.cmd == "evaluate":
@@ -614,8 +664,9 @@ def cmd_training(a: argparse.Namespace) -> int:
 
             at = datetime.fromisoformat(a.as_of) if a.as_of else datetime.now(UTC)
             e = evaluate_candidate(
-                conn, a.candidate, a.comparator, a.dataset, at, include_shadow=not a.no_shadow
-            )
+                conn, a.candidate, a.comparator, a.dataset, at, include_shadow=not a.no_shadow,
+                event_times=_filing_times(a),
+            )  # fmt: skip
             out = {"evaluation_id": e.evaluation_id, "eval_subset": e.comparison.eval_subset,
                    "common_coverage": e.comparison.common_coverage, "gate_result": e.gate.result,
                    "failed_conditions": e.gate.failed_conditions}  # fmt: skip

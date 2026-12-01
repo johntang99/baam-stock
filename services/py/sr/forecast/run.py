@@ -244,10 +244,20 @@ def direction_inputs(
     """The derived inputs a candidate family reads (event features as known at inputs_at, group indicators)."""
     if not any(f.startswith(("event_", "grp_")) for f in features):
         return row
-    from sr.features.event_feats import event_times
+    from sr.features.event_feats import event_times, peers_of, typed_names
     from sr.train.candidates import augment
 
     r = row.assign(security_id=security_id, sample_ts=pd.Timestamp(inputs_at))
+    if any(f in typed_names() for f in features):
+        # evf-0.2 models are trained on the SEC filing calendar (OQ-86): read the same source, for the security and
+        # its basket peers, as known at inputs_at. A missing calendar fails loudly (never silently "no event").
+        import pandas as _pd
+
+        from sr.evidence.filings import calendar_path, event_times_from_calendar
+
+        cal = _pd.read_parquet(calendar_path())
+        t = event_times_from_calendar(cal, [security_id, *peers_of(security_id)])
+        return augment(r, features, t[t["known_at"] <= _pd.Timestamp(inputs_at)])
     times = (
         event_times(conn, [security_id], inputs_at) if any(f.startswith("event_") for f in features) else None
     )

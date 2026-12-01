@@ -16,7 +16,7 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 
 from sr.config import load
 from sr.eval.metrics import CLASSES
-from sr.features.event_feats import add_event_features
+from sr.features.event_feats import add_event_features, add_typed_event_features, typed_names
 from sr.features.event_feats import names as event_names
 from sr.train.calibrate import Calibrator
 from sr.train.train import MarketLogit, design, fit_logit
@@ -30,21 +30,30 @@ def event_features() -> list[str]:
     return [*market_features(), *event_names()]
 
 
+def typed_event_features() -> list[str]:
+    """market + evf-0.1 + evf-0.2 typed timing (OQ-86)."""
+    return [*event_features(), *typed_names()]
+
+
 def needs_events(features: list[str]) -> bool:
-    return any(f in event_names() for f in features)
+    return any(f.startswith("event_") for f in features)
 
 
 def with_events(frame: pd.DataFrame, times: pd.DataFrame | None) -> pd.DataFrame:
-    """Adds the event columns (point in time per row); no event table -> every row has no known event."""
-    t = times if times is not None else pd.DataFrame(columns=["security_id", "event_id", "known_at"])
-    return add_event_features(frame, t)
+    """Adds the event columns, evf-0.1 and evf-0.2 (point in time per row); no event table -> no known event."""
+    t = (
+        times
+        if times is not None
+        else pd.DataFrame(columns=["security_id", "event_id", "known_at", "category"])
+    )
+    return add_typed_event_features(add_event_features(frame, t), t)
 
 
-def fit_market_event_logit(kept: pd.DataFrame, seed: int) -> MarketLogit:
+def fit_market_event_logit(kept: pd.DataFrame, seed: int, features: list[str] | None = None) -> MarketLogit:
     c = load("train_candidates")["market_event_logit"]
     tr = kept[kept["split"] == "train"]
     return fit_logit(
-        tr, event_features(), float(c["C"]), int(c["max_iter"]), seed, family="market_event_logit"
+        tr, features or event_features(), float(c["C"]), int(c["max_iter"]), seed, family="market_event_logit"
     )
 
 

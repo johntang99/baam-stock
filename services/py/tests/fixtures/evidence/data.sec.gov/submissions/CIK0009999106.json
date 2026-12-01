@@ -1,26 +1,26 @@
 {
- "cik": "9999106",
- "name": "SYNTHETIC SILICON NETWORKS INC (fixture for MRVL)",
- "sic": "3674",
- "sicDescription": "Semiconductors & Related Devices (synthetic)",
- "fiscalYearEnd": "0131",
- "filings": {
-  "recent": {
-   "accessionNumber": [
-    "0009999106-26-000001"
-   ],
-   "form": [
-    "10-K"
-   ],
-   "primaryDocument": [
-    "annual.htm"
-   ],
-   "filingDate": [
-    "2026-03-12"
-   ],
-   "acceptanceDateTime": [
-    "2026-03-12T21:05:00.000Z"
-   ]
+  "cik": "9999106",
+  "name": "SYNTHETIC SILICON NETWORKS INC (fixture for MRVL)",
+  "sic": "3674",
+  "sicDescription": "Semiconductors & Related Devices (synthetic)",
+  "fiscalYearEnd": "0131",
+  "filings": {
+    "recent": {
+      "accessionNumber": [
+        "0009999106-26-000001"
+      ],
+      "form": [
+        "10-K"
+      ],
+      "primaryDocument": [
+        "annual.htm"
+      ],
+      "filingDate": [
+        "2026-03-12"
+      ],
+      "acceptanceDateTime": [
+        "2026-03-13T01:05:00.000Z"
+      ]
+    }
   }
- }
 }

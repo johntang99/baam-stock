@@ -26,11 +26,12 @@ def sec(mode: str = "archived") -> SecEdgarSource:
     )
 
 
-def test_acceptance_time_is_eastern_wall_clock() -> None:
-    # 16:20:31 ET on 2026-11-19 (EST, UTC-5) -> 21:20:31Z (OQ-25: verify on a real sample)
-    assert parse_acceptance("2026-11-19T16:20:31.000Z", "America/New_York") == datetime(
+def test_acceptance_time_is_utc() -> None:
+    # OQ-25 verified on real filings: the 'Z' is real UTC (a 16:20 ET release reads 21:20:31Z in winter)
+    assert parse_acceptance("2026-11-19T21:20:31.000Z", "UTC") == datetime(
         2026, 11, 19, 21, 20, 31, tzinfo=UTC
     )
+    # the parser still honours another configured zone
     assert parse_acceptance("2026-07-01T16:00:00.000Z", "America/New_York").hour == 20  # EDT, UTC-4
 
 

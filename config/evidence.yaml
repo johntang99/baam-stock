@@ -11,10 +11,15 @@ sec_edgar:
   user_agent_env: SEC_EDGAR_USER_AGENT      # required for live polling (SEC fair-access policy)
   max_requests_per_s: 10                    # SEC fair-access limit
   forms: ["8-K", "10-Q", "10-K", "6-K", "8-K/A", "10-Q/A", "10-K/A"]
-  # EDGAR submissions JSON stamps acceptanceDateTime with a 'Z' suffix, but the wall clock is understood to be
-  # US Eastern. Treated as America/New_York until verified on a real sample (OPEN_QUESTIONS OQ-25).
-  acceptance_datetime_tz: America/New_York
+  # EDGAR submissions JSON acceptanceDateTime ('…Z') is real UTC — verified 2026-12-01 on real filings (OQ-25):
+  # NVDA's 16:20 ET releases read 20:2x Z, and ADI's 07:00 ET releases read 11:0x Z in summer, 12:0x Z in winter.
+  acceptance_datetime_tz: UTC
   published_precision: s
+# SEC filing calendar (OQ-86): metadata of every 8-K / 6-K / 10-Q / 10-K for event TIMING features (evf-0.2).
+filing_calendar:
+  path: data/sec/filing_calendar.parquet   # git-ignored (public SEC data, rebuilt with `sr filings sync`)
+  known_lag_s: 60                          # acceptance -> first poll that could see it
+  since: "2017-01-01"
 company_ir:
   source_id: src_company_ir
   default_precision: minute

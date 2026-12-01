@@ -19,8 +19,8 @@ from sr.timeguard import ensure_utc
 
 
 def parse_acceptance(value: str, tz_name: str) -> datetime:
-    """EDGAR acceptanceDateTime, e.g. '2026-11-19T16:20:31.000Z'. The wall clock is interpreted in tz_name
-    (config: America/New_York, see OQ-25) and converted to UTC."""
+    """EDGAR acceptanceDateTime, e.g. '2026-11-19T21:20:31.000Z'. The wall clock is interpreted in tz_name
+    (config: UTC — the 'Z' is real, verified on real filings, OQ-25) and converted to UTC."""
     naive = datetime.fromisoformat(value.rstrip("Z").split("+")[0])
     return naive.replace(tzinfo=ZoneInfo(tz_name)).astimezone(UTC)
 

@@ -6,6 +6,8 @@ Recipes:
   gbdt_direction          GBDT on the same inputs (comparator)  model_family gbdt,               layers market
   market_sector           market_event_logit + sector offsets    model_family market_event_logit, layers market_sector
   market_sector_company   + company offsets (shrunk)             model_family market_event_logit, layers market_sector_company
+  event_typed_logit       market_event_logit + evf-0.2 typed earnings / filing timing (OQ-86), same family
+  gbdt_typed              GBDT on the event_typed_logit inputs                          model_family gbdt
 `augment()` adds whatever derived columns a fitted model reads (event features point in time, group indicators), so
 training, evaluation and live inference build the same inputs.
 """
@@ -21,10 +23,12 @@ from sr.train.models.market_event import (
     fit_gbdt_direction,
     fit_market_event_logit,
     needs_events,
+    typed_event_features,
     with_events,
 )
 
-RECIPES = ("market_logit", "market_event_logit", "gbdt_direction", "market_sector", "market_sector_company")
+RECIPES = ("market_logit", "market_event_logit", "gbdt_direction", "market_sector", "market_sector_company",
+           "event_typed_logit", "gbdt_typed")  # fmt: skip
 
 
 def family_and_layers(recipe: str) -> tuple[str, str]:
@@ -34,6 +38,8 @@ def family_and_layers(recipe: str) -> tuple[str, str]:
         "gbdt_direction": ("gbdt", "market"),
         "market_sector": ("market_event_logit", "market_sector"),
         "market_sector_company": ("market_event_logit", "market_sector_company"),
+        "event_typed_logit": ("market_event_logit", "market"),
+        "gbdt_typed": ("gbdt", "market"),
     }[recipe]
 
 
@@ -55,6 +61,10 @@ def fit_candidate(kept: pd.DataFrame, recipe: str, seed: int) -> Any:
         return fit_market_event_logit(kept, seed)
     if recipe == "gbdt_direction":
         return fit_gbdt_direction(kept, seed)
+    if recipe == "event_typed_logit":
+        return fit_market_event_logit(kept, seed, typed_event_features())
+    if recipe == "gbdt_typed":
+        return fit_gbdt_direction(kept, seed, typed_event_features())
     from sr.train.models.hierarchical import fit_layers
 
     return fit_layers(kept, recipe, seed)
