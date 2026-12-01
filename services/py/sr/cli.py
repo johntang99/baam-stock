@@ -163,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
     hz = sub.add_parser(
         "horizon", help="mid-horizon research and runs (DP 5.02-5.08; publishing needs horizon.enabled)"
     )
-    hz.add_argument("action", choices=["dataset", "train", "evaluate", "publish", "settle"])
+    hz.add_argument("action", choices=["dataset", "train", "evaluate", "publish", "settle", "fundamentals"])
     hz.add_argument("--target", default="close_5d", choices=["close_1d", "close_5d", "close_20d"])
     hz.add_argument("--securities", default="sec_nvda,sec_amd,sec_avgo,sec_mu")
     hz.add_argument("--from", dest="start", default="2016-01-04")
@@ -173,6 +173,12 @@ def main(argv: list[str] | None = None) -> int:
     hz.add_argument("--comparator", default=None)
     hz.add_argument("--date", default=None, help="publish: session date")
     hz.add_argument("--as-of", default=None)
+    hz.add_argument(
+        "--filings", action="store_true", help="dataset: add hz-0.2 earnings columns from the filing calendar"
+    )
+    hz.add_argument(
+        "--features", default=None, help="train: feature set (hz-0.1 default, hz-0.2 = + earnings, OQ-87)"
+    )
     sg = sub.add_parser(
         "signals", help="Phase 6 signals: define / backtest / paper (DP 6.02-6.08; paper needs paper_enabled)"
     )
@@ -827,13 +833,28 @@ def cmd_horizon(a: argparse.Namespace) -> int:
             from sr.horizon.dataset import build_dataset
 
             end = date.fromisoformat(a.end) if a.end else at.date()
-            d = build_dataset(conn, a.securities.split(","), a.target, date.fromisoformat(a.start), end, at)
+            d = build_dataset(conn, a.securities.split(","), a.target, date.fromisoformat(a.start), end, at,
+                              earnings_times=_filing_times(a))  # fmt: skip
             out = {"dataset_version_id": d.dataset_version_id, "n_rows": d.row["n_rows"], "splits": d.row["splits"],
                    "exclusions": d.row["exclusions"]}  # fmt: skip
+        elif (
+            a.action == "fundamentals"
+        ):  # SEC XBRL companyfacts -> fundamental_snapshots (free, public; append-only)
+            from sr.evidence.filings import TICKERS_URL
+            from sr.evidence.sources.transport import LiveTransport
+            from sr.horizon.fundamentals import CompanyFactsSource, ingest_fundamentals
+
+            sec = load("evidence")["sec_edgar"]
+            tr = LiveTransport(sec["user_agent_env"], min(5.0, float(sec["max_requests_per_s"])))
+            cik = {f"sec_{str(v['ticker']).lower()}": int(v["cik_str"])
+                   for v in json.loads(tr.get(TICKERS_URL)).values()}  # fmt: skip
+            out = {}
+            for sid in a.securities.split(","):
+                out[sid] = ingest_fundamentals(conn, CompanyFactsSource(tr).fetch(cik[sid], sid))
         elif a.action == "train":
             from sr.horizon.train import train
 
-            t = train(conn, a.dataset)
+            t = train(conn, a.dataset, feature_set=a.features)
             out = {
                 "training_run_id": t.training_run_id,
                 "model_version_id": t.model_version_id,

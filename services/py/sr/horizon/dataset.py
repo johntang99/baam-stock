@@ -44,9 +44,11 @@ def build_frame(
     as_of: datetime,
     facts: pd.DataFrame | None = None,
     event_times: pd.DataFrame | None = None,
+    earnings_times: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Pure: bars (with_index applied) for the securities and their baskets -> labelled rows.
-    `weights`: security_id -> basket weights (benchmark version in force)."""
+    `weights`: security_id -> basket weights (benchmark version in force). `earnings_times`: the filing calendar
+    (security + peers) for the hz-0.2 earnings columns (OQ-87)."""
     k = lb.sessions_of(target_id)
     t = ensure_utc(as_of, "as_of")
     facts = facts if facts is not None else pd.DataFrame(columns=["security_id", "metric", "available_at"])
@@ -56,7 +58,7 @@ def build_frame(
     for sec, w in weights.items():
         if sec not in idx.columns:
             continue
-        feats = bar_features(idx, dr, sec, w)
+        feats = bar_features(idx, dr, sec, w, earnings_times)
         real = lb.realised(idx, sec, w, k).set_index("origin")
         hist = real.reset_index()
         for d in idx.index:
@@ -144,6 +146,7 @@ def build_dataset(
     as_of: datetime,
     out_dir: Path | None = None,
     event_times: pd.DataFrame | None = None,
+    earnings_times: pd.DataFrame | None = None,
 ) -> HorizonDataset:
     """Bars, fundamentals and events as available by as_of -> frame -> one training_dataset_versions row."""
     from sr.features.event_feats import event_times as db_event_times
@@ -157,9 +160,14 @@ def build_dataset(
     bars = with_index(load_bars(conn, universe, start, end, as_of))
     facts = load_pit(conn, security_ids, as_of)
     ev = event_times if event_times is not None else db_event_times(conn, security_ids, as_of)
-    f = build_frame(bars, weights, target_id, as_of, facts, ev)
-    return register(conn, f, target_id, as_of, {"benchmark_versions": bvs, "bars": "daily_bars", "fundamentals":
-                    "fundamental_snapshots", "horizon": cfg()["version"]}, out_dir)  # fmt: skip
+    if earnings_times is not None:
+        earnings_times = earnings_times[
+            pd.to_datetime(earnings_times["known_at"], utc=True) <= pd.Timestamp(as_of)
+        ]
+    f = build_frame(bars, weights, target_id, as_of, facts, ev, earnings_times)
+    src = {"benchmark_versions": bvs, "bars": "daily_bars", "fundamentals": "fundamental_snapshots",
+           "horizon": cfg()["version"]} | ({"earnings": "sec_filing_calendar"} if earnings_times is not None else {})  # fmt: skip
+    return register(conn, f, target_id, as_of, src, out_dir)
 
 
 def register(

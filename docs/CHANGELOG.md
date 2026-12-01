@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## Daily horizons: fundamentals and earnings timing (hz-0.2) — 2026-12-01
+- `sr horizon fundamentals`: SEC XBRL companyfacts → fundamental_snapshots (free; append-only, restatements kept).
+- hz-0.2 feature set (OQ-87): earnings reaction / sessions since / release tonight / peer releases from the filing
+  calendar, point in time at the 16:30 forecast; `sr horizon dataset --filings`, `sr horizon train --features hz-0.2`;
+  live forecast of an hz-0.2 model refuses to run without the calendar. Test in `test_filing_events.py`.
+- Result (2018–2026, 2-year holdout): close_1d / 5d / 20d, hz-0.1 (now with fundamentals) and hz-0.2 all fail
+  horizon-0.1; close_1d and close_5d hz-0.1 are significantly worse than class_frequency. No edge found.
+
 ## SEC filing calendar and typed event timing (evf-0.2) — 2026-12-01
 - OQ-25 resolved: EDGAR `acceptanceDateTime` is real UTC (checked on NVDA / ADI / AMD / MU earnings 8-Ks);
   `acceptance_datetime_tz: UTC`; synthetic fixtures converted (same instants). The old reading made filings 4–5 h late.

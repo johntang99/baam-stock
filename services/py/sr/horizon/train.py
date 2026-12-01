@@ -79,7 +79,9 @@ def train(
     seed: int = 20261130,
     out_dir: Path | None = None,
     now: datetime | None = None,
+    feature_set: str | None = None,
 ) -> HorizonTraining:
+    """`feature_set`: None / hz-0.1 (default) or hz-0.2 (+ earnings timing; the dataset must carry its columns)."""
     c = load("horizon")
     mc = c["model"]
     ds_row, frame = load_dataset(conn, dataset_version_id)
@@ -92,7 +94,11 @@ def train(
         "dataset": dataset_version_id,
         "seed": seed,
         "calibration": load("train")["calibration"],  # the calibrator settings shape the model too (OQ-83)
-    }
+    } | (
+        {"feature_set": feature_set, "feature_sets": c["feature_sets"]}
+        if feature_set not in (None, c["features"]["feature_set_version"])
+        else {}
+    )
     config_hash = hashlib.sha256(json.dumps(hashed, sort_keys=True, default=str).encode()).hexdigest()
     key = f"hz|{dataset_version_id}|{config_hash}"
     prior = conn.execute(
@@ -104,10 +110,15 @@ def train(
             prior["training_run_id"], ap["model_version_id"], ap["baseline_model_version_id"], [], True
         )
     kept = frame[frame["exclusion"].isna() & frame["split"].notna()].reset_index(drop=True)
-    feats = names()
+    feats = names(feature_set)
+    missing = [n for n in feats if f"f_{n}" not in kept.columns]
+    if missing:
+        raise ValueError(
+            f"dataset {dataset_version_id} has no columns for {missing} (build it with --filings)"
+        )
     tr = kept[kept["split"] == "train"]
     model: MarketLogit = fit_logit(tr, feats, float(mc["C"]), int(mc["max_iter"]), seed)
-    model.hyperparams = {"target_id": target, "horizon": c["version"], "feature_set_version": c["features"]["feature_set_version"],
+    model.hyperparams = {"target_id": target, "horizon": c["version"], "feature_set_version": feature_set or c["features"]["feature_set_version"],
                          "C": float(mc["C"])}  # fmt: skip
     cal = kept[kept["split"] == "calibration"]
     raw = model.raw_proba(design(cal, feats)) if len(cal) else np.zeros((0, 3))

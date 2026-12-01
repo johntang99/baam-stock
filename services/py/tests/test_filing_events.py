@@ -124,3 +124,32 @@ def test_live_inputs_read_the_calendar_for_peers_and_never_the_future(tmp_path, 
 
     with pytest.raises(FileNotFoundError):
         direction_inputs(None, row, "sec_nvda", ts("2026-11-18 10:00").to_pydatetime(), feats)  # type: ignore[arg-type]
+
+
+# ---------------------------------------------------------------- hz-0.2 daily earnings inputs (OQ-87)
+def test_daily_earnings_inputs_are_known_by_the_1630_forecast() -> None:
+    from sr.horizon.features import earnings_features, names
+
+    days = pd.Index([date(2026, 11, d) for d in (16, 17, 18, 19, 20)])  # Mon-Fri, regular sessions
+    rel = pd.Series([0.1, 0.2, 5.0, -0.3, 0.4], index=days)  # Wed 11-18 is the reaction day (+5 pp)
+    cal = _cal(
+        [
+            ("NVDA", "2026-11-17 16:21", "earnings"),  # Tue after the close, before the 16:30 forecast
+            ("AMD", "2026-11-19 16:45", "earnings"),
+        ]
+    )  # Thu after the 16:30 forecast
+    f = earnings_features(days, rel, "sec_nvda", event_times_from_calendar(cal))
+    mon, tue, wed, thu, fri = days
+    assert (
+        f.loc[mon, "f_earn_tonight"] == 0 and f.loc[mon, "f_earn_sessions_since"] == 60
+    )  # nothing known yet
+    assert (
+        f.loc[tue, "f_earn_tonight"] == 1 and f.loc[tue, "f_earn_reaction_pp"] == 0
+    )  # reaction not traded yet
+    assert f.loc[wed, "f_earn_reaction_pp"] == 5.0 and f.loc[wed, "f_earn_sessions_since"] == 0
+    assert f.loc[fri, "f_earn_reaction_pp"] == 5.0 and f.loc[fri, "f_earn_sessions_since"] == 2
+    assert (
+        f.loc[thu, "f_peer_earn_5s"] == 0 and f.loc[fri, "f_peer_earn_5s"] == 1
+    )  # AMD known only after Thu 16:30
+    assert "earn_reaction_pp" in names("hz-0.2") and "event_count_5d" not in names("hz-0.2")
+    assert names() == names("hz-0.1") and "earn_tonight" not in names()

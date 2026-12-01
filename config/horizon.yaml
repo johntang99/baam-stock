@@ -45,6 +45,19 @@ features:                          # hz-0.1: all from data available by the fore
   names: [rel_mom_1d, rel_mom_5d, rel_mom_20d, rel_mom_60d, rel_vol_20d, own_vol_20d, basket_mom_20d,
           dist_high_60d, revenue_yoy, gross_margin_chg_yoy, days_since_filing, event_count_5d]
   valuation: false                 # valuation_snapshots stay out of the features until a licensed source exists (D-16)
+# hz-0.2 (OQ-87): hz-0.1 without event_count_5d, plus earnings timing from the SEC filing calendar (OQ-86):
+#   earn_reaction_pp     relative return of the first session that traded on the latest own earnings release (if it was
+#                        within `reaction_sessions` sessions; else 0) — the post-earnings drift input
+#   earn_sessions_since  sessions since that reaction session (capped; `cap_sessions` when none)
+#   earn_tonight         1 if the release came after D's close but before the 16:30 forecast (reaction not traded yet)
+#   peer_earn_5s         basket peers whose release became known within the last `peer_sessions` sessions
+feature_sets:
+  hz-0.2:
+    drop: [event_count_5d]
+    add: [earn_reaction_pp, earn_sessions_since, earn_tonight, peer_earn_5s]
+    reaction_sessions: 20
+    cap_sessions: 60
+    peer_sessions: 5
 fundamentals:
   metrics: {revenue: [Revenues, RevenueFromContractWithCustomerExcludingAssessedTax, SalesRevenueNet], gross_profit: [GrossProfit]}
   forms: [10-Q, 10-K]

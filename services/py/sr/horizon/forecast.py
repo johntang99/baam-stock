@@ -124,6 +124,9 @@ def _one(conn: Conn, mid: str, target: str, tcfg: dict[str, Any], security_id: s
         p |= {"status": "abstained", "abstain_reason": "insufficient_data"}
     else:
         model, art = load_model(conn, mid)
+        lacking = [n for n in model.features if f"f_{n}" not in x.columns]
+        if lacking:  # an hz-0.2 model without the filing calendar: fail, never impute "no earnings" (OQ-87)
+            raise FileNotFoundError(f"inputs {lacking} need the SEC filing calendar (sr filings sync)")
         probs = np.asarray(model.proba(design(x, model.features)))[0]
         pr = {cl: round(float(v), 6) for cl, v in zip(CLASSES, probs, strict=True)}
         top = max(pr, key=lambda q: pr[q])
@@ -148,6 +151,18 @@ class HorizonPublished:
     snapshot_id: str
     prediction_ids: list[str]
     shadow_prediction_ids: list[str]
+
+
+def _calendar_times(security_id: str, pub: datetime) -> pd.DataFrame | None:
+    """The filing calendar for the security and its peers as known at pub, or None when it was never synced."""
+    from sr.evidence.filings import calendar_path, event_times_from_calendar
+    from sr.features.event_feats import peers_of
+
+    p = calendar_path()
+    if not p.exists():
+        return None
+    t = event_times_from_calendar(pd.read_parquet(p), [security_id, *peers_of(security_id)])
+    return t[t["known_at"] <= pd.Timestamp(pub)]
 
 
 def publish_session(
@@ -182,7 +197,7 @@ def publish_session(
     ready = len(idx) and d in idx.index and security_id in idx.columns and all(x in idx.columns for x in w)
     x = None
     if ready:
-        f = bar_features(idx, dr, security_id, w)
+        f = bar_features(idx, dr, security_id, w, _calendar_times(security_id, pub))
         rec: dict[str, Any] = {str(k): v for k, v in f.loc[d].to_dict().items()}
         x = pd.DataFrame([rec | row_features(security_id, pub, facts, ev)])
     public = security_is_public(conn, security_id)
