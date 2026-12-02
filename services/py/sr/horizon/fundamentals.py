@@ -87,6 +87,23 @@ class CompanyFactsSource:
         return parse_companyfacts(json.loads(self.transport.get(URL.format(cik=cik))), security_id)
 
 
+def sync_fundamentals(
+    conn: Conn, security_ids: Sequence[str], transport: Transport | None = None
+) -> dict[str, dict[str, int]]:
+    """SEC XBRL companyfacts -> fundamental_snapshots for each security (free, public; append-only)."""
+    from sr.evidence.filings import TICKERS_URL
+    from sr.evidence.sources.transport import LiveTransport
+
+    sec = load("evidence")["sec_edgar"]
+    tr = transport or LiveTransport(sec["user_agent_env"], min(5.0, float(sec["max_requests_per_s"])))
+    cik = {
+        f"sec_{str(v['ticker']).lower()}": int(v["cik_str"]) for v in json.loads(tr.get(TICKERS_URL)).values()
+    }
+    return {
+        sid: ingest_fundamentals(conn, CompanyFactsSource(tr).fetch(cik[sid], sid)) for sid in security_ids
+    }
+
+
 def ingest_fundamentals(conn: Conn, rows: Sequence[dict[str, Any]]) -> dict[str, int]:
     """Append-only; the same (security, metric, period, accession) is skipped; a different value for a period that
     already has one is a restatement of the newest earlier row."""

@@ -34,6 +34,10 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="comma-separated security ids: queue the day's snapshot, prewarm and slot jobs (DP 2.24)",
     )
+    dy = sub.add_parser(
+        "daily", help="OQ-88: queue the day's daily-shadow jobs (bars, filings, fundamentals, horizon)"
+    )
+    dy.add_argument("date", nargs="?", default=None, help="session date (default: today in New York)")
     r = sub.add_parser("run", help="one pipeline run: collect -> ... -> schedule settlement (DP 1.16)")
     r.add_argument("--security", required=True, help="comma-separated security ids, e.g. sec_nvda")
     r.add_argument("--targets", default="regular_60m,regular_60m_move")
@@ -255,6 +259,27 @@ def main(argv: list[str] | None = None) -> int:
                 indent=2,
             )
         )
+        return 0
+    if a.cmd == "daily":
+        from datetime import UTC as _UTC
+        from datetime import datetime as _dt
+        from zoneinfo import ZoneInfo
+
+        from sr.db import connect
+        from sr.jobs.scheduler import enqueue_daily
+
+        day = (
+            date.fromisoformat(a.date)
+            if a.date
+            else _dt.now(_UTC).astimezone(ZoneInfo("America/New_York")).date()
+        )
+        conn = connect(autocommit=True)
+        try:
+            made = enqueue_daily(conn, day)
+        finally:
+            conn.close()
+        print(json.dumps({"session_date": day.isoformat(), "queued": sum(1 for _, m in made if m),
+                          "existing": sum(1 for _, m in made if not m)}))  # fmt: skip
         return 0
     if a.cmd == "schedule" and a.enqueue:
         from sr.db import connect
@@ -630,19 +655,11 @@ def cmd_filings(a: argparse.Namespace) -> int:
     """sr filings sync|show (OQ-86): EDGAR submissions metadata -> data/sec/filing_calendar.parquet. Free."""
     import pandas as pd
 
-    from sr.config import load as _load
-    from sr.evidence.filings import calendar_path, cfg, fetch_calendar
-    from sr.evidence.sources.transport import LiveTransport
+    from sr.evidence.filings import calendar_path, sync_calendar
 
     p = calendar_path()
     if a.action == "sync":
-        tickers = (a.tickers or ",".join(dict.fromkeys(
-            [*_load("benchmarks")["semis_peer_v1"]["constituents"], "TSM", "MRVL"]))).split(",")  # fmt: skip
-        sec = _load("evidence")["sec_edgar"]
-        tr = LiveTransport(sec["user_agent_env"], min(5.0, float(sec["max_requests_per_s"])))
-        f = fetch_calendar(tr, tickers, cfg()["since"])
-        p.parent.mkdir(parents=True, exist_ok=True)
-        f.to_parquet(p, index=False)
+        sync_calendar(a.tickers.split(",") if a.tickers else None)
     f = pd.read_parquet(p)
     counts = f.groupby(["ticker", "category"]).size().unstack(fill_value=0)
     print(json.dumps({"path": str(p), "rows": len(f), "from": str(f["accepted_at"].min()),
@@ -840,17 +857,9 @@ def cmd_horizon(a: argparse.Namespace) -> int:
         elif (
             a.action == "fundamentals"
         ):  # SEC XBRL companyfacts -> fundamental_snapshots (free, public; append-only)
-            from sr.evidence.filings import TICKERS_URL
-            from sr.evidence.sources.transport import LiveTransport
-            from sr.horizon.fundamentals import CompanyFactsSource, ingest_fundamentals
+            from sr.horizon.fundamentals import sync_fundamentals
 
-            sec = load("evidence")["sec_edgar"]
-            tr = LiveTransport(sec["user_agent_env"], min(5.0, float(sec["max_requests_per_s"])))
-            cik = {f"sec_{str(v['ticker']).lower()}": int(v["cik_str"])
-                   for v in json.loads(tr.get(TICKERS_URL)).values()}  # fmt: skip
-            out = {}
-            for sid in a.securities.split(","):
-                out[sid] = ingest_fundamentals(conn, CompanyFactsSource(tr).fetch(cik[sid], sid))
+            out = sync_fundamentals(conn, a.securities.split(","))
         elif a.action == "train":
             from sr.horizon.train import train
 

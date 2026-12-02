@@ -33,7 +33,10 @@
         "compliance_check",
         "horizon_publish",
         "horizon_settle",
-        "signal_paper"
+        "signal_paper",
+        "fundamentals_sync",
+        "bars_daily",
+        "filings_sync"
       ]
     },
     "pipeline_run_id": {

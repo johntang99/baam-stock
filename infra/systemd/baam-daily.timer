@@ -1,0 +1,10 @@
+# Each weekday morning (New York time) queue that session's daily-shadow jobs; a holiday queues nothing.
+[Unit]
+Description=Queue the daily shadow jobs each weekday morning
+
+[Timer]
+OnCalendar=Mon..Fri 08:00 America/New_York
+Persistent=true
+
+[Install]
+WantedBy=timers.target

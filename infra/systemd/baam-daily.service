@@ -1,0 +1,14 @@
+# Queues the day's daily-shadow jobs (OQ-88): SEC fundamentals, Alpaca daily bars, SEC filing calendar, and — only when a
+# person has set config/horizon.yaml enabled: true — the 16:30 horizon forecasts and their settlement. The worker
+# (baam-worker.service) runs them at their times. Installed DISABLED like the worker; never enables real orders.
+[Unit]
+Description=baam-stock daily shadow jobs (sr daily)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=baam
+WorkingDirectory=/home/baam/baam-stock
+EnvironmentFile=/home/baam/baam.env
+ExecStart=/home/baam/.local/bin/uv run --frozen sr daily

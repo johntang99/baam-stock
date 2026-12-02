@@ -38,3 +38,12 @@ databento:
     - {symbol: KLAC, ex_date: 2026-06-12, ratio: 10, status: confirmed}
     - {symbol: SOXX, ex_date: 2026-11-05, ratio: 3,  status: confirmed}
   dividends: none          # not in these datasets: dividend_cash = 0 (total return excludes dividends; OQ-79)
+# Alpaca market data, free plan (OQ-88): SIP daily bars continue the Databento daily history for the daily shadow
+# forecasts. Raw closes matched the official closes on 4,556 / 4,556 bars (2025-11 → 2026-11, 17 symbols). Read-only;
+# authenticated with the paper keys from the environment. Real-time quotes (intraday) are a paid plan: not used.
+alpaca:
+  feed: sip
+  delay_min: 16               # the free plan serves SIP data older than 15 minutes only (403 otherwise): requests end here
+  min_after_close_min: 20     # a bar fetched earlier than this after the close could be partial
+  recheck_sessions: 3         # each update re-reads this source's last few sessions (vendor corrections -> new bar version)
+  lookback_days: 40           # how far back an update looks for the last stored session

@@ -1,5 +1,5 @@
 {
-  "schema_version": "contract-1.3",
+  "schema_version": "contract-1.4",
   "event_id": "evt_policy_export_demo_001",
   "security_id": "sec_nvda",
   "relation": "regulated_party"

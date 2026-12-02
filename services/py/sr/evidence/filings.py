@@ -98,6 +98,26 @@ def fetch_calendar(transport: Transport, tickers: list[str], since: str | None =
     return f.drop_duplicates("accession").sort_values(["accepted_at", "ticker"]).reset_index(drop=True)
 
 
+def default_tickers() -> list[str]:
+    """The semis peer basket plus the onboarded second batch (TSM, MRVL)."""
+    return list(dict.fromkeys([*load("benchmarks")["semis_peer_v1"]["constituents"], "TSM", "MRVL"]))
+
+
+def sync_calendar(tickers: list[str] | None = None, transport: Transport | None = None) -> pd.DataFrame:
+    """Re-read the calendar from EDGAR (free; SEC_EDGAR_USER_AGENT) and replace the parquet atomically."""
+    from sr.evidence.sources.transport import LiveTransport
+
+    sec = load("evidence")["sec_edgar"]
+    tr = transport or LiveTransport(sec["user_agent_env"], min(5.0, float(sec["max_requests_per_s"])))
+    f = fetch_calendar(tr, tickers or default_tickers(), cfg()["since"])
+    p = calendar_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".tmp")
+    f.to_parquet(tmp, index=False)
+    tmp.replace(p)  # readers never see a half-written file
+    return f
+
+
 def event_times_from_calendar(cal: pd.DataFrame, security_ids: Iterable[str] | None = None) -> pd.DataFrame:
     """The (security_id, event_id, known_at, category) frame the event features read."""
     f = cal if security_ids is None else cal[cal["security_id"].isin(list(security_ids))]

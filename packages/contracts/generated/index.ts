@@ -1,5 +1,5 @@
 /* AUTO-GENERATED from packages/contracts/schemas by scripts/gen-ts.mjs. Do not edit. */
-export type SchemaVersion = "contract-1.3"
+export type SchemaVersion = "contract-1.4"
 
 export type Audience = ("internal" | "selected_v1" | "selected_v2" | "selected_v3")
 /**
@@ -771,7 +771,7 @@ available_at: Timestamp
 export interface Jobs {
 schema_version?: SchemaVersion
 job_id: string
-job_type: ("ingest_doc" | "analyze_event" | "build_snapshot" | "run_forecast" | "settle_due" | "replay_day" | "build_dataset" | "train" | "evaluate" | "shadow_score" | "pipeline_step" | "onboarding_step" | "source_healthcheck" | "fva_daily" | "compliance_check" | "horizon_publish" | "horizon_settle" | "signal_paper")
+job_type: ("ingest_doc" | "analyze_event" | "build_snapshot" | "run_forecast" | "settle_due" | "replay_day" | "build_dataset" | "train" | "evaluate" | "shadow_score" | "pipeline_step" | "onboarding_step" | "source_healthcheck" | "fva_daily" | "compliance_check" | "horizon_publish" | "horizon_settle" | "signal_paper" | "fundamentals_sync" | "bars_daily" | "filings_sync")
 pipeline_run_id?: (string | null)
 onboarding_id?: (string | null)
 payload: {
@@ -1806,4 +1806,4 @@ received_at: Timestamp
 available_at: Timestamp
 }
 
-export const SCHEMA_VERSION = "contract-1.3" as const;
+export const SCHEMA_VERSION = "contract-1.4" as const;

@@ -54,6 +54,20 @@ public). Set up on 2026-12-01:
   cache (or a daily update job) on the server, and the slot / live units. The live feed stays off until the Databento
   live licence is confirmed. Real orders stay off (CLAUDE.md 交易执行).
 
+### Daily shadow line (OQ-88, contract-1.4) — rollout steps, each confirmed by the user first
+
+The research tool runs the 16:30 daily-horizon forecasts in shadow on free data (no live quote feed, no trading):
+1. Remote database: back up, then apply 0019 and 0020 (one transaction per migration with its
+   `supabase_migrations.schema_migrations` row, as for 0004–0018) and sync the seed (`src_alpaca`).
+2. History: load daily bars (`sr databento load-daily` from the cache, then `sr daily` jobs append Alpaca bars),
+   fundamentals (`sr horizon fundamentals`) and the filing calendar (`sr filings sync`, on the server's disk).
+3. Models: build the horizon datasets on the remote data and train hz-0.2 per target on the server, so the artifacts
+   sit on the server's disk (the forecast checks each artifact's SHA-256). They stay `candidate` / `internal_shadow`.
+4. Server: `git pull && uv sync --frozen`; add `ALPACA_PAPER_KEY_ID` / `ALPACA_PAPER_SECRET_KEY` to `baam.env`
+   (market data only); install `baam-daily.service` + `baam-daily.timer`; enable the worker and the timer.
+5. A person sets `config/horizon.yaml enabled: true` (committed, then pulled on the server). Until then the timer only
+   refreshes data; nothing is forecast.
+
 Update the code: `sudo -u baam git -C /home/baam/baam-stock pull && sudo -u baam uv sync --frozen`, then
 `systemctl restart baam-worker` if it is enabled.
 

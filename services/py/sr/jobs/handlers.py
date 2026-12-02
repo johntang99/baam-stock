@@ -91,6 +91,10 @@ class LiveContext:
     fetcher: Any = (
         None  # sr.submissions.fetch.LinkFetcher for user submissions (DP 2.27); None -> live, guarded
     )
+    daily_bars: Any = (
+        None  # sr.marketdata.providers.alpaca.AlpacaDailyBars (OQ-88); None -> live (keys from env)
+    )
+    sec_transport: Any = None  # EDGAR transport for filings / fundamentals sync; None -> LiveTransport
 
 
 def refresh_after(conn: Conn, ctx: LiveContext, prediction_ids: list[str], now: datetime) -> None:
@@ -452,6 +456,36 @@ def make_handlers(ctx: LiveContext) -> dict[str, Callable[[Conn, Job, datetime],
         res = [settle_h(conn, r["prediction_id"], now).status for r in rows]
         ctx.log.append({"job": "horizon_settle", "n": len(res), "settled": res.count("settled")})
 
+    def bars_daily(conn: Conn, job: Job, now: datetime) -> None:
+        """OQ-88: append the session's daily bars from Alpaca's free SIP bars. Raises (so the queue retries with
+        backoff) while a closed session's bar is still missing or a symbol is refused for an unlisted split."""
+        from sr.marketdata.providers.alpaca import AlpacaDailyBars, update_daily_bars
+
+        p = job.payload
+        src = ctx.daily_bars or AlpacaDailyBars(clock=lambda: now)
+        r = update_daily_bars(
+            conn, src, ["sec_" + x.lower() for x in p["symbols"]], date.fromisoformat(p["session_date"])
+        )
+        ctx.log.append({"job": "bars_daily"} | r)
+        if r["missing"] or r["refused"]:
+            raise RuntimeError(
+                f"daily bars incomplete for {p['session_date']}: missing {r['missing']}, refused {sorted(r['refused'])}"
+            )
+
+    def filings_sync(conn: Conn, job: Job, now: datetime) -> None:
+        """OQ-86 / OQ-88: refresh the SEC filing calendar (earnings timing inputs) before the 16:30 forecasts."""
+        from sr.evidence.filings import sync_calendar
+
+        f = sync_calendar(transport=ctx.sec_transport)
+        ctx.log.append({"job": "filings_sync", "rows": len(f)})
+
+    def fundamentals_sync(conn: Conn, job: Job, now: datetime) -> None:
+        """OQ-88: SEC companyfacts -> fundamental_snapshots (append-only) for the forecast securities."""
+        from sr.horizon.fundamentals import sync_fundamentals
+
+        r = sync_fundamentals(conn, job.payload["security_ids"], ctx.sec_transport)
+        ctx.log.append({"job": "fundamentals_sync"} | r)
+
     def signal_paper(conn: Conn, job: Job, now: datetime) -> None:
         """DP 6.06: one definition's paper session (refuses while signals.paper_enabled is false)."""
         from sr.config import load
@@ -473,6 +507,9 @@ def make_handlers(ctx: LiveContext) -> dict[str, Callable[[Conn, Job, datetime],
         )
 
     return {
+        "bars_daily": bars_daily,
+        "filings_sync": filings_sync,
+        "fundamentals_sync": fundamentals_sync,
         "signal_paper": signal_paper,
         "horizon_publish": horizon_publish,
         "horizon_settle": horizon_settle,

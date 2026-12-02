@@ -138,6 +138,25 @@ def enqueue_horizon(conn: Conn, session_date: date, security_ids: list[str]) -> 
     return out
 
 
+def enqueue_daily(conn: Conn, session_date: date) -> list[tuple[str, bool]]:
+    """OQ-88: the daily shadow line on free data. Data jobs (fundamentals, daily bars, filings calendar) always; the
+    16:30 horizon forecasts and their settlement only through enqueue_horizon (horizon.enabled, a person's switch)."""
+    s = get_calendar().session(session_date)
+    if s.close_at is None:
+        return []
+    c = load("jobs")["daily_data"]
+    day = session_date.isoformat()
+    out = []
+    for job_type, payload in (
+        ("fundamentals_sync", {"session_date": day, "security_ids": list(c["forecast_securities"])}),
+        ("bars_daily", {"session_date": day, "symbols": list(c["bar_symbols"])}),
+        ("filings_sync", {"session_date": day}),
+    ):
+        at = s.close_at + timedelta(minutes=int(c[job_type]["after_close_min"]))
+        out.append(enqueue(conn, job_type, payload, f"{job_type}|{day}", at))
+    return out + enqueue_horizon(conn, session_date, list(c["forecast_securities"]))
+
+
 def enqueue_signal_paper(conn: Conn, session_date: date) -> list[tuple[str, bool]]:
     """DP 6.06: one paper-book job per definition in paper trading — ONLY when config/signals.yaml `paper_enabled` is
     true (default false; a person turns it on, nothing here does)."""

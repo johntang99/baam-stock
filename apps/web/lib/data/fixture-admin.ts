@@ -16,7 +16,7 @@ import type { AdminSource, ModelAction, ModelActionInput, ShadowRow } from "./ad
 import { DataError, ROLE_RANK } from "./types.ts";
 import type { Viewer } from "./types.ts";
 
-const SV = "contract-1.3" as const;
+const SV = "contract-1.4" as const;
 
 export interface AdminStore {
   runs: TrainingRuns[];

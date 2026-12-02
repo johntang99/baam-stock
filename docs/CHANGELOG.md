@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## Daily shadow line on free data (contract-1.4) — 2026-12-01
+- Alpaca free-plan SIP daily bars (`sr/marketdata/providers/alpaca.py`, `src_alpaca`, OQ-88): closes equal the official
+  closes on every bar checked (4,556); point in time (taken 20 min after the close, available from the fetch time);
+  appends after the Databento history without rewriting it; unlisted splits refused.
+- `sr daily [date]` queues the day's jobs: `fundamentals_sync`, `bars_daily`, `filings_sync` (new job types,
+  contract-1.4, migration 0020) and — only with `horizon.enabled` set by a person — `horizon_publish` / `horizon_settle`.
+  Timer `infra/systemd/baam-daily.{service,timer}` (installed disabled, like the worker).
+- `sr filings sync` and `sr horizon fundamentals` now call `sync_calendar()` / `sync_fundamentals()` (same behaviour;
+  the calendar file is replaced atomically).
+- Tests `test_daily_data.py` (bars only after the close settles, request window never inside the last 15 minutes,
+  split refusal, append-only next to other sources, point-in-time load, job list and flag, worker retry).
+
 ## Daily horizons: fundamentals and earnings timing (hz-0.2) — 2026-12-01
 - `sr horizon fundamentals`: SEC XBRL companyfacts → fundamental_snapshots (free; append-only, restatements kept).
 - hz-0.2 feature set (OQ-87): earnings reaction / sessions since / release tonight / peer releases from the filing

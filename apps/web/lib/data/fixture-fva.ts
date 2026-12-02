@@ -4,7 +4,7 @@
 // published — as the AC-54 scenario describes. Values are made up.
 import type { ForecastAccuracyRollups, ForecastVsActual } from "contracts";
 
-const SV = "contract-1.3" as const;
+const SV = "contract-1.4" as const;
 const STEP = 5;
 
 function fpath(p10: number, p50: number, p90: number, minutes = 60) {

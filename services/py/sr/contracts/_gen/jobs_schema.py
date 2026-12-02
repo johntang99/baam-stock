@@ -29,6 +29,9 @@ class JobType(StrEnum):
     horizon_publish = "horizon_publish"
     horizon_settle = "horizon_settle"
     signal_paper = "signal_paper"
+    fundamentals_sync = "fundamentals_sync"
+    bars_daily = "bars_daily"
+    filings_sync = "filings_sync"
 
 
 class Status(StrEnum):

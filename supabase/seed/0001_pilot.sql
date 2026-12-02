@@ -11,7 +11,8 @@ insert into data_sources (source_id, kind, provider, license_scope, verification
   ('src_courtlistener', 'court', 'courtlistener_recap', 'public', 'proposed', 'day', 'D-15; DP 2.20 dockets; live needs COURTLISTENER_API_TOKEN'),
   ('src_databento', 'market_data', 'databento', 'licensed_internal', 'proposed', 'ms', 'D-13 (OQ-78): XNAS.BASIC cbbo-1s quotes, listing-exchange closing crosses, EQUS.SUMMARY daily bars; internal use only; key DATABENTO_API_KEY'),
   ('src_user_submission', 'user_submission', 'user_submission', 'licensed_internal', 'proposed', 's', 'DP 2.27 user-submitted links / text (D-47); not trusted by default, verified per submission'),
-  ('src_sec_companyfacts', 'filing', 'sec_edgar_xbrl', 'public', 'proposed', 'day', 'contract-1.0 / DP 5.03: XBRL companyfacts (filing date only, point in time)');
+  ('src_sec_companyfacts', 'filing', 'sec_edgar_xbrl', 'public', 'proposed', 'day', 'contract-1.0 / DP 5.03: XBRL companyfacts (filing date only, point in time)'),
+  ('src_alpaca', 'market_data', 'alpaca', 'licensed_internal', 'proposed', 'day', 'OQ-88: Alpaca free-plan SIP daily bars (raw closes = official closes on the 2025-11..2026-11 check); internal use only; keys ALPACA_PAPER_KEY_ID / ALPACA_PAPER_SECRET_KEY');
 
 insert into companies (company_id, legal_name, cik, sector, industry, fiscal_calendar, row_version) values
   ('co_nvda', 'NVIDIA Corporation', null, 'Information Technology', 'Semiconductors', '{"fy_end_month": 1, "week_based": true}'::jsonb, 1),
