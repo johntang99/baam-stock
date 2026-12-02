@@ -1,6 +1,6 @@
 # Deployment (DP 2.13) — staging and production
 
-Status 2026-12-01: **the Supabase project is migrated (0001–0018, seed in sync); the worker server is set up with the worker installed but disabled.** The worker
+Status 2026-12-02: **the Supabase project is migrated (0001–0020, seed in sync); the worker server runs the worker and the daily timer (daily shadow line, OQ-88) — data refresh only until a person sets `horizon.enabled: true`.** The worker
 server will be a DigitalOcean droplet (New York, Ubuntu 24.04, 8 GB / 4 vCPU), the web stays on Vercel. Before
 2026-12-01 there was no staging or production environment; the files below describe how one is built. Nothing here enables real orders or trading (CLAUDE.md 交易执行).
 
@@ -67,6 +67,13 @@ The research tool runs the 16:30 daily-horizon forecasts in shadow on free data 
    (market data only); install `baam-daily.service` + `baam-daily.timer`; enable the worker and the timer.
 5. A person sets `config/horizon.yaml enabled: true` (committed, then pulled on the server). Until then the timer only
    refreshes data; nothing is forecast.
+
+Done 2026-12-02 (user's go for steps 1–4): 0019 was already applied on 2026-12-01 (backup `remote_pre_0019_*`); backup
+`data/backups/remote_pre_0020_*.dump`, then 0020 + `src_alpaca`; 36,268 Databento daily bars + 51 Alpaca bars
+(11-27 → 12-01), 598 fundamentals; on the server: code at e0e8de5, Alpaca keys in `baam.env`, filing calendar synced,
+hz-0.2 datasets (2018-05-01 → 2026-12-01) and models trained for close_1d / 5d / 20d (all `candidate`, holdout BSS
+−0.024 / −0.003 / −0.074, i.e. no edge), `baam-worker` and `baam-daily.timer` enabled. A manual `sr daily` run queued
+and finished 12-01's three data jobs on the first attempt. Step 5 (horizon.enabled) is the user's.
 
 Update the code: `sudo -u baam git -C /home/baam/baam-stock pull && sudo -u baam uv sync --frozen`, then
 `systemctl restart baam-worker` if it is enabled.
