@@ -2,7 +2,8 @@
 # peer basket (D-08), on official closes. Everything that runs on its own is behind `enabled` (default off, roadmap
 # §0A.1: gates control switching on, not coding); research commands (dataset, train, evaluate) work regardless.
 version: horizon-0.1
-enabled: false                     # schedules and publishes the 16:30 horizon slot; turned on by a person only
+enabled: true                      # schedules and publishes the 16:30 horizon slot; turned on by a person only
+                                   # (user, 2026-12-02: daily shadow forecasts, internal only, no trading; OQ-88)
 target_definition_version: tdh-0.1
 invalid_rules_version: inv-0.1
 targets:                           # -> prediction_targets rows (seed)

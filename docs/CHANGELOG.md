@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## horizon.enabled switched on by the user — 2026-12-02
+- At the user's explicit request, `config/horizon.yaml enabled: true`: the worker now queues the 16:30 `horizon_publish`
+  and `horizon_settle` jobs each session (internal_shadow forecasts for NVDA, AMD, AVGO, MU; candidate models, no
+  trading; signals.paper_enabled and real orders unchanged). Tests that check the off path now set the switch off
+  explicitly instead of reading the repo default.
+
 ## Daily shadow line on free data (contract-1.4) — 2026-12-01
 - Alpaca free-plan SIP daily bars (`sr/marketdata/providers/alpaca.py`, `src_alpaca`, OQ-88): closes equal the official
   closes on every bar checked (4,556); point in time (taken 20 min after the close, available from the fetch time);

@@ -136,7 +136,7 @@ def test_update_appends_after_the_history_and_never_rewrites_other_sources(conn)
 
 
 def test_daily_jobs_queue_data_jobs_and_horizon_only_when_a_person_enabled_it(conn, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    assert load("horizon")["enabled"] is False
+    monkeypatch.setitem(load("horizon"), "enabled", False)  # the switch off (a person turned it on 2026-12-02)
     out = enqueue_daily(conn, D2)
     jobs = {
         r["t"]: r["run_after"]
