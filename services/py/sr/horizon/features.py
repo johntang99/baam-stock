@@ -78,6 +78,44 @@ def earnings_features(
     return pd.DataFrame(rows, index=sessions)
 
 
+def vix_features(sessions: pd.Index, vix: pd.DataFrame, feature_set: str = "hz-0.3") -> pd.DataFrame:
+    """Per origin session D (16:30 forecast): the VIX from sessions STRICTLY BEFORE D that were available by D's publish
+    time (OQ-89). `vix`: sec_vix daily bars (session_date, close, available_at). f_vix_level = the latest such close;
+    f_vix_chg_5d = it minus the close `vix_change_sessions` VIX sessions earlier. Both NaN when the latest is more
+    than `vix_max_stale_sessions` sessions before D (a stale feed counts as missing, never carried forward)."""
+    from bisect import bisect_left
+
+    from sr.calendar import get_calendar
+
+    fs = load("horizon")["feature_sets"][feature_set]
+    k, stale = int(fs["vix_change_sessions"]), int(fs["vix_max_stale_sessions"])
+    v = vix.sort_values("session_date").reset_index(drop=True)
+    days = list(v["session_date"])
+    closes = v["close"].astype(float).to_numpy()
+    avail = pd.to_datetime(v["available_at"], utc=True).dt.as_unit("ns").astype("int64").to_numpy()
+    lo = min([*days, *sessions]) if len(days) else None
+    order: dict[Any, int] = {}
+    if lo is not None:
+        cal_days = get_calendar().open_sessions(lo, max([*days, *sessions]))
+        order = {s.session_date: n for n, s in enumerate(cal_days)}
+    rows = []
+    for d in sessions:
+        pub = pd.Timestamp(publish_at(d))
+        level = chg = float("nan")
+        i = bisect_left(days, d) - 1  # the last VIX session strictly before D ...
+        while i >= 0 and avail[i] > pub.value:  # ... that was available at publish time
+            i -= 1
+        if i >= 0 and d in order and days[i] in order and order[d] - order[days[i]] - 1 < stale:
+            assert_not_after(
+                pd.Series([pd.Timestamp(avail[i], tz="UTC")]), pub.to_pydatetime(), "vix available_at"
+            )
+            level = float(closes[i])
+            if i >= k and avail[i - k] <= pub.value:
+                chg = level - float(closes[i - k])
+        rows.append({"f_vix_level": level, "f_vix_chg_5d": chg})
+    return pd.DataFrame(rows, index=sessions)
+
+
 def publish_at(session_date: Any) -> datetime:
     slot = load("horizon")["schedule"]["extra_slots"][0]["time_et"]
     h, m = slot.split(":")
@@ -90,9 +128,10 @@ def bar_features(
     security_id: str,
     weights: dict[str, float],
     earnings_times: pd.DataFrame | None = None,
+    vix: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Per session D (index of `idx`): the bar-based features using bars up to and including D; with
-    `earnings_times` also the hz-0.2 earnings columns (earnings_features)."""
+    `earnings_times` also the hz-0.2 earnings columns (earnings_features); with `vix` the hz-0.3 VIX columns."""
     w = pd.Series(weights) / sum(weights.values())
     cols = [c for c in w.index if c in idx.columns]
     basket_ret = (day_ret[cols] * w[cols]).sum(axis=1, min_count=len(cols))
@@ -108,6 +147,8 @@ def bar_features(
     out["f_dist_high_60d"] = (s / s.rolling(60).max() - 1) * 100
     if earnings_times is not None:
         out = out.join(earnings_features(out.index, rel_day, security_id, earnings_times))
+    if vix is not None and len(vix):
+        out = out.join(vix_features(out.index, vix))
     return out
 
 

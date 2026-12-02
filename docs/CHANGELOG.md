@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## Dividends and VIX (free sources) — 2026-12-02
+- Cash dividends from Alpaca's free corporate actions (`sr/marketdata/providers/alpaca.py`: `dividends()`,
+  `apply_dividends()`): on Alpaca's own bars and, as a new bar version, on the stored history (OQ-89). The daily
+  total-return index and settlement now count them. Backfill: `sr horizon dividends --from 2018-05-01`.
+- VIX from Cboe's free daily file (`sr/marketdata/providers/cboe.py`, source `src_cboe`, seed row): `sec_vix` daily bars,
+  refreshed by the `bars_daily` job (no contract change). Backfill: `sr horizon vix --backfill --from 2018-05-01`.
+- Feature set hz-0.3 (hz-0.2 + `vix_level`, `vix_chg_5d`; only VIX sessions before D known by 16:30), `sr horizon dataset
+  --vix`. On real data VIX does not give the horizon models an edge (OQ-89); the shadow models are unchanged.
+- Tests `test_dividends_vix.py` (dividends on new and stored bars, idempotent; VIX availability and negative time tests;
+  stale VIX counts as missing).
+
 ## horizon.enabled switched on by the user — 2026-12-02
 - At the user's explicit request, `config/horizon.yaml enabled: true`: the worker now queues the 16:30 `horizon_publish`
   and `horizon_settle` jobs each session (internal_shadow forecasts for NVDA, AMD, AVGO, MU; candidate models, no

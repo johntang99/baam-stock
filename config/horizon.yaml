@@ -59,6 +59,14 @@ feature_sets:
     reaction_sessions: 20
     cap_sessions: 60
     peer_sessions: 5
+  hz-0.3:                          # OQ-89: hz-0.2 plus the VIX (sec_vix daily bars, sessions strictly before D)
+    drop: [event_count_5d]
+    add: [earn_reaction_pp, earn_sessions_since, earn_tonight, peer_earn_5s, vix_level, vix_chg_5d]
+    reaction_sessions: 20
+    cap_sessions: 60
+    peer_sessions: 5
+    vix_change_sessions: 5         # vix_chg_5d = the latest VIX close minus the close this many sessions earlier
+    vix_max_stale_sessions: 3      # a VIX older than this many sessions before D counts as missing
 fundamentals:
   metrics: {revenue: [Revenues, RevenueFromContractWithCustomerExcludingAssessedTax, SalesRevenueNet], gross_profit: [GrossProfit]}
   forms: [10-Q, 10-K]

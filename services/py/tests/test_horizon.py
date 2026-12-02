@@ -338,7 +338,9 @@ def test_shadow_and_submission_need_three_months(conn, loaded, tmp_path) -> None
 
 
 def test_ac67_off_by_default_and_never_turned_on_by_itself(conn, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setitem(load("horizon"), "enabled", False)  # the switch off (a person turned it on 2026-12-02)
+    monkeypatch.setitem(
+        load("horizon"), "enabled", False
+    )  # the switch off (a person turned it on 2026-12-02)
     assert enqueue_horizon(conn, date(2026, 12, 2), [NVDA]) == []
     from sr.cli import main
 

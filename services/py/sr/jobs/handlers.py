@@ -95,6 +95,7 @@ class LiveContext:
         None  # sr.marketdata.providers.alpaca.AlpacaDailyBars (OQ-88); None -> live (keys from env)
     )
     sec_transport: Any = None  # EDGAR transport for filings / fundamentals sync; None -> LiveTransport
+    vix: Any = None  # sr.marketdata.providers.cboe.VixDaily (OQ-89); None -> Cboe's public file
 
 
 def refresh_after(conn: Conn, ctx: LiveContext, prediction_ids: list[str], now: datetime) -> None:
@@ -457,7 +458,8 @@ def make_handlers(ctx: LiveContext) -> dict[str, Callable[[Conn, Job, datetime],
         ctx.log.append({"job": "horizon_settle", "n": len(res), "settled": res.count("settled")})
 
     def bars_daily(conn: Conn, job: Job, now: datetime) -> None:
-        """OQ-88: append the session's daily bars from Alpaca's free SIP bars. Raises (so the queue retries with
+        """OQ-88: append the session's daily bars from Alpaca's free SIP bars (with cash dividends) and the VIX from
+        Cboe's file (OQ-89). Raises (so the queue retries with
         backoff) while a closed session's bar is still missing or a symbol is refused for an unlisted split."""
         from sr.marketdata.providers.alpaca import AlpacaDailyBars, update_daily_bars
 
@@ -467,9 +469,14 @@ def make_handlers(ctx: LiveContext) -> dict[str, Callable[[Conn, Job, datetime],
             conn, src, ["sec_" + x.lower() for x in p["symbols"]], date.fromisoformat(p["session_date"])
         )
         ctx.log.append({"job": "bars_daily"} | r)
-        if r["missing"] or r["refused"]:
+        from sr.marketdata.providers.cboe import VixDaily, update_vix
+
+        v = update_vix(conn, ctx.vix or VixDaily(clock=lambda: now), date.fromisoformat(p["session_date"]))
+        ctx.log.append({"job": "bars_daily", "vix": v})
+        if r["missing"] or r["refused"] or v["missing_prev"]:
             raise RuntimeError(
                 f"daily bars incomplete for {p['session_date']}: missing {r['missing']}, refused {sorted(r['refused'])}"
+                + (f", VIX before the session not posted (last {v['last']})" if v["missing_prev"] else "")
             )
 
     def filings_sync(conn: Conn, job: Job, now: datetime) -> None:

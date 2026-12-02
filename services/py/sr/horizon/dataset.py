@@ -15,7 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -45,10 +45,11 @@ def build_frame(
     facts: pd.DataFrame | None = None,
     event_times: pd.DataFrame | None = None,
     earnings_times: pd.DataFrame | None = None,
+    vix: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Pure: bars (with_index applied) for the securities and their baskets -> labelled rows.
     `weights`: security_id -> basket weights (benchmark version in force). `earnings_times`: the filing calendar
-    (security + peers) for the hz-0.2 earnings columns (OQ-87)."""
+    (security + peers) for the hz-0.2 earnings columns (OQ-87). `vix`: sec_vix daily bars for the hz-0.3 columns (OQ-89)."""
     k = lb.sessions_of(target_id)
     t = ensure_utc(as_of, "as_of")
     facts = facts if facts is not None else pd.DataFrame(columns=["security_id", "metric", "available_at"])
@@ -58,7 +59,7 @@ def build_frame(
     for sec, w in weights.items():
         if sec not in idx.columns:
             continue
-        feats = bar_features(idx, dr, sec, w, earnings_times)
+        feats = bar_features(idx, dr, sec, w, earnings_times, vix)
         real = lb.realised(idx, sec, w, k).set_index("origin")
         hist = real.reset_index()
         for d in idx.index:
@@ -147,6 +148,7 @@ def build_dataset(
     out_dir: Path | None = None,
     event_times: pd.DataFrame | None = None,
     earnings_times: pd.DataFrame | None = None,
+    with_vix: bool = False,
 ) -> HorizonDataset:
     """Bars, fundamentals and events as available by as_of -> frame -> one training_dataset_versions row."""
     from sr.features.event_feats import event_times as db_event_times
@@ -164,9 +166,13 @@ def build_dataset(
         earnings_times = earnings_times[
             pd.to_datetime(earnings_times["known_at"], utc=True) <= pd.Timestamp(as_of)
         ]
-    f = build_frame(bars, weights, target_id, as_of, facts, ev, earnings_times)
+    vix = load_bars(conn, ["sec_vix"], start - timedelta(days=60), end, as_of) if with_vix else None
+    if with_vix and (vix is None or vix.empty):
+        raise ValueError("no sec_vix daily bars available by as_of (sr horizon vix --backfill)")
+    f = build_frame(bars, weights, target_id, as_of, facts, ev, earnings_times, vix)
     src = {"benchmark_versions": bvs, "bars": "daily_bars", "fundamentals": "fundamental_snapshots",
-           "horizon": cfg()["version"]} | ({"earnings": "sec_filing_calendar"} if earnings_times is not None else {})  # fmt: skip
+           "horizon": cfg()["version"]} | ({"earnings": "sec_filing_calendar"} if earnings_times is not None else {}) | (
+               {"vix": "daily_bars:sec_vix"} if with_vix else {})  # fmt: skip
     return register(conn, f, target_id, as_of, src, out_dir)
 
 

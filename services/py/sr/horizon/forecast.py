@@ -126,7 +126,12 @@ def _one(conn: Conn, mid: str, target: str, tcfg: dict[str, Any], security_id: s
         model, art = load_model(conn, mid)
         lacking = [n for n in model.features if f"f_{n}" not in x.columns]
         if lacking:  # an hz-0.2 model without the filing calendar: fail, never impute "no earnings" (OQ-87)
-            raise FileNotFoundError(f"inputs {lacking} need the SEC filing calendar (sr filings sync)")
+            raise FileNotFoundError(
+                f"inputs {lacking} need the SEC filing calendar (sr filings sync) or VIX bars"
+            )
+        stale = [n for n in model.features if n.startswith("vix_") and pd.isna(x[f"f_{n}"]).any()]
+        if stale:  # an hz-0.3 model with a missing or stale VIX: fail (the job retries), never impute (OQ-89)
+            raise RuntimeError(f"VIX inputs {stale} missing or stale for {security_id} {d} (sr horizon vix)")
         probs = np.asarray(model.proba(design(x, model.features)))[0]
         pr = {cl: round(float(v), 6) for cl, v in zip(CLASSES, probs, strict=True)}
         top = max(pr, key=lambda q: pr[q])
@@ -197,7 +202,10 @@ def publish_session(
     ready = len(idx) and d in idx.index and security_id in idx.columns and all(x in idx.columns for x in w)
     x = None
     if ready:
-        f = bar_features(idx, dr, security_id, w, _calendar_times(security_id, pub))
+        vix = load_bars(conn, ["sec_vix"], d - timedelta(days=60), d, pub)
+        f = bar_features(
+            idx, dr, security_id, w, _calendar_times(security_id, pub), vix if len(vix) else None
+        )
         rec: dict[str, Any] = {str(k): v for k, v in f.loc[d].to_dict().items()}
         x = pd.DataFrame([rec | row_features(security_id, pub, facts, ev)])
     public = security_is_public(conn, security_id)

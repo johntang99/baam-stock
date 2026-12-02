@@ -41,12 +41,22 @@ def bar(d: date, c: float, o: float | None = None) -> dict[str, object]:
 
 
 class FakeHttp:
-    """Alpaca /v2/stocks/bars pages (synthetic prices); records every URL."""
+    """Alpaca /v2/stocks/bars pages (synthetic prices) and /v1/corporate-actions (synthetic dividends); records every
+    bars URL."""
 
-    def __init__(self, bars: dict[str, list[dict[str, object]]], page: int = 0) -> None:
+    def __init__(
+        self,
+        bars: dict[str, list[dict[str, object]]],
+        page: int = 0,
+        divs: list[dict[str, object]] | None = None,
+    ) -> None:
         self.bars, self.page, self.urls = bars, page, []  # type: ignore[var-annotated]
+        self.divs, self.action_urls = divs or [], []  # type: ignore[var-annotated]
 
     def __call__(self, url: str) -> dict[str, object]:
+        if "corporate-actions" in url:
+            self.action_urls.append(url)
+            return {"corporate_actions": {"cash_dividends": self.divs}, "next_page_token": None}
         self.urls.append(url)
         if self.page and "page_token" not in url:  # split the answer over two pages
             first = {s: b[:1] for s, b in self.bars.items()}
@@ -112,7 +122,7 @@ def test_update_appends_after_the_history_and_never_rewrites_other_sources(conn)
     )
     now = et(D2, "16:25")
     r = update_daily_bars(conn, AlpacaDailyBars(http, clock=lambda: now), ["sec_nvda", "sec_amd"], D2)
-    assert r["counts"] == {"inserted": 1, "corrected": 0, "unchanged": 0}
+    assert r["counts"] == {"inserted": 1, "corrected": 0, "unchanged": 0, "dividends": 0}
     assert r["missing"] == ["sec_amd"]  # AMD's 12-02 bar not served yet -> the job retries
     got = conn.execute(
         "select security_id, session_date, source_id, bar_version from daily_bars order by 1, 2"
@@ -132,11 +142,13 @@ def test_update_appends_after_the_history_and_never_rewrites_other_sources(conn)
     r3 = update_daily_bars(
         conn, AlpacaDailyBars(http, clock=lambda: now + timedelta(hours=2)), ["sec_nvda"], D2
     )
-    assert r3["counts"] == {"inserted": 0, "corrected": 0, "unchanged": 1}
+    assert r3["counts"] == {"inserted": 0, "corrected": 0, "unchanged": 1, "dividends": 0}
 
 
 def test_daily_jobs_queue_data_jobs_and_horizon_only_when_a_person_enabled_it(conn, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setitem(load("horizon"), "enabled", False)  # the switch off (a person turned it on 2026-12-02)
+    monkeypatch.setitem(
+        load("horizon"), "enabled", False
+    )  # the switch off (a person turned it on 2026-12-02)
     out = enqueue_daily(conn, D2)
     jobs = {
         r["t"]: r["run_after"]
@@ -153,6 +165,20 @@ def test_daily_jobs_queue_data_jobs_and_horizon_only_when_a_person_enabled_it(co
     enqueue_daily(conn, D2)
     t = {r["t"] for r in conn.execute("select job_type::text t from jobs").fetchall()}
     assert {"horizon_publish", "horizon_settle"} <= t
+
+
+class FakeVix:
+    """A VixDaily stand-in that serves no rows and reports nothing missing."""
+
+    def __init__(self, missing: bool = False) -> None:
+        self.missing = missing
+
+
+def _no_vix(monkeypatch, missing: bool = False) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(
+        "sr.marketdata.providers.cboe.update_vix",
+        lambda conn, src, end, backfill_from=None: {"counts": {}, "last": None, "missing_prev": missing},
+    )
 
 
 class FakeTransport:
@@ -180,11 +206,12 @@ def test_worker_runs_the_data_jobs_and_retries_a_missing_bar(conn, tmp_path, mon
     monkeypatch.setitem(load("jobs")["daily_data"], "bar_symbols", ["NVDA", "AMD"])
     monkeypatch.setitem(load("jobs")["daily_data"], "forecast_securities", [])
     monkeypatch.setattr("sr.evidence.filings.default_tickers", lambda: ["NVDA"])
+    _no_vix(monkeypatch)
     _history(conn)
     now = et(D2, "16:30")
     http = FakeHttp({"NVDA": [bar(D2, 102.0)]})  # AMD missing
     lc = LiveContext(store=None, prev_close={}, clock=lambda: now, fva=False,
-                     daily_bars=AlpacaDailyBars(http, clock=lambda: now), sec_transport=FakeTransport())  # fmt: skip
+                     daily_bars=AlpacaDailyBars(http, clock=lambda: now), sec_transport=FakeTransport(), vix=FakeVix())  # fmt: skip
     enqueue_daily(conn, D2)
     w = Worker(conn, make_handlers(lc), clock=lambda: now, worker_id="t")
     st = {r.job_type: r.status for r in w.drain()}

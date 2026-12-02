@@ -10,7 +10,11 @@ official close (the Databento closing cross) on every one of 4,556 bars, 2025-11
   partial); received_at = available_at = the fetch time (point in time; never earlier than the data existed).
 - Splits: raw prices, so the same rule as the Databento loader applies: a close-to-close jump near a whole ratio
   must be listed in config/marketdata.yaml `databento.splits`, or the symbol is refused whole (never guessed).
-- Dividends: not read (dividend_cash = 0, as for the Databento history; OQ-79).
+- Dividends (OQ-89): cash dividends from the free corporate-actions endpoint, in raw (as-paid) dollars per share like
+  the raw prices. Alpaca's own bars carry them on the ex-date; `apply_dividends()` adds them to stored bars of other
+  sources (the Databento history) as a new bar version with the prices and source unchanged. Alpaca gives no
+  declaration date; a dividend is always declared before its ex-date, so the corrected version keeps the bar's own
+  received_at / available_at (the dividend was public by the time the ex-date bar existed).
 - `update_daily_bars()` never replaces a session whose newest bar came from another source: the Databento history
   stays as loaded and Alpaca only appends later sessions (and corrects its own).
 """
@@ -35,6 +39,7 @@ from sr.db import Conn
 
 SOURCE_ID = "src_alpaca"
 BARS_URL = "https://data.alpaca.markets/v2/stocks/bars"
+ACTIONS_URL = "https://data.alpaca.markets/v1/corporate-actions"
 KEY_ENV, SECRET_ENV = "ALPACA_PAPER_KEY_ID", "ALPACA_PAPER_SECRET_KEY"
 
 Http = Callable[[str], dict[str, Any]]  # url -> parsed JSON
@@ -74,6 +79,10 @@ def http_from_env() -> Http:
     if not key or not secret:
         raise RuntimeError(f"{KEY_ENV} / {SECRET_ENV} are not set (Alpaca market data)")
     return urllib_get(key, secret)
+
+
+def _div_map(div: pd.DataFrame) -> dict[tuple[str, date], float]:
+    return {(str(r["symbol"]), r["ex_date"]): float(r["amount"]) for r in div.to_dict("records")}
 
 
 def _splits() -> dict[tuple[str, date], float]:
@@ -116,6 +125,30 @@ class AlpacaDailyBars:
         f["session_date"] = pd.to_datetime(f["t"], utc=True).dt.tz_convert("America/New_York").dt.date
         return f
 
+    def dividends(self, symbols: Sequence[str], start: date, end: date) -> pd.DataFrame:
+        """Cash dividends with ex-date in [start, end]: symbol, ex_date, amount (summed per ex-date, specials included:
+        the total-return index counts every cash payment)."""
+        rows: list[dict[str, Any]] = []
+        token = None
+        while True:
+            p = {"symbols": ",".join(symbols), "types": "cash_dividend", "start": start.isoformat(),
+                 "end": end.isoformat(), "limit": 1000}  # fmt: skip
+            if token:
+                p["page_token"] = token
+            j = self.http(ACTIONS_URL + "?" + urllib.parse.urlencode(p))
+            rows += (j.get("corporate_actions") or {}).get("cash_dividends") or []
+            token = j.get("next_page_token")
+            if not token:
+                break
+        f = pd.DataFrame(rows, columns=["symbol", "ex_date", "rate"])
+        f["ex_date"] = pd.to_datetime(f["ex_date"]).dt.date
+        f = f[(f["ex_date"] >= start) & (f["ex_date"] <= end) & (f["rate"].astype(float) > 0)]
+        f["rate"] = f["rate"].astype(float)
+        g = f.groupby(["symbol", "ex_date"])["rate"].sum()
+        return pd.DataFrame(
+            {"symbol": [k[0] for k in g.index], "ex_date": [k[1] for k in g.index], "amount": g.to_numpy()}
+        )
+
     def bars(self, security_ids: Sequence[str], start: date, end: date) -> pd.DataFrame:
         from sr.horizon.bars import COLS
         from sr.marketdata.providers.databento import split_candidates
@@ -138,6 +171,7 @@ class AlpacaDailyBars:
             if (c["symbol"], c["ex_date"]) not in known:
                 self.refused.setdefault(c["symbol"], []).append(c)
         f = f[~f["symbol"].isin(self.refused)]
+        div = _div_map(self.dividends(syms, start, end)) if len(f) else {}
         out = pd.DataFrame(
             {
                 "security_id": "sec_" + f["symbol"].str.lower(),
@@ -151,7 +185,9 @@ class AlpacaDailyBars:
                 "split_ratio": [
                     known.get((s, d), 1.0) for s, d in zip(f["symbol"], f["session_date"], strict=True)
                 ],
-                "dividend_cash": 0.0,
+                "dividend_cash": [
+                    div.get((s, d), 0.0) for s, d in zip(f["symbol"], f["session_date"], strict=True)
+                ],
                 "received_at": now,
                 "available_at": now,
             }
@@ -184,8 +220,48 @@ def update_daily_bars(
     f = source.bars(security_ids, start, end)
     keep = [(s, d) not in other for s, d in zip(f["security_id"], f["session_date"], strict=True)]
     counts = ingest_bars(conn, f[keep].reset_index(drop=True), SOURCE_ID)
+    counts["dividends"] = apply_dividends(conn, source, security_ids, start, end)["corrected"]
     closed = cal.session(end).close_at
     have = set(f.loc[f["session_date"] == end, "security_id"])
     missing = [] if closed is None else sorted(set(security_ids) - have - {s for s, d in other if d == end})
     return {"counts": counts, "from": start.isoformat(), "to": end.isoformat(), "missing": missing,
             "refused": source.refused}  # fmt: skip
+
+
+def apply_dividends(
+    conn: Conn, source: AlpacaDailyBars, security_ids: Sequence[str], start: date, end: date
+) -> dict[str, Any]:
+    """Set dividend_cash on the stored ex-date bars (any source) from Alpaca's cash dividends: a new bar version with
+    the same prices, source, received_at and available_at (see the module note). Bars already right are left alone;
+    a dividend whose ex-date bar is not stored yet is skipped (the bar, when it arrives, carries it)."""
+    from sr.horizon.bars import COLS
+
+    syms = [s.removeprefix("sec_").upper() for s in security_ids]
+    div = source.dividends(syms, start, end)
+    out: dict[str, Any] = {"corrected": 0, "unchanged": 0, "no_bar": 0, "n": len(div)}
+    if div.empty:
+        return out
+    want = {("sec_" + s.lower(), d): amt for (s, d), amt in _div_map(div).items()}
+    rows = conn.execute(
+        """select distinct on (security_id, session_date) * from daily_bars
+            where security_id = any(%s) and session_date = any(%s)
+            order by security_id, session_date, bar_version desc""",
+        (sorted({k[0] for k in want}), sorted({k[1] for k in want})),
+    ).fetchall()
+    have = {(r["security_id"], r["session_date"]): dict(r) for r in rows}
+    new = []
+    for k, amt in want.items():
+        r = have.get(k)
+        if r is None:
+            out["no_bar"] += 1
+        elif abs(float(r["dividend_cash"]) - amt) < 1e-9:
+            out["unchanged"] += 1
+        else:
+            new.append({**{c: r[c] for c in COLS}, "dividend_cash": amt, "bar_version": int(r["bar_version"]) + 1,
+                        "source_id": r["source_id"]})  # fmt: skip
+    cols = [*COLS, "bar_version", "source_id"]
+    with conn.cursor() as cur, cur.copy(f"copy daily_bars ({', '.join(cols)}) from stdin") as cp:
+        for r in new:
+            cp.write_row([r[c] for c in cols])
+    out["corrected"] = len(new)
+    return out

@@ -167,7 +167,10 @@ def main(argv: list[str] | None = None) -> int:
     hz = sub.add_parser(
         "horizon", help="mid-horizon research and runs (DP 5.02-5.08; publishing needs horizon.enabled)"
     )
-    hz.add_argument("action", choices=["dataset", "train", "evaluate", "publish", "settle", "fundamentals"])
+    hz.add_argument(
+        "action",
+        choices=["dataset", "train", "evaluate", "publish", "settle", "fundamentals", "dividends", "vix"],
+    )
     hz.add_argument("--target", default="close_5d", choices=["close_1d", "close_5d", "close_20d"])
     hz.add_argument("--securities", default="sec_nvda,sec_amd,sec_avgo,sec_mu")
     hz.add_argument("--from", dest="start", default="2016-01-04")
@@ -181,7 +184,17 @@ def main(argv: list[str] | None = None) -> int:
         "--filings", action="store_true", help="dataset: add hz-0.2 earnings columns from the filing calendar"
     )
     hz.add_argument(
-        "--features", default=None, help="train: feature set (hz-0.1 default, hz-0.2 = + earnings, OQ-87)"
+        "--features",
+        default=None,
+        help="train: feature set (hz-0.1 default, hz-0.2 = + earnings, OQ-87; hz-0.3 = + VIX)",
+    )
+    hz.add_argument(
+        "--vix", action="store_true", help="dataset: add the hz-0.3 VIX columns (sec_vix bars, OQ-89)"
+    )
+    hz.add_argument(
+        "--backfill",
+        action="store_true",
+        help="vix: load the history from --from (available from the next open)",
     )
     sg = sub.add_parser(
         "signals", help="Phase 6 signals: define / backtest / paper (DP 6.02-6.08; paper needs paper_enabled)"
@@ -851,7 +864,7 @@ def cmd_horizon(a: argparse.Namespace) -> int:
 
             end = date.fromisoformat(a.end) if a.end else at.date()
             d = build_dataset(conn, a.securities.split(","), a.target, date.fromisoformat(a.start), end, at,
-                              earnings_times=_filing_times(a))  # fmt: skip
+                              earnings_times=_filing_times(a), with_vix=a.vix)  # fmt: skip
             out = {"dataset_version_id": d.dataset_version_id, "n_rows": d.row["n_rows"], "splits": d.row["splits"],
                    "exclusions": d.row["exclusions"]}  # fmt: skip
         elif (
@@ -860,6 +873,17 @@ def cmd_horizon(a: argparse.Namespace) -> int:
             from sr.horizon.fundamentals import sync_fundamentals
 
             out = sync_fundamentals(conn, a.securities.split(","))
+        elif a.action == "dividends":  # Alpaca free corporate actions -> dividend_cash on stored bars (OQ-89)
+            from sr.marketdata.providers.alpaca import AlpacaDailyBars, apply_dividends
+
+            syms = [f"sec_{x.lower()}" for x in load("jobs")["daily_data"]["bar_symbols"]]
+            end = date.fromisoformat(a.end) if a.end else at.date()
+            out = apply_dividends(conn, AlpacaDailyBars(), syms, date.fromisoformat(a.start), end)
+        elif a.action == "vix":  # Cboe free VIX history -> sec_vix daily bars (OQ-89)
+            from sr.marketdata.providers.cboe import VixDaily, update_vix
+
+            end = date.fromisoformat(a.end) if a.end else at.date()
+            out = update_vix(conn, VixDaily(), end, date.fromisoformat(a.start) if a.backfill else None)
         elif a.action == "train":
             from sr.horizon.train import train
 
