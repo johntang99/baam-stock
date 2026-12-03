@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## Replay player (prototype parity 6) — 2026-12-03
+- `/replay/[id]`: five-step player (locked inputs → published → start quote → window → settlement) with step links
+  (`?step=N`), Previous / Next and ▶ Play; the outcome, status and end quote stay hidden until step 5. Chart: the
+  60-minute forecast band and the actual minute path from `forecast_vs_actual` (path from step 4), or the daily
+  relative chart for 1/5/20-day forecasts (window and settlement dot revealed by step). Works from the database even
+  without an `sr replay` report file; the report's checks are shown when one exists.
+- `/replay`: pick from recent locked forecasts, then the report list.
+- Data: `fvaRow(predictionId)`; `lib/forecast-chart.ts` shared with the forecast page. FvA chart's last minute label
+  no longer clipped. Tests: `e2e/replay.spec.ts` (2).
+
 ## Monitor cards (prototype parity 5) — 2026-12-03
 - `/`: page subtitle (peer basket semis_peer_v1, SOXX reference only); each card shows market state, last official
   close and its move vs the peer basket with a 30-session total-return sparkline (daily bars), the snapshot move and

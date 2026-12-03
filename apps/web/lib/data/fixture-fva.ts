@@ -91,3 +91,30 @@ export function fvaFixture(securityIds: string[]): { rows: ForecastVsActual[]; r
   });
   return { rows, rollups };
 }
+
+/** Replay path of the example forecast pred_nvda_20261201_1520_60m (published 10:20 ET, settled +0.24pp, outperform):
+ * SYNTHETIC (虚构). Kept apart from fvaFixture() so the stock page's slot card is unchanged. */
+export function replayFvaRows(): ForecastVsActual[] {
+  return [
+    {
+      schema_version: SV,
+      prediction_id: "pred_nvda_20261201_1520_60m",
+      security_id: "sec_nvda",
+      session_date: "2026-12-01",
+      target_id: "regular_60m",
+      schedule_slot_id: null,
+      t0_at: "2026-12-01T15:20:02.000Z",
+      target_end_at: "2026-12-01T16:20:02.000Z",
+      forecast_path: fpath(-0.35, 0.06, 0.48),
+      actual_path: apath(7, 0.24),
+      status: "settled",
+      outcome_class: "outperform",
+      hit: true,
+      brier: 0.5798,
+      inside_p80: true,
+      inside_p90: null,
+      residual_pp: 0.18,
+      abs_move_error_pp: null,
+    } as ForecastVsActual,
+  ];
+}

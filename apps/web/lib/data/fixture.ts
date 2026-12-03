@@ -20,7 +20,7 @@ import type {
 
 import { caseFixture, reviewFixture } from "./fixture-dockets.ts";
 import { dealFixture } from "./fixture-events.ts";
-import { fvaFixture } from "./fixture-fva.ts";
+import { fvaFixture, replayFvaRows } from "./fixture-fva.ts";
 import { fixtureBenchmark, fixtureDailyBars } from "./fixture-bars.ts";
 import { collectionFixture, reasoningFixture } from "./fixture-collection.ts";
 import { afterAnalysis, afterPredictions, createSubmission, terminalAt, viewSubmission } from "./fixture-submissions.ts";
@@ -321,6 +321,9 @@ export function fixtureSource(now: () => number = Date.now, clock: string = FIXT
     },
     async benchmark(benchmarkVersionId: string) {
       return fixtureBenchmark(benchmarkVersionId);
+    },
+    async fvaRow(predictionId: string) {
+      return [...fvaFixture(s.securities.map((x) => x.security_id)).rows, ...replayFvaRows()].find((r) => r.prediction_id === predictionId) ?? null;
     },
     async forecastVsActual(securityId: string): Promise<FvaView> {
       const f = fvaFixture(s.securities.map((x) => x.security_id));

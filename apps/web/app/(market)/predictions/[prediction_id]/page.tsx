@@ -7,8 +7,8 @@ import { attempt, Failed } from "@/components/States";
 import { DisplayState } from "@/components/Validity";
 import { CLASS_LABEL, etDateTime, label, pct, pp, STATUS_LABEL, TARGET_LABEL, TRACK_LABEL } from "@/lib/format";
 import { pageContext, type SearchParams } from "@/lib/page";
-import { forecastChart, horizonSessions } from "@/lib/relative";
-import type { DataSource } from "@/lib/data/types";
+import { forecastChartData } from "@/lib/forecast-chart";
+import { horizonSessions } from "@/lib/relative";
 import { HORIZON_ROWS } from "@/lib/data/types";
 
 export const dynamic = "force-dynamic";
@@ -20,18 +20,6 @@ const TIER_NOTE: Record<string, string> = {
 };
 
 type Q = { p10?: number; p50?: number; p80?: number; p90?: number };
-
-async function chartData(db: DataSource, p: { security_id: string; published_at?: string | null; target_row_id: string; locked?: unknown }) {
-  const bm = (p.locked as { benchmark_version_id?: string } | null)?.benchmark_version_id;
-  if (!bm || !p.published_at) return { model: null, reason: "This forecast has no locked peer basket." };
-  const bench = await db.benchmark(bm);
-  if (!bench) return { model: null, reason: `Peer basket ${bm} not found.` };
-  const weights = Object.fromEntries(bench.constituents.map((c) => [c.security_id, c.weight]));
-  const from = new Date(Date.parse(p.published_at) - 130 * 86_400_000).toISOString().slice(0, 10);
-  const bars = await db.dailyBars([p.security_id, ...Object.keys(weights)], from);
-  const model = forecastChart(p, bars, weights, Date.now());
-  return { model, reason: model ? null : "No daily closes for this stock and its peer basket around the publication date." };
-}
 
 // Prediction detail (DC §6 GET /api/predictions/{id}; prototype "short-term forecast"): relative-performance chart with
 // the forecast window, probability bars and threshold, interval, settlement, locked inputs and the forecast history.
@@ -73,7 +61,7 @@ export default async function PredictionPage({
     .map((s) => ({ s, p: newest(sibling.filter((x) => x.security_id === s.security_id && x.target_row_id === p.target_row_id))[0] }))
     .filter((x) => x.p || x.s.security_id === p.security_id);
   const history = newest(same.filter((x) => x.target_row_id === p.target_row_id)).slice(0, 20);
-  const chart = isStock ? await attempt(() => chartData(db, p)) : null;
+  const chart = isStock ? await attempt(() => forecastChartData(db, p)) : null;
   const reporting = settlements.find((s) => s.is_reporting_version) ?? settlements.at(-1) ?? null;
   const thr = (p.threshold_pp ?? null) as number | null;
 

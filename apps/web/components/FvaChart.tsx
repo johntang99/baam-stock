@@ -59,7 +59,7 @@ export function FvaChart({ forecast, actual, minutes, title }: { forecast: FPoin
             </g>
           ))}
           {[0, minutes / 2, minutes].map((m) => (
-            <text key={m} x={x(m)} y={H - 8} textAnchor="middle" className="tick">{m} min</text>
+            <text key={m} x={x(m)} y={H - 8} textAnchor={m === minutes ? "end" : m === 0 ? "start" : "middle"} className="tick">{m} min</text>
           ))}
           {bandPath && <path d={bandPath} className="band" />}
           {p50 && <path d={p50} className="s-forecast" />}

@@ -191,6 +191,7 @@ export interface DataSource extends AdminSource, BackOfficeSource {
   prediction(id: string): Promise<PredictionDetail | null>;
   validity(ids: string[]): Promise<Record<string, Validity>>; // display_state per prediction (DP 2.22)
   forecastVsActual(securityId: string): Promise<FvaView>; // DP 2.25
+  fvaRow(predictionId: string): Promise<ForecastVsActual | null>; // one forecast's locked path and actual path (replay)
   dailyBars(securityIds: string[], from: string): Promise<DailyBars[]>; // every version since `from` (forecast detail chart)
   benchmark(benchmarkVersionId: string): Promise<BenchmarkVersions | null>;
   collection(securityId: string, q: CollectionQuery, runId?: string): Promise<CollectionView | null>; // DP 2.26

@@ -166,6 +166,9 @@ export function supabaseSource(db: SupabaseClient): DataSource {
     async benchmark(benchmarkVersionId: string) {
       return one<BenchmarkVersions>(await db.from("benchmark_versions").select("*").eq("benchmark_version_id", benchmarkVersionId));
     },
+    async fvaRow(predictionId: string) {
+      return one<ForecastVsActual>(await db.from("forecast_vs_actual").select("*").eq("prediction_id", predictionId));
+    },
     async forecastVsActual(securityId: string) {
       const last = one<{ session_date: string }>(
         await db.from("forecast_vs_actual").select("session_date").eq("security_id", securityId).order("session_date", { ascending: false }).limit(1),
