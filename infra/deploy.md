@@ -89,6 +89,11 @@ job list now adds the 16:30 horizon_publish and horizon_settle jobs (shadow fore
    Check its manifest: `regime nms_23x5` and rows in `bars_1m.overnight.parquet`. A warning "no overnight bars"
    means Alpaca's free SIP history does not carry the overnight session (D-58: then decide on a source; paid = approval).
 
+Done 2026-12-03 (user's go): backup `data/backups/remote_pre_0021_20261203_1249.dump`; 0021 applied in one transaction with
+its migration row (remote `reference_quotes` had 0 rows and no next_regular_session forecasts, so the backfill was empty;
+`sr_trade_date` / `sr_next_regular_trade_date` checked). Server at c9c1c65, worker restarted, `baam-archive.timer`
+enabled; a manual run archived 2026-12-02 (legacy regime: 12,048 one-minute bars, 2.53 M extended-hours quotes, 2 min).
+
 Update the code: `sudo -u baam git -C /home/baam/baam-stock pull && sudo -u baam uv sync --frozen`, then
 `systemctl restart baam-worker` if it is enabled.
 
