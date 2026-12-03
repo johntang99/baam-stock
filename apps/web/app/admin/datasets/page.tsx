@@ -8,7 +8,7 @@ import { pageContext, type SearchParams } from "@/lib/page";
 
 export const dynamic = "force-dynamic";
 
-// 数据快照列表；每个版本可与其上一版（parent）或任意版本对比 (DP 3.01)
+// Dataset snapshots; each version can be diffed against its parent or any version (DP 3.01)
 export default async function Datasets({ searchParams }: { searchParams: SearchParams }) {
   const { db, viewer } = await pageContext(searchParams);
   const no = denied(viewer, "/admin/datasets");
@@ -16,26 +16,26 @@ export default async function Datasets({ searchParams }: { searchParams: SearchP
   const r = await attempt(() => db.datasets());
   return (
     <main>
-      <h1>数据快照</h1>
+      <h1>Dataset snapshots <span className="zh" lang="zh-CN">数据快照</span></h1>
       <AdminNav current="/admin/datasets" />
       {!r.ok ? (
         <Failed error={r.error} retry="/admin/datasets" />
       ) : r.data.length === 0 ? (
-        <Empty>还没有数据集版本。</Empty>
+        <Empty>No dataset versions yet.</Empty>
       ) : (
         <div className="table-wrap">
           <table data-testid="datasets-table">
             <thead>
               <tr>
-                <th>版本</th>
-                <th>目标</th>
-                <th>时间范围</th>
-                <th>行数</th>
-                <th>交易日</th>
-                <th>事件簇</th>
-                <th>可得性检查</th>
-                <th>建立</th>
-                <th>对比</th>
+                <th>Version</th>
+                <th>Target</th>
+                <th>Time range</th>
+                <th>Rows</th>
+                <th>Trading days</th>
+                <th>Event clusters</th>
+                <th>Availability check</th>
+                <th>Built</th>
+                <th>Diff</th>
               </tr>
             </thead>
             <tbody>
@@ -51,15 +51,15 @@ export default async function Datasets({ searchParams }: { searchParams: SearchP
                     <td className="num">{d.n_rows.toLocaleString()}</td>
                     <td className="num">{d.n_trading_days}</td>
                     <td className="num">{d.n_event_clusters}</td>
-                    <td>{d.availability_check_passed ? <span className="badge ok">通过</span> : <span className="badge bad">未通过</span>}</td>
+                    <td>{d.availability_check_passed ? <span className="badge ok">Passed</span> : <span className="badge bad">Failed</span>}</td>
                     <td>{etDateTime(d.created_at)}</td>
                     <td>
                       {d.parent_dataset_version_id ? (
                         <Link href={`/admin/datasets/${d.dataset_version_id}`} data-testid={`compare-${d.dataset_version_id}`}>
-                          对比上一版
+                          Diff vs previous
                         </Link>
                       ) : (
-                        <span className="muted">首版</span>
+                        <span className="muted">First version</span>
                       )}
                     </td>
                   </tr>

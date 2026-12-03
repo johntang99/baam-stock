@@ -4,7 +4,7 @@ import { checkRunRequest } from "@/lib/data/validate";
 export const dynamic = "force-dynamic";
 
 // POST /api/pipeline-runs — one-click run (DC §6): 202 {pipeline_run_id}; the same request again returns that run.
-// {mode: "supplement", security_id, submission_ids, force?} is "继续分析" (D-48): the base run is the security's
+// {mode: "supplement", security_id, submission_ids, force?} is "Continue analysis" (继续分析, D-48): the base run is the security's
 // latest finished live run (chosen by the database); one per user per security per 2 minutes.
 export async function POST(req: Request) {
   let body: unknown;

@@ -5,8 +5,8 @@ export function QualityBadge({ quality, lastValidAt }: { quality: string; lastVa
   const cls = quality === "ok" ? "ok" : quality === "failed" ? "bad" : "warn";
   return (
     <span className={`badge ${cls}`} data-testid={`quality-${quality}`}>
-      数据质量：{label(QUALITY_LABEL, quality)}
-      {quality !== "ok" && lastValidAt ? ` · 最近有效 ${etTime(lastValidAt)}` : ""}
+      Data quality: {label(QUALITY_LABEL, quality)}
+      {quality !== "ok" && lastValidAt ? ` · last valid ${etTime(lastValidAt)}` : ""}
     </span>
   );
 }

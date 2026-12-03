@@ -32,43 +32,43 @@ export default async function PredictionPage({
       </h1>
       {v?.display_state === "superseded" && v.superseded_by && (
         <p className="banner" data-testid="superseded-banner">
-          此预测已被新版替代（只读保留，不参与当前显示）。<Link href={`/predictions/${v.superseded_by}`}>查看新版 {v.superseded_by} →</Link>
+          This prediction has been superseded by a newer version (kept read-only, not part of the current display). <Link href={`/predictions/${v.superseded_by}`}>View new version {v.superseded_by} →</Link>
         </p>
       )}
       {v?.display_state === "expired" && (
         <p className="banner warn" data-testid="expired-banner">
-          已过有效期（{etDateTime(p.valid_until ?? null)}），等待结算。
+          Past its validity ({etDateTime(p.valid_until ?? null)}), awaiting settlement.
         </p>
       )}
       {p.supersedes_prediction_id && (
         <p className="muted" data-testid="supersedes-note">
-          修订自 <Link href={`/predictions/${p.supersedes_prediction_id}`}>{p.supersedes_prediction_id}</Link>
+          Revised from <Link href={`/predictions/${p.supersedes_prediction_id}`}>{p.supersedes_prediction_id}</Link>
         </p>
       )}
       <section className={v?.display_state === "superseded" ? "card superseded" : "card"}>
         <dl className="kv">
-          <dt>显示</dt>
+          <dt>Display</dt>
           <dd>
             <DisplayState v={v} />
           </dd>
-          <dt>证券</dt>
+          <dt>Security</dt>
           <dd>{p.security_id}</dd>
-          <dt>状态</dt>
+          <dt>Status</dt>
           <dd>
             {label(STATUS_LABEL, p.status)}
-            {p.abstain_reason ? `（${p.abstain_reason}）` : ""}
+            {p.abstain_reason ? ` (${p.abstain_reason})` : ""}
           </dd>
-          <dt>发布 / 窗口结束</dt>
+          <dt>Published / window end</dt>
           <dd>
             {etDateTime(p.published_at ?? null)} → {etDateTime(p.target_end_at ?? null)}
           </dd>
-          <dt>抽样</dt>
+          <dt>Sampling</dt>
           <dd>
-            {p.sampling_rule} · {p.is_primary ? "主评分" : "非主评分"} · {p.display_tier}
+            {p.sampling_rule} · {p.is_primary ? "Primary score" : "Not primary score"} · {p.display_tier}
           </dd>
           {probs && (
             <>
-              <dt>概率</dt>
+              <dt>Probabilities</dt>
               <dd>
                 {Object.entries(probs)
                   .map(([k, v]) => `${label(CLASS_LABEL, k)} ${(v * 100).toFixed(0)}%`)
@@ -84,62 +84,62 @@ export default async function PredictionPage({
           <dl className="kv">
             {t.question && (
               <>
-                <dt>问题</dt>
+                <dt>Question</dt>
                 <dd>{t.question}</dd>
-                <dt>截止</dt>
-                <dd>{etDateTime(t.deadline_at ?? null)}（按首个官方公开确认时间判定）</dd>
-                <dt>确认来源</dt>
-                <dd>{(t.confirm_sources ?? []).join("、") || "—"}</dd>
+                <dt>Deadline</dt>
+                <dd>{etDateTime(t.deadline_at ?? null)} (judged by the first official public confirmation)</dd>
+                <dt>Confirmation sources</dt>
+                <dd>{(t.confirm_sources ?? []).join(", ") || "—"}</dd>
               </>
             )}
             {cond && (
               <>
-                <dt>条件</dt>
+                <dt>Condition</dt>
                 <dd>
-                  若 {label(CLASS_LABEL, cond.condition_outcome)}，则 {label(TARGET_LABEL, cond.inner_target_id)}（触发后首个同步合格报价起算）
+                  If {label(CLASS_LABEL, cond.condition_outcome)}, then {label(TARGET_LABEL, cond.inner_target_id)} (measured from the first synchronized eligible quote after the trigger)
                 </dd>
-                <dt>触发截止</dt>
-                <dd>{etDateTime(cond.trigger_deadline_at ?? null)}；期限内未触发 → 未触发，不计入命中率，只计触发率</dd>
+                <dt>Trigger deadline</dt>
+                <dd>{etDateTime(cond.trigger_deadline_at ?? null)}; not triggered by the deadline → not triggered, excluded from the hit rate and counted only in the trigger rate</dd>
               </>
             )}
             {scenarios && (
               <>
-                <dt>情景</dt>
+                <dt>Scenarios</dt>
                 <dd>{scenarios.map((x) => x.label).join(" / ")}</dd>
               </>
             )}
           </dl>
         </section>
       )}
-      <h2>锁定输入</h2>
+      <h2>Locked inputs</h2>
       <pre className="card" style={{ overflowX: "auto" }}>
         {JSON.stringify(p.locked, null, 2)}
       </pre>
-      <h2>结算版本</h2>
+      <h2>Settlement versions</h2>
       {settlements.length === 0 ? (
-        <p className="muted">尚未结算。</p>
+        <p className="muted">Not settled yet.</p>
       ) : (
         <ul>
           {settlements.map((s) => (
             <li key={s.settlement_id}>
               v{s.settlement_version}
-              {s.is_reporting_version ? "（报告版）" : ""}：
+              {s.is_reporting_version ? " (reporting version)" : ""}:{" "}
               {s.outcome_class
                 ? label(CLASS_LABEL, s.outcome_class)
                 : s.triggered === false
-                  ? "未触发"
+                  ? "Not triggered"
                   : (s.invalid_reason ?? "—")}
-              {s.relative_return_pp != null ? `，相对 ${pp(s.relative_return_pp)}` : ""} · {etDateTime(s.settled_at)}
+              {s.relative_return_pp != null ? `, relative ${pp(s.relative_return_pp)}` : ""} · {etDateTime(s.settled_at)}
               {(s.public_confirmation_at || s.legal_effective_at) && (
                 <>
                   <br />
-                  公开确认 {etDateTime(s.public_confirmation_at ?? null)} · 法律生效 {etDateTime(s.legal_effective_at ?? null)}
+                  Public confirmation {etDateTime(s.public_confirmation_at ?? null)} · Legally effective {etDateTime(s.legal_effective_at ?? null)}
                 </>
               )}
               {s.triggered && (
                 <>
                   <br />
-                  触发于 {etDateTime(s.triggered_at ?? null)}
+                  Triggered at {etDateTime(s.triggered_at ?? null)}
                 </>
               )}
               <br />

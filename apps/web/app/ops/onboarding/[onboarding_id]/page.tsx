@@ -19,13 +19,13 @@ interface Item {
   detail?: Record<string, unknown>;
 }
 
-const STATUS: Record<string, string> = { todo: "待办", done: "完成", failed: "未通过", waived: "已豁免" };
+const STATUS: Record<string, string> = { todo: "To do", done: "Done", failed: "Failed", waived: "Waived" };
 const GATES: [string, string, number][] = [
-  ["years", "分钟行情年数", 3],
-  ["coverage_pct", "覆盖率 %", 95],
-  ["qualifying_quote_pct", "合格报价率 %", 95],
-  ["sync_success_pct", "同步成功率 %", 95],
-  ["news_time_known_pct", "新闻时间精度已知 %", 90],
+  ["years", "Years of minute data", 3],
+  ["coverage_pct", "Coverage %", 95],
+  ["qualifying_quote_pct", "Qualifying quote rate %", 95],
+  ["sync_success_pct", "Sync success rate %", 95],
+  ["news_time_known_pct", "News timestamp precision known %", 90],
 ];
 
 type Detail = Record<string, unknown>;
@@ -39,7 +39,7 @@ function ModelStages({ items, policy }: { items: Item[]; policy: string }) {
   const sh = d(items, "shadow_days");
   const ap = d(items, "approval");
   if (ds.not_applicable) return <p className="muted" data-testid="model-stages">{String(ds.not_applicable)}</p>;
-  if (!ds.dataset_version_id && !ev.models) return <p className="muted" data-testid="model-stages">数据校验通过后，第 ⑥ 步把新公司加入训练池。</p>;
+  if (!ds.dataset_version_id && !ev.models) return <p className="muted" data-testid="model-stages">Once data validation passes, step ⑥ adds the new company to the training pool.</p>;
   const models = (ev.models ?? {}) as Record<string, string>;
   const score = (ap.company_score ?? ev.company_score ?? null) as Detail | null;
   const offset = { ...((ev.company_offset ?? {}) as Detail), ...((ap.company_offset ?? {}) as Detail) };
@@ -48,62 +48,62 @@ function ModelStages({ items, policy }: { items: Item[]; policy: string }) {
   return (
     <div data-testid="model-stages">
       <dl className="kv">
-        <dt>训练数据集</dt>
+        <dt>Training dataset</dt>
         <dd data-testid="onb-dataset">
           {ds.dataset_version_id ? <Link href={`/admin/datasets/${String(ds.dataset_version_id)}`}>{String(ds.dataset_version_id)}</Link> : "—"}
-          {Array.isArray(ds.pool) ? ` · 训练池 ${(ds.pool as string[]).join(", ")}` : ""}
-          {ds.n_rows_new_security !== undefined ? ` · 新公司 ${String(ds.n_rows_new_security)} 行` : ""}
+          {Array.isArray(ds.pool) ? ` · pool ${(ds.pool as string[]).join(", ")}` : ""}
+          {ds.n_rows_new_security !== undefined ? ` · new company ${String(ds.n_rows_new_security)} rows` : ""}
         </dd>
-        <dt>参数策略</dt>
-        <dd data-testid="onb-policy">{policy === "market_sector_only" ? "市场 + 行业参数（market_sector_only）" : "启用公司偏移（company_offset_candidate）"}</dd>
-        <dt>模型</dt>
+        <dt>Parameter policy</dt>
+        <dd data-testid="onb-policy">{policy === "market_sector_only" ? "Market + sector parameters (market_sector_only)" : "Company offset enabled (company_offset_candidate)"}</dd>
+        <dt>Models</dt>
         <dd data-testid="onb-models">
           {models.market_sector && (
             <>
-              市场 + 行业层 <Link href={`/admin/models?a=${String(ev.comparator ?? "")}&b=${models.market_sector}`}>{models.market_sector}</Link>
+              Market + sector layers <Link href={`/admin/models?a=${String(ev.comparator ?? "")}&b=${models.market_sector}`}>{models.market_sector}</Link>
             </>
           )}
           {models.market_sector_company && (
             <>
-              {" · "}公司偏移候选 <Link href={`/admin/models?a=${models.market_sector}&b=${models.market_sector_company}`}>{models.market_sector_company}</Link>
+              {" · "}company offset candidate <Link href={`/admin/models?a=${models.market_sector}&b=${models.market_sector_company}`}>{models.market_sector_company}</Link>
             </>
           )}
-          {ev.comparator ? ` · 对照（线上）${String(ev.comparator)}` : ""}
+          {ev.comparator ? ` · comparator (live) ${String(ev.comparator)}` : ""}
         </dd>
-        <dt>留出期评估</dt>
+        <dt>Holdout evaluation</dt>
         <dd data-testid="onb-holdout">
           {ev.holdout_evaluation_id ? <Link href={`/admin/evaluations/${String(ev.holdout_evaluation_id)}`}>{String(ev.holdout_evaluation_id)}</Link> : "—"}
-          {ev.gate_result ? ` · ${ev.gate_result === "pass" ? "达标" : "未达标"}` : ""}
+          {ev.gate_result ? ` · ${ev.gate_result === "pass" ? "Pass" : "Fail"}` : ""}
         </dd>
-        <dt>本公司成绩</dt>
+        <dt>Company score</dt>
         <dd data-testid="onb-company-score">
           {score
-            ? `n = ${String(score.n)} · Brier 候选 ${n3(score.brier_candidate)} / 线上 ${n3(score.brier_comparator)} · 配对差 ${n3(score.brier_paired_diff)}`
+            ? `n = ${String(score.n)} · Brier candidate ${n3(score.brier_candidate)} / live ${n3(score.brier_comparator)} · paired diff ${n3(score.brier_paired_diff)}`
             : "—"}
         </dd>
-        <dt>影子（本公司）</dt>
+        <dt>Shadow (this company)</dt>
         <dd data-testid="onb-shadow">
-          {sessions} / {needed} 个交易日{sessions < needed ? " · 未满，不能提交审批" : " · 已满"}
+          {sessions} / {needed} trading days{sessions < needed ? " · not yet complete, cannot submit for approval" : " · complete"}
         </dd>
-        <dt>公司偏移</dt>
+        <dt>Company offset</dt>
         <dd data-testid="onb-offset">
           {offset.enabled === true
-            ? "已启用：留出与影子都改善（D-36）"
+            ? "Enabled: improved in both holdout and shadow (D-36)"
             : offset.enabled === false
-              ? `未启用：${Array.isArray(offset.failed_conditions) && offset.failed_conditions.length ? (offset.failed_conditions as string[]).join(", ") : "未通过 D-36"}`
-              : "候选：留出与影子都改善后才启用（D-36）"}
+              ? `Not enabled: ${Array.isArray(offset.failed_conditions) && offset.failed_conditions.length ? (offset.failed_conditions as string[]).join(", ") : "did not pass D-36"}`
+              : "Candidate: enabled only once both holdout and shadow improve (D-36)"}
         </dd>
-        <dt>审批</dt>
+        <dt>Approval</dt>
         <dd data-testid="onb-approval">
           {ap.deployment_id
-            ? `已上线 · ${String(ap.submitted_model_version_id)} · 审批人 ${String(ap.approved_by ?? "—")} · ${String(ap.deployment_id)}`
+            ? `Live · ${String(ap.submitted_model_version_id)} · approved by ${String(ap.approved_by ?? "—")} · ${String(ap.deployment_id)}`
             : ap.submitted_model_version_id
               ? (
                   <>
-                    已提交 {String(ap.submitted_model_version_id)}（{String(ap.submitted_by ?? "")}）· 等待 reviewer · <Link href="/admin/approvals">审批页</Link>
+                    Submitted {String(ap.submitted_model_version_id)} ({String(ap.submitted_by ?? "")}) · waiting for a reviewer · <Link href="/admin/approvals">Approvals page</Link>
                   </>
                 )
-              : "影子满 20 个交易日且门槛通过后自动提交；由另一位 reviewer 审批"}
+              : "Submitted automatically after 20 shadow trading days and a passed gate; approved by another reviewer"}
         </dd>
       </dl>
     </div>
@@ -132,7 +132,7 @@ export default async function OnboardingDetail({
   return (
     <main>
       <p>
-        <Link href="/ops/onboarding">← 接入列表</Link>
+        <Link href="/ops/onboarding">← Onboarding list</Link>
       </p>
       <h1>
         {o.ticker} <small className="muted">{o.onboarding_id}</small>
@@ -142,15 +142,15 @@ export default async function OnboardingDetail({
           {STAGE_LABEL[o.stage] ?? o.stage}
         </span>
         <span className="muted">
-          CIK {o.cik ?? "—"} · {o.primary_exchange ?? "—"} · 目标 {o.target_tier} · {o.param_policy}
+          CIK {o.cik ?? "—"} · {o.primary_exchange ?? "—"} · target {o.target_tier} · {o.param_policy}
         </span>
       </p>
       {o.blocked_reason && (
         <p className="state failed" role="alert" data-testid="blocked-reason">
-          受阻：{o.blocked_reason}
+          Blocked: {o.blocked_reason}
         </p>
       )}
-      <ol className="row" style={{ listStyle: "none", padding: 0 }} aria-label="阶段">
+      <ol className="row" style={{ listStyle: "none", padding: 0 }} aria-label="Stages">
         {ONBOARDING_STAGES.map((s, i) => (
           <li key={s} className={`badge ${i < cur ? "ok" : i === cur ? "warn" : ""}`}>
             {STAGE_LABEL[s]}
@@ -164,22 +164,22 @@ export default async function OnboardingDetail({
         failedItems={items.filter((i) => i.status === "failed").map((i) => ({ item: i.item, label: i.label ?? i.item }))}
         isAdmin={ROLE_RANK[viewer.role] >= ROLE_RANK.admin}
       />
-      <h2>检查清单</h2>
+      <h2>Checklist</h2>
       <div className="table-wrap">
         <table data-testid="checklist">
           <thead>
             <tr>
-              <th>项目</th>
-              <th>阶段</th>
-              <th>状态</th>
-              <th>依据</th>
+              <th>Item</th>
+              <th>Stage</th>
+              <th>Status</th>
+              <th>Evidence</th>
             </tr>
           </thead>
           <tbody>
             {items.length === 0 ? (
               <tr>
                 <td colSpan={4} className="muted">
-                  清单将在第一步运行后生成。
+                  The checklist is created after the first step runs.
                 </td>
               </tr>
             ) : (
@@ -199,17 +199,17 @@ export default async function OnboardingDetail({
           </tbody>
         </table>
       </div>
-      <h2>训练、影子与审批（⑥–⑧）</h2>
+      <h2>Training, shadow and approval (⑥–⑧)</h2>
       <ModelStages items={items} policy={String(o.param_policy)} />
-      <h2>回填报告</h2>
+      <h2>Backfill report</h2>
       {rep ? (
         <div className="table-wrap">
           <table data-testid="backfill-report">
             <thead>
               <tr>
-                <th>指标</th>
-                <th>数值</th>
-                <th>门槛（D-35）</th>
+                <th>Metric</th>
+                <th>Value</th>
+                <th>Gate (D-35)</th>
               </tr>
             </thead>
             <tbody>
@@ -226,19 +226,19 @@ export default async function OnboardingDetail({
               })}
             </tbody>
           </table>
-          {rep.synthetic ? <p className="muted">合成数据（虚构）：真实回填等待行情供应商（D-13）。</p> : null}
+          {rep.synthetic ? <p className="muted">Synthetic data (fictional): the real backfill waits for the market data vendor (D-13).</p> : null}
         </div>
       ) : (
-        <p className="muted">尚未回填。</p>
+        <p className="muted">Not backfilled yet.</p>
       )}
-      <h2>审计记录</h2>
+      <h2>Audit log</h2>
       <ul data-testid="audit">
         {audit.map((a) => (
           <li key={a.audit_id}>
             {etDateTime(a.at)} · {a.action} · {a.actor}
             {a.item ? ` · ${a.item}` : ""}
             {a.from_stage || a.to_stage ? ` · ${a.from_stage ?? "—"} → ${a.to_stage ?? "—"}` : ""}
-            {a.reason ? ` · 原因：${a.reason}` : ""}
+            {a.reason ? ` · reason: ${a.reason}` : ""}
           </li>
         ))}
       </ul>

@@ -28,9 +28,9 @@ export function RunProgress({
       if (r.ok) {
         setD(await r.json());
         setErr(null);
-      } else setErr("进度读取失败，稍后自动重试");
+      } else setErr("Could not load progress; retrying shortly");
     } catch {
-      setErr("进度读取失败，稍后自动重试");
+      setErr("Could not load progress; retrying shortly");
     }
   }, [id]);
 
@@ -58,7 +58,7 @@ export function RunProgress({
 
   async function cancel() {
     const r = await fetch(`/api/pipeline-runs/${id}/cancel`, { method: "POST" });
-    if (!r.ok) setErr("取消失败");
+    if (!r.ok) setErr("Cancel failed");
     await load();
   }
 
@@ -67,32 +67,32 @@ export function RunProgress({
   return (
     <section data-testid="run-progress" data-status={d.run.status}>
       <p>
-        状态：<strong data-testid="run-status">{label(STATUS_LABEL, d.run.status)}</strong> · 模式 {d.run.mode} ·{" "}
-        as_of {etDateTime(d.run.as_of)} · 步骤 {done}/{d.steps.length || 8}
+        Status: <strong data-testid="run-status">{label(STATUS_LABEL, d.run.status)}</strong> · mode {d.run.mode} ·{" "}
+        as_of {etDateTime(d.run.as_of)} · steps {done}/{d.steps.length || 8}
         {active && (
           <button type="button" className="small danger" onClick={cancel} data-testid="cancel-button">
-            取消
+            Cancel
           </button>
         )}
       </p>
-      <progress max={d.steps.length || 8} value={done} aria-label="运行进度" />
+      <progress max={d.steps.length || 8} value={done} aria-label="Run progress" />
       {err && <p className="error">{err}</p>}
       <ol className="steps">
         {(d.steps.length ? d.steps : []).map((s) => (
           <li key={s.step_no} className={`step ${s.status}`} data-testid={`step-${s.step_no}`} data-status={s.status}>
             <span>{label(STEP_LABELS, s.step)}</span> <small>{s.security_id}</small>{" "}
             <span className="badge">{label(STATUS_LABEL, s.status)}</span>
-            {s.attempt > 1 && <small> · 第 {s.attempt} 次</small>}
+            {s.attempt > 1 && <small> · attempt {s.attempt}</small>}
           </li>
         ))}
       </ol>
       {!active && (
         <p data-testid="run-outputs">
           {d.run.status === "cancelled"
-            ? "已取消：之后的步骤没有执行，已发布的部分保持不变。"
+            ? "Cancelled: the remaining steps did not run; anything already published stays unchanged."
             : outputs.reused
-              ? "输入没有变化：复用已有预测，没有发布新预测。"
-              : `发布预测 ${outputs.prediction_ids?.length ?? 0} 条；弃预测 ${outputs.abstained?.length ?? 0} 条。`}
+              ? "Inputs unchanged: reused the existing predictions; nothing new published."
+              : `Published ${outputs.prediction_ids?.length ?? 0} predictions; abstained on ${outputs.abstained?.length ?? 0}.`}
         </p>
       )}
     </section>

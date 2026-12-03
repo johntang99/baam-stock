@@ -1,4 +1,4 @@
-// Steps 1 and 2 fixtures (DP 2.26; AC-58). SYNTHETIC / 虚构: a deterministic collection run per pilot security
+// Steps 1 and 2 fixtures (DP 2.26; AC-58). SYNTHETIC / fictional: a deterministic collection run per pilot security
 // (NVDA has 540 items, enough for the long-list paging test) and NVDA's reasoning trace, shaped like the output of
 // sr.evidence.collection_log and sr.events.reasoning. No real headlines, filings or quotes.
 import type { CollectionItems, CollectionRuns, EventAnalysisVersions, ReferenceQuotes, SecurityStateSnapshots } from "contracts";
@@ -69,11 +69,11 @@ const DISPOSITIONS: [Disposition, number][] = [
   ["fetch_failed", 2],
 ];
 const REASON: Partial<Record<Disposition, string>> = {
-  excluded_irrelevant: "只顺带提及（相关度低于阈值）",
-  excluded_after_asof: "可用时间晚于分析时点，下一次运行再用",
-  excluded_restricted: "疑似未公开材料，合规复核中",
-  pending_review: "类别置信度低，等待人工复核",
-  fetch_failed: "来源超时（重试已用尽）",
+  excluded_irrelevant: "Mentioned only in passing (relevance below threshold)",
+  excluded_after_asof: "Available after the analysis time; will be used in the next run",
+  excluded_restricted: "Possible non-public material; under compliance review",
+  pending_review: "Low category confidence; awaiting manual review",
+  fetch_failed: "Source timed out (retries exhausted)",
 };
 const SOURCE: Record<Channel, string> = {
   filing: "src_sec_edgar",
@@ -104,18 +104,18 @@ export function collectionFixture(ticker: string, n: number): { run: CollectionR
     let channel: Channel = pick(r, CHANNELS);
     let disposition: Disposition = pick(r, DISPOSITIONS);
     let category: Category = (CATEGORY_OF[channel] ?? NEWSY)[Math.floor(r() * (CATEGORY_OF[channel] ?? NEWSY).length)];
-    let title = `${ticker} ${channel === "peer_company" ? "同行" : ""}${CATEGORY_LABEL[category]} 条目 #${i}（虚构）`;
+    let title = `${ticker} ${channel === "peer_company" ? "peer " : ""}${CATEGORY_LABEL[category]} item #${i} (fictional)`;
     let evidence: string[] = [];
     if (i === 0) {
       [channel, category, disposition] = ["market_data", "market_data", "kept"];
-      title = "行情汇总：收到 300 条报价，合格率 98.7%，同步成功率 99.0%（虚构）";
+      title = "Market data summary: 300 quotes received, 98.7% qualifying, 99.0% synchronized (fictional)";
     } else if (id === POLICY_ITEM && ticker === "NVDA") {
       [channel, category, disposition] = ["policy", "policy_export", "kept"];
-      title = "出口管制规则文本公开：指定先进计算产品的许可要求（虚构）";
+      title = "Export control rule text published: license requirements for specified advanced computing products (fictional)";
       evidence = [POLICY_EVIDENCE];
     } else if (id === NEWS_ITEM && ticker === "NVDA") {
       [channel, category, disposition] = ["news_wire", "customer_demand", "kept"];
-      title = "媒体报道：某云客户追加订单（虚构，仅标题与定位）";
+      title = "Media report: a cloud customer adds orders (fictional; headline and locator only)";
       evidence = [NEWS_EVIDENCE];
     } else if (i % 97 === 4) {
       disposition = "excluded_restricted";
@@ -131,8 +131,8 @@ export function collectionFixture(ticker: string, n: number): { run: CollectionR
       channel,
       category,
       category_confidence: Math.round((0.55 + r() * 0.45) * 100) / 100,
-      title: restricted ? "［受限材料：合规复核中，内容不显示］" : title,
-      snippet: restricted || channel === "news_wire" ? null : `合成摘要片段（虚构）#${i}`,
+      title: restricted ? "[Restricted material: under compliance review, content hidden]" : title,
+      snippet: restricted || channel === "news_wire" ? null : `Synthetic snippet (fictional) #${i}`,
       doc_version_id: disposition === "kept" && channel !== "market_data" ? `dv_fx_${k}_${i}` : null,
       mentions: restricted ? [] : [ticker],
       disposition,
@@ -185,17 +185,17 @@ export function reasoningFixture(snapshot: SecurityStateSnapshots, base: EventAn
     confidence,
   });
   const trace = [
-    step(1, "market_fact", "个股 +0.61%，篮子 +0.39%，相对 +0.22pp", { quote_ids: QUOTES }, "相对收益 = 个股 − 篮子", "high"),
-    step(2, "evidence_fact", "规则文本公开，涉及指定先进计算产品的许可要求（虚构）（primary_confirmed）", { evidence_ids: [POLICY_EVIDENCE], item_ids: [POLICY_ITEM] }),
-    step(3, "timing_check", "证据公开时间早于异动开始", { evidence_ids: [POLICY_EVIDENCE] }, "证据公开时间早于异动开始", "high"),
-    step(4, "evidence_fact", "媒体报道某云客户追加订单（虚构）（media_report）", { evidence_ids: [NEWS_EVIDENCE], item_ids: [NEWS_ITEM] }),
-    step(5, "timing_check", "证据晚于异动开始，不能作为原因", { evidence_ids: [NEWS_EVIDENCE] }, "证据公开时间早于异动开始", "high"),
-    step(6, "attribution", "不采纳为原因：云客户追加订单（证据晚于异动开始或时间无法判定）", { evidence_ids: [NEWS_EVIDENCE] }),
-    step(7, "attribution", "许可范围可能覆盖部分数据中心 GPU 出货（待公司披露确认）", { evidence_ids: [POLICY_EVIDENCE] }),
-    step(8, "counter_check", "同行篮子同时上涨 0.39%，大部分涨幅属行业共同波动", { quote_ids: QUOTES }),
-    step(9, "gap", "一条材料在合规复核中，未用于分析", { item_ids: [items.find((i) => i.disposition === "excluded_restricted")!.item_id] }),
-    step(10, "gap", "一致预期数据未授权（D-16），无法比较预期差", {}),
-    step(11, "conclusion", "解释状态：partial", {}, null, "medium"),
+    step(1, "market_fact", "Stock +0.61%, basket +0.39%, relative +0.22pp", { quote_ids: QUOTES }, "relative return = stock − basket", "high"),
+    step(2, "evidence_fact", "Rule text published, covering license requirements for specified advanced computing products (fictional) (primary_confirmed)", { evidence_ids: [POLICY_EVIDENCE], item_ids: [POLICY_ITEM] }),
+    step(3, "timing_check", "Evidence was public before the move began", { evidence_ids: [POLICY_EVIDENCE] }, "evidence public before the move began", "high"),
+    step(4, "evidence_fact", "Media report that a cloud customer added orders (fictional) (media_report)", { evidence_ids: [NEWS_EVIDENCE], item_ids: [NEWS_ITEM] }),
+    step(5, "timing_check", "Evidence came after the move began, so it cannot be a cause", { evidence_ids: [NEWS_EVIDENCE] }, "evidence public before the move began", "high"),
+    step(6, "attribution", "Not accepted as a cause: cloud customer added orders (evidence came after the move began, or timing cannot be determined)", { evidence_ids: [NEWS_EVIDENCE] }),
+    step(7, "attribution", "The license scope may cover some data center GPU shipments (pending company disclosure)", { evidence_ids: [POLICY_EVIDENCE] }),
+    step(8, "counter_check", "The peer basket rose 0.39% at the same time; most of the gain is a sector-wide move", { quote_ids: QUOTES }),
+    step(9, "gap", "One item is under compliance review and was not used in the analysis", { item_ids: [items.find((i) => i.disposition === "excluded_restricted")!.item_id] }),
+    step(10, "gap", "Consensus data is not licensed (D-16), so the surprise vs expectations cannot be compared", {}),
+    step(11, "conclusion", "Explanation status: partial", {}, null, "medium"),
   ];
   const cite = (text: string, n: number, e: string[], q: string[], it: string[] = []) => ({ text, evidence_ids: e, quote_ids: q, item_ids: it, trace_step: n });
   const analysis = {
@@ -206,11 +206,11 @@ export function reasoningFixture(snapshot: SecurityStateSnapshots, base: EventAn
     published_at: snapshot.published_at,
     market_explanation: {
       status: "partial",
-      observed_facts: [cite("绝对 +0.61%，相对篮子 +0.22pp", 1, [], QUOTES), cite("规则文本公开，涉及指定先进计算产品的许可要求（虚构）", 2, [POLICY_EVIDENCE], [], [POLICY_ITEM])],
-      possible_drivers: [cite("许可范围可能覆盖部分数据中心 GPU 出货（待公司披露确认）", 7, [POLICY_EVIDENCE], [])],
-      counter_evidence: [cite("同行篮子同时上涨 0.39%，大部分涨幅属行业共同波动", 8, [], QUOTES)],
+      observed_facts: [cite("Absolute +0.61%, +0.22pp vs basket", 1, [], QUOTES), cite("Rule text published, covering license requirements for specified advanced computing products (fictional)", 2, [POLICY_EVIDENCE], [], [POLICY_ITEM])],
+      possible_drivers: [cite("The license scope may cover some data center GPU shipments (pending company disclosure)", 7, [POLICY_EVIDENCE], [])],
+      counter_evidence: [cite("The peer basket rose 0.39% at the same time; most of the gain is a sector-wide move", 8, [], QUOTES)],
       unexplained: [],
-      concurrent_events: [cite("云客户追加订单（媒体报道，晚于异动开始）", 6, [NEWS_EVIDENCE], [])],
+      concurrent_events: [cite("Cloud customer added orders (media report, after the move began)", 6, [NEWS_EVIDENCE], [])],
       // AC-42 display: SYNTHETIC valuation background (no licensed source exists yet, D-16)
       valuation_context: {
         as_of: "2026-12-01T13:00:00.000Z",
@@ -219,7 +219,7 @@ export function reasoningFixture(snapshot: SecurityStateSnapshots, base: EventAn
         peer_median_fwd_pe: 24.6,
         ev_sales_ntm: null,
         source_id: "src_valuation_synthetic",
-        note: "远期市盈率处于近 3 年 85 分位（虚构）",
+        note: "Forward P/E at the 85th percentile of the last 3 years (fictional)",
       },
     },
     reasoning_trace: trace,
@@ -250,11 +250,11 @@ export function reasoningFixture(snapshot: SecurityStateSnapshots, base: EventAn
   const cited = new Set(trace.flatMap((s) => s.inputs.item_ids));
   return {
     snapshot,
-    analyses: [{ ...analysis, event_identity: "policy_export|demo_001（虚构）" }],
+    analyses: [{ ...analysis, event_identity: "policy_export|demo_001 (fictional)" }],
     refs: {
       evidence: {
-        [POLICY_EVIDENCE]: { evidence_id: POLICY_EVIDENCE, claim: "规则文本公开（虚构）", verification_status: "primary_confirmed", item_ids: [POLICY_ITEM] },
-        [NEWS_EVIDENCE]: { evidence_id: NEWS_EVIDENCE, claim: "某云客户追加订单（虚构）", verification_status: "media_report", item_ids: [NEWS_ITEM] },
+        [POLICY_EVIDENCE]: { evidence_id: POLICY_EVIDENCE, claim: "Rule text published (fictional)", verification_status: "primary_confirmed", item_ids: [POLICY_ITEM] },
+        [NEWS_EVIDENCE]: { evidence_id: NEWS_EVIDENCE, claim: "A cloud customer added orders (fictional)", verification_status: "media_report", item_ids: [NEWS_ITEM] },
       },
       quotes: { [QUOTES[0]]: quote(QUOTES[0], "2026-12-01T15:15:00.000Z", 181.2), [QUOTES[1]]: quote(QUOTES[1], "2026-12-01T15:19:59.000Z", 182.31) },
       items: Object.fromEntries([...cited].map((id) => [id, short(id)])),

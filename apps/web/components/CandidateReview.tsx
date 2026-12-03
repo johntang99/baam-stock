@@ -16,18 +16,18 @@ export function CandidateReview({ id, eventId }: { id: string; eventId: string |
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ decision, event_id: ev, note }),
     });
-    if (!r.ok) return setErr(String(((await r.json()).error?.message as string) ?? "失败"));
+    if (!r.ok) return setErr(String(((await r.json()).error?.message as string) ?? "Failed"));
     router.refresh();
   }
   return (
     <span className="row" data-testid={`review-${id}`}>
-      <input value={ev} onChange={(e) => setEv(e.target.value)} placeholder="event_id" aria-label="事件" size={22} />
-      <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="说明（拒绝时必填）" aria-label="说明" />
+      <input value={ev} onChange={(e) => setEv(e.target.value)} placeholder="event_id" aria-label="Event" size={22} />
+      <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (required to reject)" aria-label="Note" />
       <button type="button" className="small" onClick={() => decide("accepted")}>
-        确认
+        Confirm
       </button>
       <button type="button" className="small danger" onClick={() => decide("rejected")}>
-        拒绝
+        Reject
       </button>
       {err && (
         <small className="error" role="alert">

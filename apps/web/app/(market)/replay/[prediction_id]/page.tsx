@@ -36,34 +36,34 @@ export default async function ReplayPrediction({ params }: { params: Promise<{ p
   return (
     <main>
       <p>
-        <Link href="/replay">← 回放报告</Link>
+        <Link href="/replay">← Replay reports</Link>
       </p>
       <h1>
         {p.prediction_id} · {p.target_row_id}
       </h1>
       {r.synthetic && (
         <p>
-          <strong>合成数据（synthetic / 虚构）</strong>，不代表实际行情。
+          <strong>Synthetic data (fictional)</strong>; does not reflect real market prices.
         </p>
       )}
       <p>
-        {p.security_id} · 状态 <strong>{p.status}</strong>
-        {p.abstain_reason ? `（${p.abstain_reason}）` : ""} · 抽样 {p.sampling_rule}
-        {p.schedule_slot_id ? ` / ${p.schedule_slot_id}` : ""} · 发布 {fmt(p.published_at)} · 核验{" "}
-        {fails === 0 ? "全部通过" : `${fails} 项未通过`}
+        {p.security_id} · Status <strong>{p.status}</strong>
+        {p.abstain_reason ? ` (${p.abstain_reason})` : ""} · Sampling {p.sampling_rule}
+        {p.schedule_slot_id ? ` / ${p.schedule_slot_id}` : ""} · Published {fmt(p.published_at)} · Checks{" "}
+        {fails === 0 ? "all passed" : `${fails} failed`}
       </p>
 
-      <h2>预测</h2>
+      <h2>Prediction</h2>
       {p.probabilities ? (
         <p>
           {Object.entries(p.probabilities as Record<string, number>)
             .map(([k, v]) => `${k} ${v.toFixed(3)}`)
             .join(" · ")}{" "}
-          → <strong>{p.predicted_class}</strong>；阈值 ±{fmt(p.threshold_pp)}pp（σ̂ {fmt(p.sigma_hat_pp)}）
+          → <strong>{p.predicted_class}</strong>; threshold ±{fmt(p.threshold_pp)}pp (σ̂ {fmt(p.sigma_hat_pp)})
         </p>
       ) : p.move_quantiles ? (
         <p>
-          预期波动{" "}
+          Expected move{" "}
           {Object.entries(p.move_quantiles as Record<string, unknown>)
             .filter(([k]) => k !== "unit")
             .map(([k, v]) => `${k} ${fmt(v)}`)
@@ -71,17 +71,17 @@ export default async function ReplayPrediction({ params }: { params: Promise<{ p
           pp
         </p>
       ) : (
-        <p>弃预测，无概率。</p>
+        <p>Abstained; no probabilities.</p>
       )}
 
-      <h2>快照</h2>
+      <h2>Snapshot</h2>
       <p>
-        {fmt(r.snapshot.snapshot_id)} · as_of {fmt(r.snapshot.analysis_as_of)} · {fmt(r.snapshot.market_state)} · 质量{" "}
-        {fmt(r.snapshot.data_quality)} · 当日 {fmt(r.snapshot.day_return_pct)}% · 相对 {fmt(r.snapshot.day_relative_pp)}pp
+        {fmt(r.snapshot.snapshot_id)} · as_of {fmt(r.snapshot.analysis_as_of)} · {fmt(r.snapshot.market_state)} · Quality{" "}
+        {fmt(r.snapshot.data_quality)} · Day {fmt(r.snapshot.day_return_pct)}% · Relative {fmt(r.snapshot.day_relative_pp)}pp
       </p>
       <p>{fmt(r.snapshot.explanation_summary)}</p>
 
-      <h2>锁定输入</h2>
+      <h2>Locked inputs</h2>
       <table>
         <tbody>
           {LOCKED.map((k) => (
@@ -95,10 +95,10 @@ export default async function ReplayPrediction({ params }: { params: Promise<{ p
         </tbody>
       </table>
       <p>
-        模型 {fmt(r.model.model_version_id)}（{fmt(r.model.model_family)}，{fmt(r.model.status)}）
+        Model {fmt(r.model.model_version_id)} ({fmt(r.model.model_family)}, {fmt(r.model.status)})
       </p>
 
-      <h2>起算 / 结算报价</h2>
+      <h2>Start / settlement quotes</h2>
       <table>
         <thead>
           <tr>
@@ -125,25 +125,25 @@ export default async function ReplayPrediction({ params }: { params: Promise<{ p
         </tbody>
       </table>
 
-      <h2>结算</h2>
+      <h2>Settlement</h2>
       {s ? (
         <>
           <p>
-            个股 {fmt(s.stock_return_pct)}% · 篮子 {fmt(s.benchmark_return_pct)}% · 相对 {fmt(s.relative_return_pp)}pp · 类别{" "}
-            {fmt(s.outcome_class)} · 命中 {fmt(s.hit)} · Brier {fmt(s.brier)}
+            Stock {fmt(s.stock_return_pct)}% · Basket {fmt(s.benchmark_return_pct)}% · Relative {fmt(s.relative_return_pp)}pp · Class{" "}
+            {fmt(s.outcome_class)} · Hit {fmt(s.hit)} · Brier {fmt(s.brier)}
             {s.abs_relative_move_pp !== null && s.abs_relative_move_pp !== undefined
               ? ` · |move| ${fmt(s.abs_relative_move_pp)} · pinball ${fmt(s.pinball_loss)}`
               : ""}
           </p>
           <p>
-            理由：{s.reason_text}（v{fmt(s.settlement_version)}，共 {r.settlement_versions} 版）
+            Reason: {s.reason_text} (v{fmt(s.settlement_version)}, {r.settlement_versions} versions in total)
           </p>
         </>
       ) : (
-        <p>{p.status === "abstained" ? "弃预测，不结算。" : "尚未结算。"}</p>
+        <p>{p.status === "abstained" ? "Abstained; not settled." : "Not settled yet."}</p>
       )}
 
-      <h2>核验</h2>
+      <h2>Checks</h2>
       <table>
         <tbody>
           {r.checks.map((c) => (
@@ -156,7 +156,7 @@ export default async function ReplayPrediction({ params }: { params: Promise<{ p
         </tbody>
       </table>
       <p>
-        <small>仅用于研究与验证，不构成投资建议。</small>
+        <small>For research and validation only; not investment advice.</small>
       </p>
     </main>
   );

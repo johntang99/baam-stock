@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 const ORDER = ["train", "calibration", "validation", "holdout", "shadow"];
 
-// 任务详情：阶段、错误、按子集的指标（group all）与注册的模型 (DC training_runs / training_run_metrics)
+// Run detail: stage, error, metrics by split (group all) and registered models (DC training_runs / training_run_metrics)
 export default async function Run({ params, searchParams }: { params: Promise<{ training_run_id: string }>; searchParams: SearchParams }) {
   const { training_run_id } = await params;
   const { db, viewer } = await pageContext(searchParams);
@@ -19,33 +19,33 @@ export default async function Run({ params, searchParams }: { params: Promise<{ 
   if (no) return no;
   const r = await attempt(() => db.trainingRun(training_run_id));
   if (!r.ok) return <Failed error={r.error} retry={`/admin/runs/${training_run_id}`} />;
-  if (!r.data) return <Empty>没有这个训练任务。</Empty>;
+  if (!r.data) return <Empty>No such training run.</Empty>;
   const { run, metrics, models } = r.data;
   const groups = [...new Set(metrics.map((m) => m.group_key))];
   const group = groups.includes("all") ? "all" : groups[0];
   const rows = metrics.filter((m) => m.group_key === group).sort((a, b) => ORDER.indexOf(a.subset) - ORDER.indexOf(b.subset));
   return (
     <main>
-      <h1>训练任务 {run.training_run_id}</h1>
+      <h1>Training run {run.training_run_id} <span className="zh" lang="zh-CN">训练任务</span></h1>
       <AdminNav current="/admin/runs" />
       <p data-testid="run-status">
-        状态 <span className={`badge ${run.status === "completed" ? "ok" : run.status === "failed" ? "bad" : ""}`}>{run.status}</span> · 阶段 {run.stage ?? "—"} · 数据集{" "}
-        <Link href={`/admin/datasets/${run.dataset_version_id}`}>{run.dataset_version_id}</Link> · 种子 {run.random_seed} · 开始 {etDateTime(run.started_at)} · 结束{" "}
+        Status <span className={`badge ${run.status === "completed" ? "ok" : run.status === "failed" ? "bad" : ""}`}>{run.status}</span> · stage {run.stage ?? "—"} · dataset{" "}
+        <Link href={`/admin/datasets/${run.dataset_version_id}`}>{run.dataset_version_id}</Link> · seed {run.random_seed} · started {etDateTime(run.started_at)} · finished{" "}
         {etDateTime(run.finished_at)}
       </p>
-      {run.error && <p className="error">错误：{(run.error as { code?: string; message?: string }).code} — {(run.error as { message?: string }).message}</p>}
-      <h2>指标（{group}）</h2>
+      {run.error && <p className="error">Error: {(run.error as { code?: string; message?: string }).code} — {(run.error as { message?: string }).message}</p>}
+      <h2>Metrics ({group})</h2>
       {rows.length === 0 ? (
-        <Empty>没有记录指标。</Empty>
+        <Empty>No metrics recorded.</Empty>
       ) : (
         <div className="table-wrap">
           <table data-testid="run-metrics">
             <thead>
               <tr>
-                <th>子集</th>
-                <th>指标</th>
-                <th>参照</th>
-                <th>值</th>
+                <th>Split</th>
+                <th>Metric</th>
+                <th>Reference</th>
+                <th>Value</th>
                 <th>95% CI</th>
                 <th>n</th>
               </tr>
@@ -65,7 +65,7 @@ export default async function Run({ params, searchParams }: { params: Promise<{ 
           </table>
         </div>
       )}
-      <h2>注册的模型</h2>
+      <h2>Registered models</h2>
       <ul data-testid="run-models">
         {models.map((m) => (
           <li key={m.model_version_id}>

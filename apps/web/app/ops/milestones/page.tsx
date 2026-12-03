@@ -8,7 +8,7 @@ import { first, pageContext, type SearchParams } from "@/lib/page";
 
 export const dynamic = "force-dynamic";
 
-const ST: Record<string, string> = { pending_review: "待审核", accepted: "已确认", rejected: "已拒绝" };
+const ST: Record<string, string> = { pending_review: "Pending review", accepted: "Confirmed", rejected: "Rejected" };
 
 // Docket milestone candidates (DP 2.20; AC-47): order / judgment / verdict entries wait here until a reviewer
 // confirms them; only then do they become event milestones (and can settle event questions).
@@ -22,24 +22,24 @@ export default async function Milestones({ searchParams }: { searchParams: Searc
   return (
     <main>
       <h1>
-        里程碑候选审核 <small className="muted">{all ? <Link href="/ops/milestones">只看待审核</Link> : <Link href="/ops/milestones?all=1">看全部</Link>}</small>
+        Milestone candidate review <span className="zh" lang="zh-CN">里程碑候选审核</span> <small className="muted">{all ? <Link href="/ops/milestones">Pending only</Link> : <Link href="/ops/milestones?all=1">Show all</Link>}</small>
       </h1>
-      <p className="muted">法院案卷中的命令、判决、裁决只作为候选；审核人确认后才写入事件里程碑。{canReview ? "" : "（审核需要 reviewer 角色）"}</p>
+      <p className="muted">Orders, judgments and verdicts from court dockets are only candidates; they become event milestones once a reviewer confirms them.{canReview ? "" : " (Reviewing requires the reviewer role.)"}</p>
       {!r.ok ? (
         <Failed error={r.error} retry="/ops/milestones" />
       ) : r.data.length === 0 ? (
-        <Empty>没有待审核的候选。</Empty>
+        <Empty>No candidates pending review.</Empty>
       ) : (
         <div className="table-wrap">
           <table data-testid="candidates-table">
             <thead>
               <tr>
-                <th>案件</th>
-                <th>条目</th>
-                <th>候选里程碑</th>
-                <th>提交日期</th>
-                <th>状态</th>
-                <th>操作</th>
+                <th>Case</th>
+                <th>Entry</th>
+                <th>Candidate milestone</th>
+                <th>Proposed</th>
+                <th>Status</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -61,7 +61,7 @@ export default async function Milestones({ searchParams }: { searchParams: Searc
                     {c.status === "pending_review" && canReview ? (
                       <CandidateReview id={c.candidate_id} eventId={c.event_id ?? null} />
                     ) : c.milestone_id && c.event_id ? (
-                      <Link href={`/events/${c.event_id}`}>查看事件</Link>
+                      <Link href={`/events/${c.event_id}`}>View event</Link>
                     ) : (
                       "—"
                     )}

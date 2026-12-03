@@ -1,5 +1,5 @@
 // Forecast-vs-actual fixture for the stock page card (DP 2.25; DC forecast_vs_actual, forecast_accuracy_rollups;
-// D-44; AC-54). SYNTHETIC / 虚构: at the fixture clock (2026-12-01 10:22 ET is before 11:00) nothing would be
+// D-44; AC-54). SYNTHETIC / fictional: at the fixture clock (2026-12-01 10:22 ET is before 11:00) nothing would be
 // settled yet, so this fixture shows the state of 11:31 ET instead — the 10:00 slot forecast settled, the 11:30 one
 // published — as the AC-54 scenario describes. Values are made up.
 import type { ForecastAccuracyRollups, ForecastVsActual } from "contracts";
@@ -84,7 +84,7 @@ export function fvaFixture(securityIds: string[]): { rows: ForecastVsActual[]; r
       model_version_ids: ["mdl_fixture_v1"],
       computed_at: "2026-12-01T16:01:05.000Z",
     };
-    // n_settled < 30 -> metrics null ("样本不足", fva-0.1 min_settled_for_metrics)
+    // n_settled < 30 -> metrics null ("Insufficient sample", fva-0.1 min_settled_for_metrics)
     const nulls = { hit_rate: null, brier: null, bss_class_frequency: null, coverage_p80: null, coverage_p90: null, mean_interval_width_pp: null, mean_residual_pp: null, mean_abs_residual_pp: null };
     rollups.push({ ...base, window: "session", n_published: 2, n_settled: 1, ...nulls } as ForecastAccuracyRollups);
     rollups.push({ ...base, window: "rolling_20d", n_published: 38, n_settled: 34, ...nulls, hit_rate: [0.53, 0.47, 0.56, 0.5][i % 4], brier: 0.62, coverage_p80: 0.79, mean_abs_residual_pp: 0.41 } as ForecastAccuracyRollups);

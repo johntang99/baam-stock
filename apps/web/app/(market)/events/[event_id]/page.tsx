@@ -29,11 +29,11 @@ export default async function EventPage({ params, searchParams }: { params: Prom
       <h1>{e.identity_key}</h1>
       <p className="row">
         <span className="badge">{e.category}</span>
-        <span className="badge">进展 {e.progress_status}</span>
-        <span className="badge">证据 {e.evidence_status}</span>
-        <small className="muted">首次发现 {etDateTime(e.first_seen_at)}</small>
+        <span className="badge">Progress {e.progress_status}</span>
+        <span className="badge">Evidence {e.evidence_status}</span>
+        <small className="muted">First seen {etDateTime(e.first_seen_at)}</small>
       </p>
-      <h2>相关证券</h2>
+      <h2>Related securities</h2>
       <ul>
         {links.map((l) => (
           <li key={l.security_id}>
@@ -42,9 +42,9 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           </li>
         ))}
       </ul>
-      <h2>里程碑</h2>
+      <h2>Milestones</h2>
       {ordered.length === 0 ? (
-        <p className="muted">暂无里程碑。</p>
+        <p className="muted">No milestones yet.</p>
       ) : (
         <ul data-testid="milestones">
           {ordered.map((m) => (
@@ -59,10 +59,10 @@ export default async function EventPage({ params, searchParams }: { params: Prom
       {ordered.some((m) => m.milestone_type === "regulatory_clearance" && m.status === "occurred") &&
         !ordered.some((m) => m.milestone_type === "closing" && m.status === "occurred") && (
           <p className="muted" data-testid="clearance-note">
-            已获监管批准不等于已完成交割；交割需公司 8-K 等官方来源另行确认。
+            Regulatory clearance is not the same as closing; closing must be confirmed separately by an official source such as the company's 8-K.
           </p>
         )}
-      <h2>分析版本</h2>
+      <h2>Analysis versions</h2>
       <p>
         {[...new Set(versions.map((a) => a.analysis_version))].map((n) => (
           <Link key={n} href={`/events/${event_id}?version=${n}`} style={{ marginRight: "0.6rem" }}>
@@ -78,7 +78,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               {a.security_id} · v{a.analysis_version} · {a.analysis_kind}
               <small className="muted">{etDateTime(a.published_at ?? null)}</small>
             </h3>
-            <p>解释状态：{ex.status ?? "—"}</p>
+            <p>Explanation status: {ex.status ?? "—"}</p>
             <ValuationRow explanation={a.market_explanation} />
             <ul>
               {(ex.observed_facts ?? []).map((s, i) => (

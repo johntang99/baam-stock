@@ -17,6 +17,7 @@ a:hover { text-decoration: underline; }
 .nav { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; padding: 0.6rem 1rem; background: var(--card); border-bottom: 1px solid var(--line); }
 .nav .brand { font-weight: 700; color: var(--fg); }
 .nav nav { display: flex; gap: 0.9rem; flex-wrap: wrap; }
+.nav .zh, h1 .zh { font-size: 0.75em; color: var(--muted, #6b7280); margin-left: 0.2em; font-weight: 400; }
 .nav .who { margin-left: auto; display: flex; gap: 0.5rem; align-items: center; }
 .foot { text-align: center; color: var(--muted); padding: 2rem 1rem; }
 h1 { font-size: 1.4rem; margin: 0.4rem 0 0.8rem; }

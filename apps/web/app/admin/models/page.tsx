@@ -29,7 +29,7 @@ function Side({ m }: { m: ModelVersions | undefined }) {
         {m.model_family} · {label(LAYERS_LABEL, m.param_layers)} · <span className={`badge ${STATUS_CLASS[m.status] ?? ""}`}>{label(MODEL_STATUS_LABEL, m.status)}</span>
       </p>
       <p className="muted">
-        特征 {s.n_features ?? m.features?.length ?? 0} 个 · 校准 {m.calibration_version ?? "—"} · 超参 {JSON.stringify(m.hyperparams ?? {})}
+        {s.n_features ?? m.features?.length ?? 0} features · calibration {m.calibration_version ?? "—"} · hyperparams {JSON.stringify(m.hyperparams ?? {})}
       </p>
       {Object.entries(s.classes ?? {}).map(([c, xs]) => (
         <p key={c}>
@@ -38,11 +38,11 @@ function Side({ m }: { m: ModelVersions | undefined }) {
       ))}
       {Object.keys(s.offsets ?? {}).length > 0 && (
         <>
-          <h4>行业 / 公司偏移（logit，已收缩）</h4>
+          <h4>Sector / company offsets (logit, shrunk)</h4>
           <ul data-testid="offsets">
             {Object.entries(s.offsets ?? {}).map(([g, v]) => (
               <li key={g}>
-                {g}：{Object.entries(v).map(([c, x]) => `${c} ${x > 0 ? "+" : ""}${x}`).join(" · ")}
+                {g}: {Object.entries(v).map(([c, x]) => `${c} ${x > 0 ? "+" : ""}${x}`).join(" · ")}
               </li>
             ))}
           </ul>
@@ -52,7 +52,7 @@ function Side({ m }: { m: ModelVersions | undefined }) {
   );
 }
 
-// 参数对比：线上 vs 候选（市场 / 行业 / 公司层）(DC §6 GET /api/admin/models/{id}/compare/{other})
+// Parameter diff: live vs candidate (market / sector / company layers)(DC §6 GET /api/admin/models/{id}/compare/{other})
 export default async function Models({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
   const { db, viewer } = await pageContext(Promise.resolve(sp));
@@ -66,10 +66,10 @@ export default async function Models({ searchParams }: { searchParams: SearchPar
   const b = ms.find((m) => m.model_version_id === first(sp.b)) ?? ms.find((m) => m !== a && m.target_id === a?.target_id && ["shadow", "candidate", "pending_approval"].includes(m.status));
   return (
     <main>
-      <h1>参数对比</h1>
+      <h1>Parameter diff <span className="zh" lang="zh-CN">参数对比</span></h1>
       <AdminNav current="/admin/models" />
       {ms.length === 0 ? (
-        <Empty>还没有注册的模型。</Empty>
+        <Empty>No registered models yet.</Empty>
       ) : (
         <>
           <div className="compare" data-testid="model-compare">
@@ -82,17 +82,17 @@ export default async function Models({ searchParams }: { searchParams: SearchPar
               <Side m={b} />
             </div>
           </div>
-          <h2>全部模型</h2>
+          <h2>All models</h2>
           <div className="table-wrap">
             <table data-testid="models-table">
               <thead>
                 <tr>
-                  <th>模型</th>
-                  <th>目标</th>
-                  <th>族</th>
-                  <th>参数层</th>
-                  <th>状态</th>
-                  <th>对比</th>
+                  <th>Model</th>
+                  <th>Target</th>
+                  <th>Family</th>
+                  <th>Layers</th>
+                  <th>Status</th>
+                  <th>Compare</th>
                 </tr>
               </thead>
               <tbody>
@@ -106,7 +106,7 @@ export default async function Models({ searchParams }: { searchParams: SearchPar
                       <span className={`badge ${STATUS_CLASS[m.status] ?? ""}`}>{label(MODEL_STATUS_LABEL, m.status)}</span>
                     </td>
                     <td>
-                      <Link href={`/admin/models?a=${a?.model_version_id ?? ""}&b=${m.model_version_id}`}>设为 B</Link>
+                      <Link href={`/admin/models?a=${a?.model_version_id ?? ""}&b=${m.model_version_id}`}>Set as B</Link>
                     </td>
                   </tr>
                 ))}

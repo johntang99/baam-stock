@@ -6,8 +6,8 @@ import { Nav } from "@/components/Nav";
 import { getViewer, isFixture } from "@/lib/data";
 
 export const metadata = {
-  title: "baam-stock · 研究与验证",
-  description: "美股短期研究与预测（内部；不构成投资建议）",
+  title: "baam-stock · Research & validation",
+  description: "US stock research and forecasts (internal; not investment advice)",
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
@@ -18,12 +18,12 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     viewer = null; // the page itself reports configuration / session problems
   }
   return (
-    <html lang="zh-CN">
+    <html lang="en">
       <body>
         <Nav viewer={viewer} synthetic={isFixture()} />
         <div className="container">{children}</div>
         <footer className="foot">
-          <small>仅限内部团队使用，不对外开放，不构成投资建议。时间显示为美东时间（ET）。</small>
+          <small>Internal team use only. Not open to the public. Not investment advice. Times are shown in US Eastern Time (ET).</small>
         </footer>
       </body>
     </html>

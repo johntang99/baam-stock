@@ -10,9 +10,9 @@ export function RefreshButton({ securityId }: { securityId: string }) {
     try {
       const r = await fetch(`/api/securities/${securityId}/refresh`, { method: "POST" });
       const b = await r.json();
-      setMsg(r.status === 202 ? "已排队刷新" : r.ok ? "快照仍有效，无需刷新" : (b.error?.message ?? "刷新失败"));
+      setMsg(r.status === 202 ? "Refresh queued" : r.ok ? "Snapshot still valid; no refresh needed" : (b.error?.message ?? "Refresh failed"));
     } catch {
-      setMsg("刷新失败");
+      setMsg("Refresh failed");
     } finally {
       setBusy(false);
     }
@@ -20,7 +20,7 @@ export function RefreshButton({ securityId }: { securityId: string }) {
   return (
     <span>
       <button type="button" onClick={go} disabled={busy} className="small">
-        刷新
+        Refresh
       </button>
       {msg && <small className="muted"> {msg}</small>}
     </span>

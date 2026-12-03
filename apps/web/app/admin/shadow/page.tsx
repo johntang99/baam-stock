@@ -10,7 +10,7 @@ import { pageContext, type SearchParams } from "@/lib/page";
 
 export const dynamic = "force-dynamic";
 
-// 影子测试 (DP 3.05): models forecasting next to the live one at every slot. Progress counts settled shadow
+// Shadow tests (DP 3.05): models forecasting next to the live one at every slot. Progress counts settled shadow
 // sessions only — a forecast whose window has not ended is not scored (AC-20). Candidates can be put into shadow.
 export default async function Shadow({ searchParams }: { searchParams: SearchParams }) {
   const { db, viewer } = await pageContext(searchParams);
@@ -21,20 +21,20 @@ export default async function Shadow({ searchParams }: { searchParams: SearchPar
   const candidates = r.data.models.filter((m) => m.status === "candidate" && !["class_frequency", "har_vol"].includes(m.model_family));
   return (
     <main>
-      <h1>影子测试</h1>
+      <h1>Shadow tests <span className="zh" lang="zh-CN">影子测试</span></h1>
       <AdminNav current="/admin/shadow" />
-      <p className="muted">影子预测与线上预测同一时点、同一窗口并行发布，只对研究员可见、不进主评分；窗口结束并结算后才计入评分。</p>
+      <p className="muted">Shadow forecasts are published alongside live ones at the same time and window, visible to researchers only and excluded from the main score; they count toward scoring only after the window ends and settles.</p>
       {r.data.rows.length === 0 ? (
-        <Empty>没有处于影子测试的模型。</Empty>
+        <Empty>No models in shadow test.</Empty>
       ) : (
         <div className="table-wrap">
           <table data-testid="shadow-table">
             <thead>
               <tr>
-                <th>模型</th>
-                <th>参数层</th>
-                <th>已结算影子交易日</th>
-                <th>最近评估</th>
+                <th>Model</th>
+                <th>Layers</th>
+                <th>Settled shadow trading days</th>
+                <th>Latest evaluation</th>
               </tr>
             </thead>
             <tbody>
@@ -43,14 +43,14 @@ export default async function Shadow({ searchParams }: { searchParams: SearchPar
                   <td>{s.model.model_version_id}</td>
                   <td>{label(LAYERS_LABEL, s.model.param_layers)}</td>
                   <td>
-                    <progress max={s.needed} value={Math.min(s.sessions, s.needed)} aria-label="影子交易日进度" /> {s.sessions} / {s.needed}
-                    {s.sessions >= s.needed ? <span className="badge ok">已满</span> : <span className="badge warn">未满，不能提交审批</span>}
+                    <progress max={s.needed} value={Math.min(s.sessions, s.needed)} aria-label="Shadow trading days progress" /> {s.sessions} / {s.needed}
+                    {s.sessions >= s.needed ? <span className="badge ok">Complete</span> : <span className="badge warn">Not complete; cannot submit for approval</span>}
                   </td>
                   <td>
                     {s.latest ? (
                       <Link href={`/admin/evaluations/${s.latest.evaluation_id}`}>{label(GATE_LABEL, s.latest.gate_result)}</Link>
                     ) : (
-                      <span className="muted">尚无（每个交易日收盘后自动评分）</span>
+                      <span className="muted">None yet (scored automatically after each trading day closes)</span>
                     )}
                   </td>
                 </tr>
@@ -59,15 +59,15 @@ export default async function Shadow({ searchParams }: { searchParams: SearchPar
           </table>
         </div>
       )}
-      <h2>候选模型</h2>
+      <h2>Candidate models</h2>
       {candidates.length === 0 ? (
-        <Empty>没有候选模型。</Empty>
+        <Empty>No candidate models.</Empty>
       ) : (
         <ul data-testid="candidates">
           {candidates.map((m) => (
             <li key={m.model_version_id}>
               {m.model_version_id} · {m.model_family} · {label(LAYERS_LABEL, m.param_layers)}{" "}
-              <ActionForm url={`/api/admin/models/${m.model_version_id}/shadow`} label="进入影子测试" testId={`enter-shadow-${m.model_version_id}`} />
+              <ActionForm url={`/api/admin/models/${m.model_version_id}/shadow`} label="Enter shadow test" testId={`enter-shadow-${m.model_version_id}`} />
             </li>
           ))}
         </ul>

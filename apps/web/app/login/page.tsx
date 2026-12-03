@@ -15,30 +15,32 @@ export default function Login() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr(null);
-    if (!url || !key) return setErr("Supabase 未配置");
+    if (!url || !key) return setErr("Supabase is not configured");
     const { createBrowserClient } = await import("@supabase/ssr");
     const { error } = await createBrowserClient(url, key).auth.signInWithPassword({ email, password });
-    if (error) return setErr("登录失败：邮箱或密码不正确");
+    if (error) return setErr("Sign-in failed: wrong email or password");
     router.push("/");
     router.refresh();
   }
 
   return (
     <main style={{ maxWidth: 360 }}>
-      <h1>登录</h1>
+      <h1>
+        Sign in <span className="zh" lang="zh-CN">登录</span>
+      </h1>
       <form onSubmit={submit} className="panel">
         <label>
-          邮箱 <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+          Email <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
         </label>
         <label>
-          密码{" "}
+          Password{" "}
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
         </label>
         {err && <p className="error" role="alert">{err}</p>}
-        <button type="submit">登录</button>
+        <button type="submit">Sign in</button>
       </form>
       <p className="muted">
-        <small>账号与角色由管理员开通；没有角色的账号看不到任何数据。</small>
+        <small>Accounts and roles are granted by an admin; an account without a role sees no data.</small>
       </p>
     </main>
   );

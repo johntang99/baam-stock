@@ -7,9 +7,9 @@ const shot = (name: string) => ({ path: `test-results/screens/${name}.png`, full
 test("monitor: stale card shows last valid time; a snapshot past valid_until is marked expired @mobile", async ({ page }, info) => {
   await page.goto("/");
   const mu = page.getByTestId("card-MU");
-  await expect(mu.getByTestId("quality-stale")).toHaveText("数据质量：陈旧 · 最近有效 10:10 ET");
+  await expect(mu.getByTestId("quality-stale")).toHaveText("Data quality: Stale · last valid 10:10 ET");
   await expect(mu.getByTestId("snapshot-expired")).toHaveCount(0);
-  await expect(page.getByTestId("card-AVGO").getByTestId("snapshot-expired")).toContainText("已过期");
+  await expect(page.getByTestId("card-AVGO").getByTestId("snapshot-expired")).toContainText("Expired");
   await expect(page.getByTestId("card-NVDA").getByTestId("snapshot-expired")).toHaveCount(0);
   await page.screenshot(shot(`ac49-monitor-${info.project.name}`));
 });
@@ -24,10 +24,10 @@ test("predictions: superseded row is greyed and links to the new version; expire
   await page.goto("/predictions");
   const old = page.getByTestId("row-pred_amd_20261201_1520_60m");
   await expect(old).toHaveClass(/superseded/);
-  await expect(old.getByTestId("display-superseded")).toContainText("已被新版替代");
+  await expect(old.getByTestId("display-superseded")).toContainText("Superseded by a newer version");
   expect(await old.evaluate((el) => getComputedStyle(el).opacity)).toBe("0.55");
   await expect(page.getByTestId("row-pred_amd_20261201_1521_60m_r2").getByTestId("display-current")).toBeVisible();
-  await expect(page.getByTestId("row-pred_mu_20261201_1410_60m").getByTestId("display-expired")).toContainText("已过期，待结算");
+  await expect(page.getByTestId("row-pred_mu_20261201_1410_60m").getByTestId("display-expired")).toContainText("Expired, awaiting settlement");
   await expect(page.getByTestId("row-pred_nvda_20261201_1520_60m").getByTestId("display-settled")).toBeVisible();
   await page.screenshot(shot("ac49-predictions"));
   await old.getByTestId("superseded-link").click();
@@ -40,7 +40,7 @@ test("prediction detail: superseded banner links forward; expired banner", async
   await expect(page.getByTestId("superseded-banner")).toContainText("pred_amd_20261201_1521_60m_r2");
   await page.screenshot(shot("ac49-superseded-detail"));
   await page.goto("/predictions/pred_mu_20261201_1410_60m");
-  await expect(page.getByTestId("expired-banner")).toContainText("等待结算");
+  await expect(page.getByTestId("expired-banner")).toContainText("awaiting settlement");
 });
 
 test("stock detail shows the display state of its predictions", async ({ page }) => {

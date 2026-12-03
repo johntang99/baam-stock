@@ -6,15 +6,15 @@ import { first, pageContext, type SearchParams } from "@/lib/page";
 export const dynamic = "force-dynamic";
 
 const KINDS: [string, string][] = [
-  ["added", "新增"],
-  ["removed", "删除"],
-  ["corrected", "更正"],
-  ["filtered", "新过滤"],
-  ["unfiltered", "取消过滤"],
-  ["unchanged", "未变"],
+  ["added", "Added"],
+  ["removed", "Removed"],
+  ["corrected", "Corrected"],
+  ["filtered", "Newly filtered"],
+  ["unfiltered", "Unfiltered"],
+  ["unchanged", "Unchanged"],
 ];
 
-// 数据快照对比 (DP 3.01; GET /api/admin/datasets/{a}/diff/{b}): ?vs=<base> (default: the parent version)
+// Dataset diff (DP 3.01; GET /api/admin/datasets/{a}/diff/{b}): ?vs=<base> (default: the parent version)
 export default async function DatasetCompare({ params, searchParams }: { params: Promise<{ dataset_version_id: string }>; searchParams: SearchParams }) {
   const { dataset_version_id } = await params;
   const sp = await searchParams;
@@ -23,20 +23,20 @@ export default async function DatasetCompare({ params, searchParams }: { params:
   if (no) return no;
   const r = await attempt(() => db.datasetCompare(dataset_version_id, first(sp.vs)));
   if (!r.ok) return <Failed error={r.error} retry={`/admin/datasets/${dataset_version_id}`} />;
-  if (!r.data) return <Empty>没有这个数据集版本。</Empty>;
+  if (!r.data) return <Empty>No such dataset version.</Empty>;
   const { dataset: d, base: b, diff } = r.data;
   const meta: [string, (x: typeof d) => string][] = [
-    ["时间范围", (x) => `${(x.time_range as { start: string }).start} → ${(x.time_range as { end: string }).end}`],
-    ["行数", (x) => x.n_rows.toLocaleString()],
-    ["交易日", (x) => String(x.n_trading_days)],
-    ["事件簇", (x) => String(x.n_event_clusters)],
-    ["类别分布", (x) => Object.entries(x.class_balance as Record<string, number>).map(([k, v]) => `${k} ${(v * 100).toFixed(0)}%`).join(" · ")],
-    ["排除", (x) => Object.entries(x.exclusions as Record<string, number>).map(([k, v]) => `${k} ${v}`).join(" · ")],
-    ["特征版本", (x) => x.feature_set_version],
+    ["Time range", (x) => `${(x.time_range as { start: string }).start} → ${(x.time_range as { end: string }).end}`],
+    ["Rows", (x) => x.n_rows.toLocaleString()],
+    ["Trading days", (x) => String(x.n_trading_days)],
+    ["Event clusters", (x) => String(x.n_event_clusters)],
+    ["Class balance", (x) => Object.entries(x.class_balance as Record<string, number>).map(([k, v]) => `${k} ${(v * 100).toFixed(0)}%`).join(" · ")],
+    ["Exclusions", (x) => Object.entries(x.exclusions as Record<string, number>).map(([k, v]) => `${k} ${v}`).join(" · ")],
+    ["Feature set version", (x) => x.feature_set_version],
   ];
   return (
     <main>
-      <h1>数据快照对比</h1>
+      <h1>Dataset diff <span className="zh" lang="zh-CN">数据快照对比</span></h1>
       <AdminNav current="/admin/datasets" />
       <p>
         {b ? b.dataset_version_id : "—"} → <strong>{d.dataset_version_id}</strong>
@@ -46,8 +46,8 @@ export default async function DatasetCompare({ params, searchParams }: { params:
           <thead>
             <tr>
               <th />
-              <th>基准版</th>
-              <th>本版</th>
+              <th>Base</th>
+              <th>This version</th>
             </tr>
           </thead>
           <tbody>
@@ -61,12 +61,12 @@ export default async function DatasetCompare({ params, searchParams }: { params:
           </tbody>
         </table>
       </div>
-      <h2>逐行对比</h2>
+      <h2>Row-level diff</h2>
       {!b ? (
-        <Empty>这是首版，没有可对比的上一版。</Empty>
+        <Empty>This is the first version; there is no previous version to compare.</Empty>
       ) : !diff ? (
         <Empty>
-          还没有计算逐行对比。运行 <code>uv run sr dataset-diff {b.dataset_version_id} {d.dataset_version_id}</code>。
+          Row-level diff not computed yet. Run <code>uv run sr dataset-diff {b.dataset_version_id} {d.dataset_version_id}</code>.
         </Empty>
       ) : (
         <>
@@ -77,15 +77,15 @@ export default async function DatasetCompare({ params, searchParams }: { params:
               </span>
             ))}
           </div>
-          <h3>按排除原因</h3>
+          <h3>By exclusion reason</h3>
           <div className="table-wrap">
             <table data-testid="diff-reasons">
               <thead>
                 <tr>
-                  <th>原因</th>
-                  <th>基准版</th>
-                  <th>本版</th>
-                  <th>本次新过滤</th>
+                  <th>Reason</th>
+                  <th>Base</th>
+                  <th>This version</th>
+                  <th>Newly filtered</th>
                 </tr>
               </thead>
               <tbody>
@@ -102,17 +102,17 @@ export default async function DatasetCompare({ params, searchParams }: { params:
           </div>
           {Object.keys(diff.split_changes).length > 0 && (
             <>
-              <h3>切分变化</h3>
+              <h3>Split changes</h3>
               <ul data-testid="diff-splits">
                 {Object.entries(diff.split_changes as Record<string, { from: string; to: string }>).map(([k, v]) => (
                   <li key={k}>
-                    {k}：{v.from} → {v.to}
+                    {k}: {v.from} → {v.to}
                   </li>
                 ))}
               </ul>
             </>
           )}
-          <h3>样本（最多 50 条）</h3>
+          <h3>Samples (up to 50)</h3>
           <ul data-testid="diff-samples">
             {(diff.samples as { kind: string; security_id: string; sample_ts: string; fields?: string[]; reason?: string }[]).map((s, i) => (
               <li key={i}>

@@ -19,23 +19,23 @@ export function NewOnboarding() {
     e.preventDefault();
     setErr(null);
     const r = await post("/api/ops/onboarding", { ticker, target_tier: tier });
-    if (!r.ok) return setErr(String((r.data.error as { message?: string })?.message ?? "提交失败"));
+    if (!r.ok) return setErr(String((r.data.error as { message?: string })?.message ?? "Submit failed"));
     router.push(`/ops/onboarding/${r.data.onboarding_id}`);
   }
   return (
     <form className="panel row" onSubmit={submit} data-testid="new-onboarding">
       <label>
-        代码 <input value={ticker} onChange={(e) => setTicker(e.target.value)} required placeholder="TSM" aria-label="代码" />
+        Ticker <input value={ticker} onChange={(e) => setTicker(e.target.value)} required placeholder="TSM" aria-label="Ticker" />
       </label>
       <label>
-        目标层级{" "}
-        <select value={tier} onChange={(e) => setTier(e.target.value)} aria-label="目标层级">
+        Target tier{" "}
+        <select value={tier} onChange={(e) => setTier(e.target.value)} aria-label="Target tier">
           {ONBOARDING_TIERS.map((t) => (
             <option key={t}>{t}</option>
           ))}
         </select>
       </label>
-      <button type="submit">新建接入</button>
+      <button type="submit">Start onboarding</button>
       {err && <span className="error" role="alert">{err}</span>}
     </form>
   );
@@ -59,7 +59,7 @@ export function OnboardingActions({
   async function act(action: string, body: unknown = {}) {
     setMsg(null);
     const r = await post(`/api/ops/onboarding/${id}/${action}`, body);
-    setMsg(r.ok ? `完成：${r.data.result ?? action}` : String((r.data.error as { message?: string })?.message ?? "失败"));
+    setMsg(r.ok ? `Done: ${r.data.result ?? action}` : String((r.data.error as { message?: string })?.message ?? "Failed"));
     router.refresh();
   }
   const closed = ["rejected", "active"].includes(stage);
@@ -68,28 +68,28 @@ export function OnboardingActions({
       <div className="row">
         {stage !== "blocked" && !closed && (
           <button type="button" onClick={() => act("advance")} data-testid="advance">
-            执行并推进
+            Run and advance
           </button>
         )}
         {stage === "blocked" && (
           <button type="button" onClick={() => act("unblock")} data-testid="unblock">
-            解除阻塞（回到原阶段）
+            Unblock (return to previous stage)
           </button>
         )}
       </div>
       <label>
-        原因（阻塞、拒绝、豁免时必填）
-        <input value={reason} onChange={(e) => setReason(e.target.value)} aria-label="原因" style={{ width: "100%" }} />
+        Reason (required to block, reject or waive)
+        <input value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Reason" style={{ width: "100%" }} />
       </label>
       <div className="row">
         {!closed && stage !== "blocked" && (
           <button type="button" className="small danger" disabled={!reason.trim()} onClick={() => act("block", { reason })}>
-            标记阻塞
+            Mark blocked
           </button>
         )}
         {!closed && (
           <button type="button" className="small danger" disabled={!reason.trim()} onClick={() => act("reject", { reason })}>
-            拒绝接入
+            Reject onboarding
           </button>
         )}
         {isAdmin &&
@@ -102,7 +102,7 @@ export function OnboardingActions({
               onClick={() => act("waive-item", { item: f.item, reason })}
               data-testid={`waive-${f.item}`}
             >
-              admin 豁免：{f.label}
+              Admin waiver: {f.label}
             </button>
           ))}
       </div>
@@ -131,19 +131,19 @@ export function ProfileReview({ id, draft }: { id: string; draft: Record<string,
       },
     };
     const r = await post(`/api/ops/onboarding/${id}/approve-profile`, body);
-    if (!r.ok) return setErr(String((r.data.error as { message?: string })?.message ?? "审核失败"));
+    if (!r.ok) return setErr(String((r.data.error as { message?: string })?.message ?? "Review failed"));
     router.refresh();
   }
   return (
     <section className="card" data-testid="profile-review">
-      <h3>档案草稿审核</h3>
+      <h3>Profile draft review</h3>
       {draft.note ? <p className="muted">{String(draft.note)}</p> : null}
       <table>
         <thead>
           <tr>
-            <th>类别</th>
-            <th>内容</th>
-            <th>原文引用</th>
+            <th>Field</th>
+            <th>Value</th>
+            <th>Source quote</th>
           </tr>
         </thead>
         <tbody>
@@ -158,24 +158,24 @@ export function ProfileReview({ id, draft }: { id: string; draft: Record<string,
       </table>
       <div className="panel">
         <label>
-          行业模板{" "}
-          <select value={tpl} onChange={(e) => setTpl(e.target.value)} aria-label="行业模板">
+          Industry template{" "}
+          <select value={tpl} onChange={(e) => setTpl(e.target.value)} aria-label="Industry template">
             {["semiconductor", "bank", "biotech", "generic"].map((t) => (
               <option key={t}>{t}</option>
             ))}
           </select>
         </label>
         <label>
-          关键指标（逗号分隔）
-          <input value={metrics} onChange={(e) => setMetrics(e.target.value)} aria-label="关键指标" style={{ width: "100%" }} />
+          Key metrics (comma-separated)
+          <input value={metrics} onChange={(e) => setMetrics(e.target.value)} aria-label="Key metrics" style={{ width: "100%" }} />
         </label>
         <label>
-          公司 IR RSS（可选）
+          Company IR RSS (optional)
           <input value={ir} onChange={(e) => setIr(e.target.value)} aria-label="IR RSS" style={{ width: "100%" }} />
         </label>
         {err && <p className="error">{err}</p>}
         <button type="button" onClick={approve} data-testid="approve-profile">
-          审核通过并生成档案版本
+          Approve and create profile version
         </button>
       </div>
     </section>

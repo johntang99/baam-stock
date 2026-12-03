@@ -82,7 +82,7 @@ export interface ReasoningView {
   };
 }
 
-// "继续分析" (DP 2.28-2.29; D-48): a supplement run, its submissions, and the analysis / predictions before and after.
+// "Continue analysis" (DP 2.28-2.29; D-48): a supplement run, its submissions, and the analysis / predictions before and after.
 export interface SupplementView {
   run: PipelineRuns;
   submissions: UserSubmissions[];
@@ -219,12 +219,12 @@ export interface DataSource extends AdminSource, BackOfficeSource {
 export const RUN_TARGETS = ["regular_60m", "regular_60m_move", "regular_to_close", "next_regular_session"] as const;
 
 export const STEP_LABELS: Record<string, string> = {
-  collect_evidence: "采集证据",
-  verify_dedupe: "核验去重",
-  analyze_events: "事件分析",
-  build_snapshot: "证券快照",
-  readiness_check: "就绪检查",
-  infer: "推断",
-  publish: "发布",
-  schedule_settlement: "安排结算",
+  collect_evidence: "Collect evidence",
+  verify_dedupe: "Verify & dedupe",
+  analyze_events: "Analyze events",
+  build_snapshot: "Security snapshot",
+  readiness_check: "Readiness check",
+  infer: "Inference",
+  publish: "Publish",
+  schedule_settlement: "Schedule settlement",
 };

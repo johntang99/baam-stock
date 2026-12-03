@@ -135,10 +135,10 @@ export interface BackOfficeSource {
 }
 
 export const AUDIENCE_LABEL: Record<string, string> = {
-  internal: "仅研发（未开放）",
-  selected_v1: "层级 v1 · 证据 + 预期波动",
-  selected_v2: "层级 v2 · 方向概率（达标切片）",
-  selected_v3: "层级 v3 · 其他目标",
+  internal: "Research only (not open)",
+  selected_v1: "Tier v1 · evidence + expected move",
+  selected_v2: "Tier v2 · direction probability (passing slices)",
+  selected_v3: "Tier v3 · other targets",
 };
 
 export const TARGET_LEVEL: Record<string, Audience> = {
@@ -149,41 +149,41 @@ export const TARGET_LEVEL: Record<string, Audience> = {
 };
 
 export const CAUSE_LABEL: Record<ErrorCause, string> = {
-  news_missed: "新闻漏抓",
-  time_misaligned: "时间错位",
-  benchmark_issue: "基准问题",
-  data_delay: "数据延迟",
-  wrong_attribution: "事件归因错误",
-  regime_shift: "行情状态变化",
-  true_surprise: "真正意外",
-  other: "其他（需说明）",
+  news_missed: "News missed",
+  time_misaligned: "Time misaligned",
+  benchmark_issue: "Benchmark issue",
+  data_delay: "Data delay",
+  wrong_attribution: "Wrong event attribution",
+  regime_shift: "Market regime shift",
+  true_surprise: "True surprise",
+  other: "Other (note required)",
 };
 
 export const FOLLOW_UP_LABEL: Record<FollowUp, string> = {
-  none: "无",
-  data_fix: "数据修复",
-  extraction_fix: "提取修复",
-  event_taxonomy: "补充事件分类",
-  llm_eval_sample: "加入 LLM 评估集",
-  feature_candidate: "特征候选",
-  calibration_review: "校准复查",
+  none: "None",
+  data_fix: "Data fix",
+  extraction_fix: "Extraction fix",
+  event_taxonomy: "Extend event taxonomy",
+  llm_eval_sample: "Add to LLM eval set",
+  feature_candidate: "Feature candidate",
+  calibration_review: "Calibration review",
 };
 
 export const CHECK_LABEL: Record<string, string> = {
-  restricted_cited_in_viewer_content: "日常页面可读的分析引用了非公开证据",
-  public_evidence_not_display_licensed: "公开证据的来源授权不允许展示",
-  restricted_in_features: "预测用到了只有受限证据的事件",
-  restricted_submission_visible: "被判为疑似受限的用户补充仍在共享",
+  restricted_cited_in_viewer_content: "Analysis readable on everyday pages cites non-public evidence",
+  public_evidence_not_display_licensed: "Source license of public evidence does not allow display",
+  restricted_in_features: "A forecast used an event backed only by restricted evidence",
+  restricted_submission_visible: "A user submission flagged as possibly restricted is still shared",
 };
 
 export const SIGNAL_STATUS_LABEL: Record<string, string> = {
-  draft: "草稿",
-  backtested: "回测达标",
-  paper: "模拟盘中",
-  pending_approval: "待审批",
-  approved: "已批准（仅可用于 7a 提醒）",
-  rejected: "已拒绝",
-  retired: "已退役",
+  draft: "Draft",
+  backtested: "Backtest passed",
+  paper: "In paper trading",
+  pending_approval: "Pending approval",
+  approved: "Approved (7a alerts only)",
+  rejected: "Rejected",
+  retired: "Retired",
 };
 
 export const SLOT_LABEL: Record<string, string> = {

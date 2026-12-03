@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-/** Stock-detail "运行": live run of the 60-minute targets for this security (DC §6 POST /api/pipeline-runs). */
+/** Stock-detail "Run": live run of the 60-minute targets for this security (DC §6 POST /api/pipeline-runs). */
 export function RunButton({ securityId }: { securityId: string }) {
   const router = useRouter();
   const [err, setErr] = useState<string | null>(null);
@@ -23,17 +23,17 @@ export function RunButton({ securityId }: { securityId: string }) {
         }),
       });
       const b = await r.json();
-      if (!r.ok) throw new Error(b.error?.message ?? "运行失败");
+      if (!r.ok) throw new Error(b.error?.message ?? "Run failed");
       router.push(`/ops/run/${b.pipeline_run_id}`);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "运行失败");
+      setErr(e instanceof Error ? e.message : "Run failed");
       setBusy(false);
     }
   }
   return (
     <span>
       <button type="button" onClick={go} disabled={busy} data-testid="run-button">
-        {busy ? "提交中…" : "运行"}
+        {busy ? "Submitting…" : "Run"}
       </button>
       {err && <small className="error"> {err}</small>}
     </span>

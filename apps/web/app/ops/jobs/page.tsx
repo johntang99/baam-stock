@@ -21,26 +21,28 @@ export default async function Jobs({ searchParams }: { searchParams: SearchParam
   const admin = ROLE_RANK[viewer.role] >= ROLE_RANK.admin;
   return (
     <main>
-      <h1>任务与告警</h1>
+      <h1>
+        Jobs & alerts <span className="zh" lang="zh-CN">任务与告警</span>
+      </h1>
       <h2>
-        告警 <small className="muted">{showAll ? <Link href="/ops/jobs">只看未关闭</Link> : <Link href="/ops/jobs?alerts=all">看全部</Link>}</small>
+        Alerts <small className="muted">{showAll ? <Link href="/ops/jobs">Open only</Link> : <Link href="/ops/jobs?alerts=all">Show all</Link>}</small>
       </h2>
       {!al.ok ? (
         <Failed error={al.error} retry="/ops/jobs" />
       ) : al.data.length === 0 ? (
-        <Empty>没有未关闭的告警。</Empty>
+        <Empty>No open alerts.</Empty>
       ) : (
         <div className="table-wrap">
           <table data-testid="alerts-table">
             <thead>
               <tr>
-                <th>级别</th>
-                <th>类型</th>
-                <th>对象</th>
-                <th>开始</th>
-                <th>内容</th>
-                <th>确认</th>
-                <th>关闭</th>
+                <th>Severity</th>
+                <th>Kind</th>
+                <th>Ref</th>
+                <th>Opened</th>
+                <th>Message</th>
+                <th>Acknowledged</th>
+                <th>Resolved</th>
               </tr>
             </thead>
             <tbody>
@@ -61,10 +63,10 @@ export default async function Jobs({ searchParams }: { searchParams: SearchParam
                           {a.acknowledged_by} · {etDateTime(ackAt)}
                         </span>
                       ) : (
-                        <PostButton url={`/api/ops/alerts/${a.alert_id}/ack`} label="确认" testId={`ack-${a.alert_id}`} />
+                        <PostButton url={`/api/ops/alerts/${a.alert_id}/ack`} label="Acknowledge" testId={`ack-${a.alert_id}`} />
                       )}
                     </td>
-                    <td>{a.resolved_at ? etDateTime(a.resolved_at) : "未关闭"}</td>
+                    <td>{a.resolved_at ? etDateTime(a.resolved_at) : "Open"}</td>
                   </tr>
                 );
               })}
@@ -72,13 +74,13 @@ export default async function Jobs({ searchParams }: { searchParams: SearchParam
           </table>
         </div>
       )}
-      <h2>任务队列</h2>
+      <h2>Job queue</h2>
       {!jb.ok ? (
         <Failed error={jb.error} retry="/ops/jobs" />
       ) : (
         <>
           <p className="row" data-testid="job-counts">
-            <Link href="/ops/jobs">全部</Link>
+            <Link href="/ops/jobs">All</Link>
             {Object.entries(jb.data.counts).map(([k, n]) => (
               <Link key={k} href={`/ops/jobs?status=${k}`}>
                 {label(STATUS_LABEL, k)} {n}
@@ -86,18 +88,18 @@ export default async function Jobs({ searchParams }: { searchParams: SearchParam
             ))}
           </p>
           {jb.data.rows.length === 0 ? (
-            <Empty>没有任务。</Empty>
+            <Empty>No jobs.</Empty>
           ) : (
             <div className="table-wrap">
               <table data-testid="jobs-table">
                 <thead>
                   <tr>
-                    <th>任务</th>
-                    <th>类型</th>
-                    <th>状态</th>
-                    <th>尝试</th>
-                    <th>计划时间</th>
-                    <th>最后错误</th>
+                    <th>Job</th>
+                    <th>Type</th>
+                    <th>Status</th>
+                    <th>Attempts</th>
+                    <th>Run after</th>
+                    <th>Last error</th>
                     <th />
                   </tr>
                 </thead>
@@ -112,7 +114,7 @@ export default async function Jobs({ searchParams }: { searchParams: SearchParam
                       </td>
                       <td>{etDateTime(j.run_after)}</td>
                       <td className="muted">{j.last_error ?? ""}</td>
-                      <td>{admin && j.status === "dead" && <PostButton url={`/api/ops/jobs/${j.job_id}/requeue`} label="重新入队" testId={`requeue-${j.job_id}`} />}</td>
+                      <td>{admin && j.status === "dead" && <PostButton url={`/api/ops/jobs/${j.job_id}/requeue`} label="Requeue" testId={`requeue-${j.job_id}`} />}</td>
                     </tr>
                   ))}
                 </tbody>

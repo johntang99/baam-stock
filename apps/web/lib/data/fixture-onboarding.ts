@@ -10,18 +10,18 @@ import { DataError, ROLE_RANK } from "./types.ts";
 import type { OnboardingAction, OnboardingDetail, OnboardingTier, Viewer } from "./types.ts";
 
 const ITEMS: [string, string, string][] = [
-  ["identifiers", "draft", "标识解析（CIK、交易所、代码有效期）"],
-  ["profile", "profile_review", "公司档案审核（指标、敞口、监管机构）"],
-  ["benchmark", "sources_configured", "同行篮子版本（剔除自身）"],
-  ["sources", "sources_configured", "事件来源（SEC / IR / 新闻 / 政策）"],
-  ["backfill_quotes", "backfilling", "历史行情回填与覆盖率"],
-  ["quote_quality", "data_validated", "合格报价率与同步成功率（D-35 ≥ 95%）"],
-  ["news_time", "data_validated", "新闻时间精度审计（D-35 已知 ≥ 90%）"],
-  ["llm_spotcheck", "data_validated", "事件回填 + LLM 提取抽检（D-32）"],
-  ["dataset", "training", "训练数据集版本"],
-  ["model_eval", "training", "市场 + 行业层模型评估"],
-  ["shadow_days", "shadow", "影子 ≥ 20 个交易日"],
-  ["approval", "active", "审批（reviewer）"],
+  ["identifiers", "draft", "Identifier resolution (CIK, exchange, ticker validity)"],
+  ["profile", "profile_review", "Company profile review (metrics, exposures, regulators)"],
+  ["benchmark", "sources_configured", "Peer basket version (excluding the company itself)"],
+  ["sources", "sources_configured", "Event sources (SEC / IR / news / policy)"],
+  ["backfill_quotes", "backfilling", "Historical quote backfill and coverage"],
+  ["quote_quality", "data_validated", "Qualifying quote rate and sync success rate (D-35 ≥ 95%)"],
+  ["news_time", "data_validated", "News timestamp precision audit (D-35 known ≥ 90%)"],
+  ["llm_spotcheck", "data_validated", "Event backfill + LLM extraction spot check (D-32)"],
+  ["dataset", "training", "Training dataset version"],
+  ["model_eval", "training", "Market + sector layer model evaluation"],
+  ["shadow_days", "shadow", "Shadow ≥ 20 trading days"],
+  ["approval", "active", "Approval (reviewer)"],
 ];
 
 type Item = { item: string; status: "todo" | "done" | "failed" | "waived"; evidence: string | null; label: string; stage: string; detail: Record<string, unknown> };
@@ -66,9 +66,9 @@ function move(e: Entry, to: string, actor: string) {
 
 function block(e: Entry, reasons: string[], actor: string) {
   e.blockedFrom = e.req.stage;
-  log(e, "blocked", actor, { from_stage: e.req.stage, to_stage: "blocked", reason: reasons.join("；") } as Partial<OnboardingAudit>);
+  log(e, "blocked", actor, { from_stage: e.req.stage, to_stage: "blocked", reason: reasons.join("; ") } as Partial<OnboardingAudit>);
   e.req.stage = "blocked";
-  e.req.blocked_reason = reasons.join("；");
+  e.req.blocked_reason = reasons.join("; ");
 }
 
 const stageDone = (e: Entry) => items(e).filter((i) => i.stage === e.req.stage).every((i) => i.status === "done" || i.status === "waived");
@@ -115,8 +115,8 @@ function run(e: Entry, actor: string): string {
     } else if (st === "data_validated") {
       set(e, "backfill_quotes", "done", null, {});
       set(e, "quote_quality", "done", null, {});
-      set(e, "news_time", "failed", "新闻时间精度已知 81% < 90%", {});
-      set(e, "llm_spotcheck", "failed", "LLM 提取未通过 D-32（等待 1.18 评估）", {});
+      set(e, "news_time", "failed", "News timestamp precision known 81% < 90%", {});
+      set(e, "llm_spotcheck", "failed", "LLM extraction failed D-32 (awaiting the 1.18 evaluation)", {});
       const bad = items(e).filter((i) => i.stage === "data_validated" && i.status === "failed");
       if (bad.length) {
         block(e, bad.map((i) => i.evidence ?? i.item), actor);

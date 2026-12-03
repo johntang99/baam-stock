@@ -1,4 +1,4 @@
-// Fixture deal event for DP 2.17-2.18 (AC-44, AC-45). SYNTHETIC / 虚构: a fictional acquisition by NVIDIA of a
+// Fixture deal event for DP 2.17-2.18 (AC-44, AC-45). SYNTHETIC / fictional: a fictional acquisition by NVIDIA of a
 // fictional target. The regulator has approved it but it has not closed, so the page must show approval and
 // closing as two separate milestones; one event-outcome question and one conditional forecast hang off it.
 import type { EventMilestones, Events, EventSecurityLinks, PredictionSettlements, Predictions, PredictionTargets } from "contracts";
@@ -53,7 +53,7 @@ export function dealFixture(): {
   });
   const milestones = [
     ms("ms_fixture_signed", "agreement_signed", "occurred", "2026-03-01T12:00:00.000Z"),
-    ms("ms_fixture_clearance", "regulatory_clearance", "occurred", "2026-12-05T15:00:00.000Z", "监管机构（虚构）"),
+    ms("ms_fixture_clearance", "regulatory_clearance", "occurred", "2026-12-05T15:00:00.000Z", "Regulator (fictional)"),
     ms("ms_fixture_closing", "closing", "scheduled", "2026-12-18T21:00:00.000Z"),
   ];
   const targets: PredictionTargets[] = [
@@ -67,12 +67,12 @@ export function dealFixture(): {
       output_kind: "scenarios",
       window_rule: { type: "event_deadline", grace_min: 60 },
       event_id: DEAL_EVENT_ID,
-      question: "截止 2026-12-31 23:59 ET 前是否完成交割（虚构）",
+      question: "Will the deal close before 2026-12-31 23:59 ET? (fictional)",
       deadline_at: DEADLINE,
       deadline_tz: "America/New_York",
       confirm_sources: ["company_8k", "regulator_release", "court_order"],
       outcome_resolution: { resolving_milestones: ["closing", "termination"], min_confirmations: 1 },
-      no_result_rule: "截止时未出现任何解决里程碑 → no_confirmation（不是 unsettleable）；来源不可核实 → unsettleable",
+      no_result_rule: "No resolving milestone by the deadline → no_confirmation (not unsettleable); source cannot be verified → unsettleable",
       invalid_rules_version: "inv-0.1",
     } as PredictionTargets,
     {
@@ -91,7 +91,7 @@ export function dealFixture(): {
         condition_event_id: DEAL_EVENT_ID,
         condition_outcome: "termination_confirmed",
         trigger_deadline_at: "2026-12-20T04:59:00+00:00",
-        quote_rule_after_trigger: "触发后首个同步合格报价起算",
+        quote_rule_after_trigger: "measured from the first synchronized eligible quote after the trigger",
         inner_target_id: "regular_to_close",
       },
       invalid_rules_version: "inv-0.1",
@@ -117,9 +117,9 @@ export function dealFixture(): {
       abstain_reason: "model_not_validated",
       sampling_rule: "event_first",
       scenarios: [
-        { outcome: "closing_confirmed", label: "截止前公开确认完成交割" },
-        { outcome: "termination_confirmed", label: "截止前公开确认终止" },
-        { outcome: "no_confirmation", label: "截止前无公开确认" },
+        { outcome: "closing_confirmed", label: "Closing publicly confirmed before the deadline" },
+        { outcome: "termination_confirmed", label: "Termination publicly confirmed before the deadline" },
+        { outcome: "no_confirmation", label: "No public confirmation before the deadline" },
       ],
       valid_until: DEADLINE,
       locked: LOCKED_SCENARIO,
@@ -140,7 +140,7 @@ export function dealFixture(): {
     } as Predictions,
   ];
   const links: EventSecurityLinks[] = [
-    { schema_version: SV, event_id: DEAL_EVENT_ID, security_id: "sec_nvda", relation: "acquirer", exposure_note: "收购方（虚构交易）" } as EventSecurityLinks,
+    { schema_version: SV, event_id: DEAL_EVENT_ID, security_id: "sec_nvda", relation: "acquirer", exposure_note: "Acquirer (fictional deal)" } as EventSecurityLinks,
   ];
   return { event, links, milestones, targets, predictions, settlements: [] };
 }

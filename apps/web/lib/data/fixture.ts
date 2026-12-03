@@ -1,4 +1,4 @@
-// Fixture data source (DP 2.07: "前端可先用 contracts examples"). SYNTHETIC / 虚构 only: built from
+// Fixture data source (DP 2.07: "the front end may start from the contracts examples"). SYNTHETIC / fictional only: built from
 // packages/contracts/examples, varied per pilot security. Used for local development and the e2e tests; pipeline
 // runs are simulated in memory (steps advance on a timer) so the one-click run page can be exercised end to end.
 import { existsSync, readFileSync } from "node:fs";
@@ -106,7 +106,7 @@ function build(): Store {
   const securities: SecuritySummary[] = PILOT.map((p) => {
     const k = p.ticker.toLowerCase();
     const stale = p.quality === "stale";
-    // AVGO's latest snapshot is an older one past its valid_until at the fixture clock (DP 2.22: "已过期")
+    // AVGO's latest snapshot is an older one past its valid_until at the fixture clock (DP 2.22: "Expired")
     const old = p.ticker === "AVGO";
     const snapshot: SecurityStateSnapshots = {
       ...snap0,
@@ -133,15 +133,15 @@ function build(): Store {
       // same wording as config/snapshot.yaml summary templates
       explanation_summary:
         p.quality === "partial"
-          ? "监测来源范围内暂未发现新催化剂；基准不可计算，仅显示绝对涨跌。"
-          : `监测来源范围内暂未发现新催化剂；相对 ${p.rel > 0 ? "+" : ""}${p.rel.toFixed(2)}pp 未找到专属原因。`,
+          ? "No new catalyst found in the monitored sources; the benchmark cannot be computed, so only the absolute move is shown."
+          : `No new catalyst found in the monitored sources; no stock-specific cause found for the ${p.rel > 0 ? "+" : ""}${p.rel.toFixed(2)}pp relative move.`,
       dedupe_key: `sec_${k}|2026-12-01T15:18:44Z|2026-12-01T15:19:59Z`,
       // DP 2.26: NVDA's snapshot carries one event analysis with a reasoning trace (SYNTHETIC)
       ...(p.ticker === "NVDA"
         ? {
             event_analysis_ids: ["eav_fx_nvda_20261201_1520"],
             new_catalyst_found: true,
-            explanation_summary: "出口管制规则文本公开（虚构）；相对 +0.22pp，大部分涨幅属行业共同波动。",
+            explanation_summary: "Export control rule text published (fictional); +0.22pp relative, most of the gain is a sector-wide move.",
           }
         : {}),
     };
@@ -184,7 +184,7 @@ function build(): Store {
   } as Predictions);
   predictions.push(pevent);
   // DP 5.09 · mid-horizon forecasts at the 16:30 slot (sched-0.2), SYNTHETIC: the models are not approved, so they are
-  // internal ("模型验证中"); the window starts at the next official close
+  // internal ("model in validation"); the window starts at the next official close
   for (const [t, end, probs] of [
     ["close_1d", "2026-12-03T21:00:00.000Z", { outperform: 0.41, flat: 0.22, underperform: 0.37 }],
     ["close_5d", "2026-12-09T21:00:00.000Z", { outperform: 0.46, flat: 0.19, underperform: 0.35 }],

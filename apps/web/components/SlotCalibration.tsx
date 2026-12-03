@@ -17,16 +17,16 @@ function Panel({ c, flagged }: { c: Cal; flagged: boolean }) {
   return (
     <figure style={{ margin: 0 }} data-testid={`slotcal-${c.slot}`}>
       <figcaption style={{ fontSize: "0.85rem" }}>
-        <strong>{name}</strong> · n {c.n} · 偏差 {c.gap == null ? "—" : c.gap.toFixed(3)}
+        <strong>{name}</strong> · n {c.n} · gap {c.gap == null ? "—" : c.gap.toFixed(3)}
         {flagged && (
           <span className="badge bad" data-testid={`slotcal-${c.slot}-flag`}>
             {" "}
-            校准偏离
+            Calibration off
           </span>
         )}
-        {!c.enough && <span className="muted"> · 样本不足</span>}
+        {!c.enough && <span className="muted"> · insufficient sample</span>}
       </figcaption>
-      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`${name} 槽位校准曲线：预测概率与实际命中率`}>
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`${name} slot calibration curve: forecast probability vs actual hit rate`}>
         <line x1={sx(0.3)} y1={sy(0.3)} x2={sx(0.9)} y2={sy(0.9)} stroke="var(--line)" strokeDasharray="4 3" />
         <line x1={sx(0.3)} y1={sy(0.1)} x2={sx(0.9)} y2={sy(0.1)} stroke="var(--muted)" strokeWidth={1} />
         <line x1={sx(0.3)} y1={sy(0.1)} x2={sx(0.3)} y2={sy(0.9)} stroke="var(--muted)" strokeWidth={1} />
@@ -57,7 +57,7 @@ function Panel({ c, flagged }: { c: Cal; flagged: boolean }) {
             strokeWidth={2}
             data-testid={`slotcal-${c.slot}-pt`}
           >
-            <title>{`${name} · 预测 ${(b.mean_forecast! * 100).toFixed(0)}% · 实际 ${(b.observed! * 100).toFixed(0)}% · n ${b.n}`}</title>
+            <title>{`${name} · forecast ${(b.mean_forecast! * 100).toFixed(0)}% · actual ${(b.observed! * 100).toFixed(0)}% · n ${b.n}`}</title>
           </circle>
         ))}
       </svg>
@@ -74,19 +74,19 @@ export function SlotCalibration({ slots, flagged }: { slots: Cal[]; flagged: Set
         ))}
       </div>
       <p className="muted" style={{ fontSize: "0.8rem" }}>
-        虚线 = 完全校准；点在虚线下方 = 预测概率偏高（过度自信）。
+        Dashed line = perfect calibration; points below it = forecast probability too high (overconfident).
       </p>
       <details data-testid="slot-calibration-table">
-        <summary>表格（按槽位 × 概率分箱）</summary>
+        <summary>Table (slot × probability bin)</summary>
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>槽位</th>
-                <th>分箱</th>
+                <th>Slot</th>
+                <th>Bin</th>
                 <th>n</th>
-                <th>平均预测</th>
-                <th>实际命中</th>
+                <th>Mean forecast</th>
+                <th>Actual hit rate</th>
               </tr>
             </thead>
             <tbody>

@@ -10,32 +10,32 @@ export const TERMINAL = ["verified_primary", "media_level", "unverified", "dupli
 export const isTerminal = (s: string): boolean => TERMINAL.includes(s);
 
 export const SUBMISSION_STATUS_LABEL: Record<string, string> = {
-  received: "已收到，等待核验",
-  fetching: "正在打开链接",
-  verifying: "核验中",
-  verified_primary: "原始来源已核实",
-  media_level: "仅媒体来源",
-  unverified: "无法核实",
-  duplicate: "重复（已在系统中）",
-  rejected_restricted: "受限：转合规复核",
-  fetch_failed: "链接无法打开",
+  received: "Received, awaiting verification",
+  fetching: "Opening link",
+  verifying: "Verifying",
+  verified_primary: "Original source verified",
+  media_level: "Media source only",
+  unverified: "Could not verify",
+  duplicate: "Duplicate (already in the system)",
+  rejected_restricted: "Restricted: sent to compliance review",
+  fetch_failed: "Link could not be opened",
 };
 
 export const CHECK_LABEL: Record<string, string> = {
-  link_reachable: "链接可达",
-  mnpi_screen: "未公开材料筛查",
-  duplicate_check: "查重",
-  domain_reputation: "来源信誉",
-  origin_traced: "追溯原始来源",
-  content_matches_origin: "内容与原文一致",
-  timestamp_consistent: "时间一致",
+  link_reachable: "Link reachable",
+  mnpi_screen: "Non-public material screen",
+  duplicate_check: "Duplicate check",
+  domain_reputation: "Source reputation",
+  origin_traced: "Original source traced",
+  content_matches_origin: "Content matches original",
+  timestamp_consistent: "Timestamps consistent",
 };
 
-/** May this submission go into "继续分析"? (same rules as request_supplement_run, migration 0012) */
+/** May this submission go into "Continue analysis"? (same rules as request_supplement_run, migration 0012) */
 export function continuable(s: Pick<UserSubmissions, "status">, force = false): { ok: boolean; why?: string } {
-  if (!isTerminal(s.status)) return { ok: false, why: "核验尚未完成" };
-  if (s.status === "rejected_restricted") return { ok: false, why: "疑似未公开材料，已转合规复核，不可继续" };
-  if (s.status === "duplicate" && !force) return { ok: false, why: "已在系统中；勾选“仍要重新分析”才继续" };
+  if (!isTerminal(s.status)) return { ok: false, why: "Verification not finished yet" };
+  if (s.status === "rejected_restricted") return { ok: false, why: "Possible non-public material; sent to compliance review and cannot continue" };
+  if (s.status === "duplicate" && !force) return { ok: false, why: "Already in the system; tick \"Re-analyze anyway\" to continue" };
   return { ok: true };
 }
 
@@ -88,7 +88,7 @@ export type CheckedSubmission = { ok: true; input: SubmissionInput } | { ok: fal
 export function checkSubmission(body: unknown): CheckedSubmission {
   if (typeof body !== "object" || body === null) return { ok: false, error: "body must be a JSON object" };
   const b = body as Record<string, unknown>;
-  if (b.input_kind === "file") return { ok: false, error: "文件上传暂未开放，请提交链接或文本" };
+  if (b.input_kind === "file") return { ok: false, error: "File upload is not available yet; submit a link or text" };
   if (b.input_kind !== "link" && b.input_kind !== "text") return { ok: false, error: "input_kind: link | text" };
   const cats = b.user_categories ?? [];
   if (!Array.isArray(cats) || !cats.every((c) => (CATEGORIES as readonly string[]).includes(c as string)))

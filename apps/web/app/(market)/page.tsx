@@ -16,11 +16,13 @@ export default async function Monitor({ searchParams }: { searchParams: SearchPa
   const r = await attempt(() => db.listSecurities());
   return (
     <main>
-      <h1>监控</h1>
+      <h1>
+        Monitor <span className="zh" lang="zh-CN">监控</span>
+      </h1>
       {!r.ok ? (
         <Failed error={r.error} retry="/" />
       ) : r.data.length === 0 ? (
-        <Empty>还没有可显示的证券快照。快照在交易时段每 5 分钟生成一次。</Empty>
+        <Empty>No security snapshots to show yet. Snapshots are generated every 5 minutes during market hours.</Empty>
       ) : (
         <div className="grid" data-testid="monitor-grid">
           {r.data.map((s) => {
@@ -36,7 +38,7 @@ export default async function Monitor({ searchParams }: { searchParams: SearchPa
                   <>
                     <div className="row">
                       <span className={`num ${day !== null && day > 0 ? "up" : day !== null && day < 0 ? "down" : ""}`}>{pct(day)}</span>
-                      <span className="muted">相对篮子 {pp(sn.day_relative_pp ?? null)}</span>
+                      <span className="muted">vs basket {pp(sn.day_relative_pp ?? null)}</span>
                     </div>
                     <p className="muted" style={{ margin: "0.3rem 0" }}>
                       {sn.explanation_summary}
@@ -44,12 +46,12 @@ export default async function Monitor({ searchParams }: { searchParams: SearchPa
                     <div className="row">
                       <QualityBadge quality={sn.data_quality} lastValidAt={sn.last_valid_at} />
                       {s.snapshot_expired && <ExpiredBadge validUntil={sn.valid_until} />}
-                      <small className="muted">快照 {etTime(sn.analysis_as_of)}</small>
+                      <small className="muted">Snapshot {etTime(sn.analysis_as_of)}</small>
                       <RefreshButton securityId={s.security_id} />
                     </div>
                   </>
                 ) : (
-                  <p className="muted">暂无快照</p>
+                  <p className="muted">No snapshot yet</p>
                 )}
               </article>
             );

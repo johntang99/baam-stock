@@ -1,4 +1,4 @@
-// Fixture court case and docket milestone candidates (DP 2.20, AC-47). SYNTHETIC / 虚构: a fictional patent case
+// Fixture court case and docket milestone candidates (DP 2.20, AC-47). SYNTHETIC / fictional: a fictional patent case
 // against NVIDIA. A reviewer accepts or rejects each candidate; only an accepted one becomes an event milestone.
 import type { EventMilestones, Events, EventSecurityLinks } from "contracts";
 
@@ -28,7 +28,7 @@ export function caseFixture(): { event: Events; links: EventSecurityLinks[]; can
     milestone_type: type,
     proposed_at: filed,
     status: "pending_review",
-    reason: `案卷第 ${entry} 条为 ${type}（D.Del. 1:26-cv-99001），待人工确认`,
+    reason: `Docket entry ${entry} is ${type} (D.Del. 1:26-cv-99001), awaiting manual confirmation`,
     reviewed_by: null,
     reviewed_at: null,
     review_note: null,
@@ -41,7 +41,7 @@ export function caseFixture(): { event: Events; links: EventSecurityLinks[]; can
   });
   return {
     event,
-    links: [{ schema_version: SV, event_id: CASE_EVENT_ID, security_id: "sec_nvda", relation: "subject", exposure_note: "被告（虚构案件）" } as EventSecurityLinks],
+    links: [{ schema_version: SV, event_id: CASE_EVENT_ID, security_id: "sec_nvda", relation: "subject", exposure_note: "Defendant (fictional case)" } as EventSecurityLinks],
     candidates: [
       c(1, "order", 15, "ORDER granting 12 Motion to Stay (synthetic)", "2026-11-20T05:00:00.000Z"),
       c(2, "verdict", 31, "JURY VERDICT (synthetic)", "2026-12-04T05:00:00.000Z"),

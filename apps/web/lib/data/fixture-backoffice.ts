@@ -1,4 +1,4 @@
-// Back office fixture (SYNTHETIC, 虚构; DP 3.10-3.13, 3.15). Mirrors AC-55: over the last 20 sessions the 10:00
+// Back office fixture (SYNTHETIC, fictional; DP 3.10-3.13, 3.15). Mirrors AC-55: over the last 20 sessions the 10:00
 // slot's forecasts are too confident — the report flags slot s1000 (calibration gap, residual CI above 0), the drift
 // check fires with s1000 flagged and a recalibration candidate waits in shadow (never live). Access: invitation-only
 // accounts with visibility levels; actions follow the rules of migration 0015 (roles, passing slices, own access).
@@ -44,7 +44,7 @@ export interface BackOfficeStore {
   seq: number;
 }
 
-// Phase 6 board (SYNTHETIC, 虚构): one example definition in paper trading, its passing walk-forward backtest and 25
+// Phase 6 board (SYNTHETIC, fictional): one example definition in paper trading, its passing walk-forward backtest and 25
 // paper sessions. Deterministic pseudo-random daily returns (no Math.random: stable screenshots).
 function signalBoard(): SignalBoardRow[] {
   const SVd = "contract-1.4" as const;
@@ -203,7 +203,7 @@ function items(): ErrorReviewItems[] {
     schema_version: SV, item_id: `erq_fx_${n}`, prediction_id: `pred_fx_review_${n}`, security_id: sec, target_id: "regular_60m", session_date: day, schedule_slot_id: "s1000",
     reason: "confident_miss", severity: top, queue_version: "erq-0.1", added_at: `${day}T22:30:00.000Z`,
     detail: { flags: { confident_miss: top }, predicted_class: "outperform", outcome_class: outcome, probabilities: { outperform: top, flat: +((1 - top) / 2).toFixed(2), underperform: +((1 - top) / 2).toFixed(2) },
-      relative_return_pp: outcome === "underperform" ? -0.74 : 0.02, interval: { p10: -0.9, p50: 0.1, p90: 1.1 }, snapshot_id: `snap_fx_review_${n}`, explanation_summary: "开盘 30 分钟内放量下跌，未找到早于异动的已证实原因（synthetic）", published_at: `${day}T15:00:00.000Z` },
+      relative_return_pp: outcome === "underperform" ? -0.74 : 0.02, interval: { p10: -0.9, p50: 0.1, p90: 1.1 }, snapshot_id: `snap_fx_review_${n}`, explanation_summary: "Fell on heavy volume in the first 30 minutes; no confirmed cause found before the move (synthetic)", published_at: `${day}T15:00:00.000Z` },
   });
   return [it(1, "sec_nvda", "2026-12-09", 0.81, "underperform"), it(2, "sec_amd", "2026-12-09", 0.78, "flat"), it(3, "sec_mu", "2026-12-08", 0.76, "underperform"),
     { ...it(4, "sec_avgo", "2026-12-08", 0.72, "flat"), reason: "outside_p80", severity: 0.42, detail: { ...it(4, "sec_avgo", "2026-12-08", 0.72, "flat").detail, flags: { outside_p80: 0.42, confident_miss: 0.72 } } }];
@@ -214,7 +214,7 @@ export function buildBackOffice(): BackOfficeStore {
     reports: [direction(), move()],
     drift: drift(),
     items: items(),
-    reviews: [{ schema_version: SV, review_id: "erv_fx_1", item_id: "erq_fx_3", cause: "regime_shift", follow_up: "calibration_review", note: "开盘波动放大（synthetic）", reviewer: "fixture-researcher", at: "2026-12-09T14:00:00.000Z" }],
+    reviews: [{ schema_version: SV, review_id: "erv_fx_1", item_id: "erq_fx_3", cause: "regime_shift", follow_up: "calibration_review", note: "Opening volatility widened (synthetic)", reviewer: "fixture-researcher", at: "2026-12-09T14:00:00.000Z" }],
     compliance: [
       { schema_version: SV, compliance_run_id: "cpl_fx_20261209", as_of: AS_OF, config_version: "compliance-0.1", status: "pass", alert_id: null, created_at: AS_OF,
         checks: [{ check: "restricted_cited_in_viewer_content", severity: "critical", n_checked: 182, n_findings: 0 }, { check: "public_evidence_not_display_licensed", severity: "warning", n_checked: 640, n_findings: 0 }, { check: "restricted_in_features", severity: "critical", n_checked: 960, n_findings: 0 }, { check: "restricted_submission_visible", severity: "critical", n_checked: 12, n_findings: 0 }],
@@ -230,7 +230,7 @@ export function buildBackOffice(): BackOfficeStore {
       { source: "audit_log", id: "alog_fx_1", actor: "fixture-admin", action: "access_invited", object_type: "access_invitation", object_id: "inv_fx_2", at: "2026-11-20T15:00:00.000Z", detail: { app_role: "viewer", audience: "selected_v1" } },
     ],
     invitations: [
-      { schema_version: SV, invitation_id: "inv_fx_1", email: "analyst.one@example.test", app_role: "viewer", audience: "selected_v1", invited_by: "fixture-admin", note: "日常使用（synthetic）", created_at: "2026-11-18T15:00:00.000Z", expires_at: "2026-12-02T15:00:00.000Z", accepted_at: "2026-11-19T15:00:00.000Z", accepted_user_id: "fixture-viewer", revoked_at: null, revoked_by: null, revoke_reason: null },
+      { schema_version: SV, invitation_id: "inv_fx_1", email: "analyst.one@example.test", app_role: "viewer", audience: "selected_v1", invited_by: "fixture-admin", note: "Day-to-day use (synthetic)", created_at: "2026-11-18T15:00:00.000Z", expires_at: "2026-12-02T15:00:00.000Z", accepted_at: "2026-11-19T15:00:00.000Z", accepted_user_id: "fixture-viewer", revoked_at: null, revoked_by: null, revoke_reason: null },
       { schema_version: SV, invitation_id: "inv_fx_2", email: "analyst.two@example.test", app_role: "viewer", audience: "selected_v1", invited_by: "fixture-admin", note: null, created_at: "2026-11-20T15:00:00.000Z", expires_at: "2026-12-30T15:00:00.000Z", accepted_at: null, accepted_user_id: null, revoked_at: null, revoked_by: null, revoke_reason: null },
     ],
     grants: [
@@ -277,7 +277,7 @@ export function fixtureBackOffice(s: BackOfficeStore, admin: AdminStore): BackOf
     async tagReview(viewer, itemId, cause: ErrorCause, followUp: FollowUp, note) {
       need(viewer, "researcher");
       if (!s.items.some((i) => i.item_id === itemId)) throw new DataError("invalid", "unknown review item");
-      if (cause === "other" && !note?.trim()) throw new DataError("invalid", "“其他” needs a note");
+      if (cause === "other" && !note?.trim()) throw new DataError("invalid", "\"Other\" needs a note");
       const review_id = `erv_fx_n${++s.seq}`;
       s.reviews.push({ schema_version: SV, review_id, item_id: itemId, cause, follow_up: followUp, note: note?.trim() || null, reviewer: viewer.userId, at: new Date().toISOString() });
       audit(viewer, "error_review_tagged", "error_review_item", itemId, { review_id, cause, follow_up: followUp });

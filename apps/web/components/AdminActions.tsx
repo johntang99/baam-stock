@@ -36,7 +36,7 @@ export function ActionForm({
       body: JSON.stringify({ ...extra, note, reason: note }),
     });
     setBusy(false);
-    if (!r.ok) setErr(((await r.json()).error?.message as string) ?? "失败");
+    if (!r.ok) setErr(((await r.json()).error?.message as string) ?? "Failed");
     else setNote("");
     router.refresh();
   }
@@ -77,12 +77,12 @@ export function TrainForm({ datasets, recipes }: { datasets: string[]; recipes: 
       body: JSON.stringify({ dataset_version_id: ds, recipe }),
     });
     const j = await r.json();
-    setMsg(r.ok ? `已入队 ${j.job_id}${j.created ? "" : "（同一分钟内的相同请求）"}` : (j.error?.message ?? "失败"));
+    setMsg(r.ok ? `Queued ${j.job_id}${j.created ? "" : " (same request within the same minute)"}` : (j.error?.message ?? "Failed"));
   }
   return (
     <form onSubmit={go} className="filters" data-testid="train-form">
       <label>
-        数据集{" "}
+        Dataset{" "}
         <select value={ds} onChange={(e) => setDs(e.target.value)} data-testid="train-dataset">
           {datasets.map((d) => (
             <option key={d}>{d}</option>
@@ -90,7 +90,7 @@ export function TrainForm({ datasets, recipes }: { datasets: string[]; recipes: 
         </select>
       </label>
       <label>
-        配方{" "}
+        Recipe{" "}
         <select value={recipe} onChange={(e) => setRecipe(e.target.value)} data-testid="train-recipe">
           {recipes.map((r) => (
             <option key={r}>{r}</option>
@@ -98,7 +98,7 @@ export function TrainForm({ datasets, recipes }: { datasets: string[]; recipes: 
         </select>
       </label>
       <button type="submit" data-testid="train-submit">
-        手动训练（入队）
+        Train manually (enqueue)
       </button>
       {msg && (
         <span role="status" data-testid="train-msg">

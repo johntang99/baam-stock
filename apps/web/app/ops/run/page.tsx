@@ -14,7 +14,9 @@ export default async function RunOps({ searchParams }: { searchParams: SearchPar
   const [secs, runs] = await Promise.all([attempt(() => db.listSecurities()), attempt(() => db.runs(30))]);
   return (
     <main>
-      <h1>一键运行</h1>
+      <h1>
+        One-click run <span className="zh" lang="zh-CN">一键运行</span>
+      </h1>
       {!secs.ok ? (
         <Failed error={secs.error} retry="/ops/run" />
       ) : (
@@ -23,22 +25,22 @@ export default async function RunOps({ searchParams }: { searchParams: SearchPar
           canReplay={ROLE_RANK[viewer.role] >= ROLE_RANK.researcher}
         />
       )}
-      <h2>运行历史</h2>
+      <h2>Run history</h2>
       {!runs.ok ? (
         <Failed error={runs.error} retry="/ops/run" />
       ) : runs.data.length === 0 ? (
-        <Empty>还没有运行记录。</Empty>
+        <Empty>No runs yet.</Empty>
       ) : (
         <div className="table-wrap">
           <table data-testid="run-history">
             <thead>
               <tr>
-                <th>运行</th>
-                <th>证券</th>
-                <th>目标</th>
-                <th>模式</th>
+                <th>Run</th>
+                <th>Securities</th>
+                <th>Targets</th>
+                <th>Mode</th>
                 <th>as_of</th>
-                <th>状态</th>
+                <th>Status</th>
               </tr>
             </thead>
             <tbody>

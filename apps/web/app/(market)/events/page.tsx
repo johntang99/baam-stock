@@ -12,22 +12,24 @@ export default async function EventsPage({ searchParams }: { searchParams: Searc
   const r = await attempt(() => db.events({}));
   return (
     <main>
-      <h1>事件</h1>
+      <h1>
+        Events <span className="zh" lang="zh-CN">事件</span>
+      </h1>
       {!r.ok ? (
         <Failed error={r.error} retry="/events" />
       ) : r.data.length === 0 ? (
-        <Empty>监测来源范围内暂无事件。</Empty>
+        <Empty>No events from the monitored sources yet.</Empty>
       ) : (
         <div className="table-wrap">
           <table data-testid="events-table">
             <thead>
               <tr>
-                <th>事件</th>
-                <th>类别</th>
-                <th>进展</th>
-                <th>证据</th>
-                <th>相关证券</th>
-                <th>首次发现</th>
+                <th>Event</th>
+                <th>Category</th>
+                <th>Progress</th>
+                <th>Evidence</th>
+                <th>Related securities</th>
+                <th>First seen</th>
               </tr>
             </thead>
             <tbody>

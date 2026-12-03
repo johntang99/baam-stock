@@ -1,4 +1,4 @@
-// Training back office fixture (SYNTHETIC, 虚构): runs, datasets and a diff, model versions in every state, the
+// Training back office fixture (SYNTHETIC, fictional): runs, datasets and a diff, model versions in every state, the
 // DC §8.3 fictional evaluation (fails the gate) and a passing one, a live deployment and the review log. Actions
 // follow the same rules as the database functions of migration 0013 (roles, gate, shadow minimum, four eyes).
 import type {
@@ -180,16 +180,16 @@ export function buildAdmin(): AdminStore {
     evaluations: [ev(EVAL_FAIL, SHADOW_FAIL, false), ev(EVAL_PASS, SHADOW_READY, true), moveEval()],
     deployments: [
       { schema_version: SV, deployment_id: "dep_fx_0002", target_id: "regular_60m", scope: { securities: [], sectors: ["semis"] }, from_model_version_id: PREVIOUS,
-        to_model_version_id: LIVE, approved_by: "fixture-reviewer-2", approval_note: "gate-0.1 达标（synthetic）", effective_at: "2026-11-24T14:30:00.000Z", audience: "internal",
+        to_model_version_id: LIVE, approved_by: "fixture-reviewer-2", approval_note: "gate-0.1 passed (synthetic)", effective_at: "2026-11-24T14:30:00.000Z", audience: "internal",
         slices: null, state: "active", rollback_reason: null } as ModelDeployments,
       { schema_version: SV, deployment_id: "dep_fx_0001", target_id: "regular_60m", scope: { securities: [], sectors: ["semis"] }, from_model_version_id: null,
-        to_model_version_id: PREVIOUS, approved_by: "fixture-reviewer-2", approval_note: "首次上线（synthetic）", effective_at: "2026-11-10T14:30:00.000Z", audience: "internal",
+        to_model_version_id: PREVIOUS, approved_by: "fixture-reviewer-2", approval_note: "First go-live (synthetic)", effective_at: "2026-11-10T14:30:00.000Z", audience: "internal",
         slices: null, state: "superseded", rollback_reason: null } as ModelDeployments,
     ],
     events: [
       { schema_version: SV, review_event_id: "mre_fx_0003", model_version_id: SHADOW_READY, action: "enter_shadow", actor: "fixture-researcher", note: null, evaluation_id: null, deployment_id: null,
         from_status: "candidate", to_status: "shadow", at: "2026-11-27T15:00:00.000Z" } as ModelReviewEvents,
-      { schema_version: SV, review_event_id: "mre_fx_0002", model_version_id: LIVE, action: "approve", actor: "fixture-reviewer-2", note: "gate-0.1 达标（synthetic）", evaluation_id: null,
+      { schema_version: SV, review_event_id: "mre_fx_0002", model_version_id: LIVE, action: "approve", actor: "fixture-reviewer-2", note: "gate-0.1 passed (synthetic)", evaluation_id: null,
         deployment_id: "dep_fx_0002", from_status: "pending_approval", to_status: "live", at: "2026-11-24T14:30:00.000Z" } as ModelReviewEvents,
     ],
     shadowSessions: { [SHADOW_FAIL]: 9, [SHADOW_READY]: 22 },

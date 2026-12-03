@@ -32,13 +32,13 @@ export function buildOps(): OpsStore {
     ],
     alerts: [
       { alert_id: "alert_FIXTURE1", severity: "critical", kind: "source_down", ref: "src_sec_edgar", opened_at: "2026-12-01T15:18:10.000Z",
-        message: "src_sec_edgar 已中断 16 分钟（≥ 15 分钟）", acknowledged_by: null, resolved_at: null } as Alerts,
+        message: "src_sec_edgar down for 16 minutes (≥ 15 minutes)", acknowledged_by: null, resolved_at: null } as Alerts,
       { alert_id: "alert_FIXTURE2", severity: "warning", kind: "source_down", ref: "src_sec_edgar", opened_at: "2026-12-01T15:08:10.000Z",
-        message: "src_sec_edgar 已 5 分钟没有成功", acknowledged_by: null, resolved_at: null } as Alerts,
+        message: "src_sec_edgar has had no success for 5 minutes", acknowledged_by: null, resolved_at: null } as Alerts,
       { alert_id: "alert_FIXTURE3", severity: "warning", kind: "pipeline_failed", ref: "job_FIXTURE_C", opened_at: "2026-12-01T14:40:00.000Z",
         message: "job pipeline_step dead after 5 attempts (synthetic)", acknowledged_by: null, resolved_at: null } as Alerts,
       { alert_id: "alert_FIXTURE4", severity: "warning", kind: "quote_stale", ref: "src_fixture_synthetic", opened_at: "2026-12-01T14:00:00.000Z",
-        message: "行情 5 分钟没有新报价（已恢复）", acknowledged_by: "fixture-researcher", resolved_at: "2026-12-01T14:02:10.000Z" } as Alerts,
+        message: "No new quotes for 5 minutes (recovered)", acknowledged_by: "fixture-researcher", resolved_at: "2026-12-01T14:02:10.000Z" } as Alerts,
     ],
   };
 }

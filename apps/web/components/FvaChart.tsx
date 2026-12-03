@@ -46,12 +46,12 @@ export function FvaChart({ forecast, actual, minutes, title }: { forecast: FPoin
   return (
     <figure className="fva" style={{ margin: 0 }}>
       <div className="fva-legend" aria-hidden="true">
-        <span><i className="key key-forecast" />预测中位数（p10–p90 区间）</span>
-        <span><i className="key key-actual" />实际</span>
+        <span><i className="key key-forecast" />Forecast median (p10–p90 range)</span>
+        <span><i className="key key-actual" />Actual</span>
       </div>
       <div style={{ position: "relative" }}>
         <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-labelledby={tid} data-testid="fva-chart">
-          <title id={tid}>{`${title}：预测与实际相对收益（pp）随 t0 后分钟变化；数值见表格视图`}</title>
+          <title id={tid}>{`${title}: forecast vs actual relative return (pp) by minutes after t0; values in the table view`}</title>
           {ticks.map((v) => (
             <g key={v}>
               <line x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} className={v === 0 ? "axis-zero" : "grid"} />
@@ -59,7 +59,7 @@ export function FvaChart({ forecast, actual, minutes, title }: { forecast: FPoin
             </g>
           ))}
           {[0, minutes / 2, minutes].map((m) => (
-            <text key={m} x={x(m)} y={H - 8} textAnchor="middle" className="tick">{m} 分</text>
+            <text key={m} x={x(m)} y={H - 8} textAnchor="middle" className="tick">{m} min</text>
           ))}
           {bandPath && <path d={bandPath} className="band" />}
           {p50 && <path d={p50} className="s-forecast" />}
@@ -87,23 +87,23 @@ export function FvaChart({ forecast, actual, minutes, title }: { forecast: FPoin
         </svg>
         {at && hover != null && (
           <div className="fva-tip" style={{ left: `${(x(hover) / W) * 100}%` }} role="status">
-            <div className="muted">t0 + {hover} 分</div>
-            <div><b>{fmt(at.f?.p50)}</b> <span className="muted">预测中位数（{fmt(at.f?.p10)} ~ {fmt(at.f?.p90)}）</span></div>
-            <div><b>{fmt(at.a?.relative_pp)}</b> <span className="muted">实际</span></div>
+            <div className="muted">t0 + {hover} min</div>
+            <div><b>{fmt(at.f?.p50)}</b> <span className="muted">forecast median ({fmt(at.f?.p10)} ~ {fmt(at.f?.p90)})</span></div>
+            <div><b>{fmt(at.a?.relative_pp)}</b> <span className="muted">actual</span></div>
           </div>
         )}
       </div>
       <details data-testid="fva-table">
-        <summary>表格视图</summary>
+        <summary>Table view</summary>
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>t0 后（分）</th>
-                <th>预测 p10</th>
-                <th>预测 p50</th>
-                <th>预测 p90</th>
-                <th>实际</th>
+                <th>Minutes after t0</th>
+                <th>Forecast p10</th>
+                <th>Forecast p50</th>
+                <th>Forecast p90</th>
+                <th>Actual</th>
               </tr>
             </thead>
             <tbody>

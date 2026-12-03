@@ -9,15 +9,15 @@ import { pageContext, type SearchParams } from "@/lib/page";
 export const dynamic = "force-dynamic";
 
 const COND: Record<string, string> = {
-  excess_return_ci_lower_not_above_0: "扣成本后相对同行篮子的超额收益，95% 区间下界不大于 0",
-  turnover_too_high: "换手率过高",
-  capacity_exceeded: "容量不足（仓位超过日均成交额上限）",
+  excess_return_ci_lower_not_above_0: "Excess return vs peer basket after costs: 95% CI lower bound is not above 0",
+  turnover_too_high: "Turnover too high",
+  capacity_exceeded: "Insufficient capacity (position exceeds average daily dollar volume cap)",
 };
 const condText = (c: string) =>
   COND[c] ??
-  (c.startsWith("oos_sessions_lt_") ? `样本外交易日少于 ${c.split("_").pop()}` : c.startsWith("max_drawdown_gt_") ? "最大回撤超过上限" : c.startsWith("trades_lt_") ? "交易笔数不足" : c);
+  (c.startsWith("oos_sessions_lt_") ? `Fewer than ${c.split("_").pop()} out-of-sample trading days` : c.startsWith("max_drawdown_gt_") ? "Max drawdown above limit" : c.startsWith("trades_lt_") ? "Too few trades" : c);
 
-// 研发后台 · 买卖信号 (DP 6.09; roadmap-0.3 §2): versioned definitions, the latest walk-forward backtest with costs and its
+// Research admin · trade signals (DP 6.09; roadmap-0.3 §2): versioned definitions, the latest walk-forward backtest with costs and its
 // gate, the paper book and the latest signals. Read only — the lifecycle runs through `sr signals` and the database
 // functions (a researcher submits, a different reviewer approves). Nothing here sends an order; approval only allows
 // Phase 7 step 7a (reminders).
@@ -30,13 +30,13 @@ export default async function SignalsPage({ searchParams }: { searchParams: Sear
   const rows = r.data ?? [];
   return (
     <main>
-      <h1>买卖信号</h1>
+      <h1>Trade signals <span className="zh" lang="zh-CN">买卖信号</span></h1>
       <AdminNav current="/admin/signals" />
       <p className="banner warn" data-testid="signals-note">
-        研究系统内的信号与模拟盘：不发送任何订单。模拟盘默认关闭，由人打开；信号批准后只可用于第 7 阶段的"提醒"（7a），真实下单在独立的交易服务中，默认关闭。
+        Signals and paper trading inside the research system: no orders are ever sent. Paper trading is off by default and turned on by a person; an approved signal can only be used for Phase 7 "alerts" (7a). Real orders live in the separate trading service and are off by default.
       </p>
       {rows.length === 0 ? (
-        <Empty>还没有信号定义（sr signals define-example）。</Empty>
+        <Empty>No signal definitions yet (sr signals define-example).</Empty>
       ) : (
         rows.map(({ definition: d, backtest: b, backtestDaily, paperDaily, positions, recent }) => {
           const m = (b?.metrics ?? {}) as Record<string, unknown>;
@@ -52,34 +52,34 @@ export default async function SignalsPage({ searchParams }: { searchParams: Sear
                 </span>
               </h2>
               <p className="muted">
-                目标 {d.input_targets.join("、")} · 固定模型 {d.input_model_version_ids.join("、") || "—"} · 成本模型 {d.cost_model_version} · 门槛 {d.gate_config_version} · {etDateTime(d.created_at)}
-                {d.supersedes_definition_id && ` · 取代 ${d.supersedes_definition_id}`}
+                Targets {d.input_targets.join(", ")} · pinned models {d.input_model_version_ids.join(", ") || "—"} · cost model {d.cost_model_version} · gate {d.gate_config_version} · {etDateTime(d.created_at)}
+                {d.supersedes_definition_id && ` · supersedes ${d.supersedes_definition_id}`}
               </p>
               <dl className="kv" data-testid="sigdef-rules">
-                <dt>入场</dt>
+                <dt>Entry</dt>
                 <dd>
-                  {String(rules.entry.target)} 概率 ≥ {pct(rules.entry.min_prob)}，优势 ≥ {pct(rules.entry.min_edge)}
+                  {String(rules.entry.target)} probability ≥ {pct(rules.entry.min_prob)}, edge ≥ {pct(rules.entry.min_edge)}
                 </dd>
-                <dt>方向</dt>
+                <dt>Direction</dt>
                 <dd>
-                  {(rules.direction.sides as string[]).join(" / ")}，{rules.direction.hedge === "basket" ? "同时反向持有同行篮子（相对头寸）" : "不对冲"}
+                  {(rules.direction.sides as string[]).join(" / ")}, {rules.direction.hedge === "basket" ? "with an offsetting peer basket position (relative position)" : "no hedge"}
                 </dd>
-                <dt>仓位</dt>
-                <dd>单笔 ≤ {String(rules.sizing.max_weight_pct)}% 账户，按 σ̂ 反向缩放</dd>
-                <dt>止损 / 止盈 / 持有</dt>
+                <dt>Sizing</dt>
+                <dd>Per trade ≤ {String(rules.sizing.max_weight_pct)}% of account, scaled inversely by σ̂</dd>
+                <dt>Stop / take profit / hold</dt>
                 <dd>
-                  −{String(rules.exit.stop_sigma)}σ / +{String(rules.exit.take_sigma)}σ / 最长 {String(rules.exit.max_hold_sessions)} 个交易日
+                  −{String(rules.exit.stop_sigma)}σ / +{String(rules.exit.take_sigma)}σ / max {String(rules.exit.max_hold_sessions)} trading days
                 </dd>
               </dl>
-              <h3>回测（样本外，按时间滚动前推，含成本）</h3>
+              <h3>Backtest (out of sample, walk-forward, after costs)</h3>
               {!b ? (
-                <Empty>还没有回测。</Empty>
+                <Empty>No backtest yet.</Empty>
               ) : (
                 <>
                   <p data-testid="backtest-gate">
-                    <span className={`badge ${b.gate_result === "pass" ? "ok" : "bad"}`}>{b.gate_result === "pass" ? "达标" : "未达标"}</span> {b.backtest_run_id} · 样本外{" "}
-                    {String(m.oos_sessions)} 个交易日 · {String(m.n_trades)} 笔 · 命中 {pct(m.hit_rate)} · 日均净超额 {num(Number(m.mean_daily_return) * 1e4, 2)}bp（95% 区间{" "}
-                    {ci((m.mean_daily_return_ci95 as number[] | undefined)?.map((v) => v * 1e4), 2)}bp）· 最大回撤 {num(m.max_drawdown_pct, 2)}% · 平均成本 {num(m.mean_cost_pp, 2)}pp / 笔
+                    <span className={`badge ${b.gate_result === "pass" ? "ok" : "bad"}`}>{b.gate_result === "pass" ? "Pass" : "Fail"}</span> {b.backtest_run_id} · out of sample{" "}
+                    {String(m.oos_sessions)} trading days · {String(m.n_trades)} trades · hit rate {pct(m.hit_rate)} · mean daily net excess {num(Number(m.mean_daily_return) * 1e4, 2)}bp (95% CI{" "}
+                    {ci((m.mean_daily_return_ci95 as number[] | undefined)?.map((v) => v * 1e4), 2)}bp) · max drawdown {num(m.max_drawdown_pct, 2)}% · mean cost {num(m.mean_cost_pp, 2)}pp / trade
                   </p>
                   {b.failed_conditions.length > 0 && (
                     <ul data-testid="backtest-failed">
@@ -88,42 +88,42 @@ export default async function SignalsPage({ searchParams }: { searchParams: Sear
                       ))}
                     </ul>
                   )}
-                  <EquityChart title="回测净值（最近样本外区间）" rows={backtestDaily} testId="equity-backtest" />
+                  <EquityChart title="Backtest equity (latest out-of-sample period)" rows={backtestDaily} testId="equity-backtest" />
                 </>
               )}
-              <h3>模拟盘</h3>
+              <h3>Paper trading</h3>
               <p data-testid="paper-clock">
-                已运行 {paperDaily.length} / {need} 个交易日
+                Running {paperDaily.length} / {need} trading days
                 {dev && (
                   <span className={`badge ${dev.ok ? "ok" : "bad"}`} data-testid="paper-deviation">
                     {" "}
-                    {dev.ok ? "与回测无显著偏离" : "与回测偏离"}
+                    {dev.ok ? "No significant deviation from backtest" : "Deviates from backtest"}
                   </span>
                 )}
               </p>
-              <EquityChart title="模拟盘净值" rows={paperDaily} testId="equity-paper" />
-              <h3>持仓</h3>
+              <EquityChart title="Paper trading equity" rows={paperDaily} testId="equity-paper" />
+              <h3>Positions</h3>
               <div className="table-wrap">
                 <table data-testid="positions">
                   <thead>
                     <tr>
-                      <th>证券</th>
-                      <th>方向</th>
-                      <th>权重</th>
-                      <th>入场</th>
-                      <th>状态</th>
-                      <th>退出</th>
-                      <th>净相对收益</th>
+                      <th>Security</th>
+                      <th>Direction</th>
+                      <th>Weight</th>
+                      <th>Entry</th>
+                      <th>Status</th>
+                      <th>Exit</th>
+                      <th>Net relative return</th>
                     </tr>
                   </thead>
                   <tbody>
                     {positions.map((p) => (
                       <tr key={p.paper_position_id}>
                         <td>{p.security_id}</td>
-                        <td>{p.direction === "long" ? "做多" : "做空"}（相对篮子）</td>
+                        <td>{p.direction === "long" ? "Long" : "Short"} (vs basket)</td>
                         <td>{Number(p.weight).toFixed(2)}%</td>
                         <td>{p.entry_session}</td>
-                        <td>{p.status === "open" ? "持有中" : "已平仓"}</td>
+                        <td>{p.status === "open" ? "Open" : "Closed"}</td>
                         <td>{p.exit_session ? `${p.exit_session} · ${p.exit_reason}` : "—"}</td>
                         <td>{p.net_ret_pp == null ? "—" : `${Number(p.net_ret_pp).toFixed(2)}pp`}</td>
                       </tr>
@@ -131,13 +131,13 @@ export default async function SignalsPage({ searchParams }: { searchParams: Sear
                   </tbody>
                 </table>
               </div>
-              <h3>最近信号</h3>
+              <h3>Recent signals</h3>
               <ul data-testid="recent-signals">
                 {recent.map((s) => (
                   <li key={s.signal_id} data-testid={`signal-${s.security_id}`}>
-                    {s.session_date} · {s.security_id} · {s.action === "enter" ? `入场 ${s.direction === "long" ? "做多" : "做空"} ${Number(s.size_pct).toFixed(2)}%` : "不入场"}
-                    {s.action !== "enter" && ((s.reasons as { blocked?: string[] }).blocked?.length ? `（${(s.reasons as { blocked: string[] }).blocked.join("、")}）` : "（优势不足）")} ·
-                    预测 {s.prediction_ids.join("、")}
+                    {s.session_date} · {s.security_id} · {s.action === "enter" ? `Enter ${s.direction === "long" ? "long" : "short"} ${Number(s.size_pct).toFixed(2)}%` : "No entry"}
+                    {s.action !== "enter" && ((s.reasons as { blocked?: string[] }).blocked?.length ? ` (${(s.reasons as { blocked: string[] }).blocked.join(", ")})` : " (edge too small)")} ·
+                    forecasts {s.prediction_ids.join(", ")}
                   </li>
                 ))}
               </ul>

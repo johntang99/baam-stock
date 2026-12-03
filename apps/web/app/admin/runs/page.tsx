@@ -10,7 +10,7 @@ import { pageContext, type SearchParams } from "@/lib/page";
 
 export const dynamic = "force-dynamic";
 
-// 训练任务列表 + 手动触发 (DC §6 GET/POST /api/admin/training-runs)
+// Training runs list + manual trigger (DC §6 GET/POST /api/admin/training-runs)
 export default async function Runs({ searchParams }: { searchParams: SearchParams }) {
   const { db, viewer } = await pageContext(searchParams);
   const no = denied(viewer, "/admin/runs");
@@ -18,7 +18,7 @@ export default async function Runs({ searchParams }: { searchParams: SearchParam
   const r = await attempt(async () => ({ runs: await db.trainingRuns(100), ds: await db.datasets() }));
   return (
     <main>
-      <h1>训练任务</h1>
+      <h1>Training runs <span className="zh" lang="zh-CN">训练任务</span></h1>
       <AdminNav current="/admin/runs" />
       {!r.ok ? (
         <Failed error={r.error} retry="/admin/runs" />
@@ -26,19 +26,19 @@ export default async function Runs({ searchParams }: { searchParams: SearchParam
         <>
           <TrainForm datasets={r.data.ds.map((d) => d.dataset_version_id)} recipes={RECIPES} />
           {r.data.runs.length === 0 ? (
-            <Empty>还没有训练任务。</Empty>
+            <Empty>No training runs yet.</Empty>
           ) : (
             <div className="table-wrap">
               <table data-testid="runs-table">
                 <thead>
                   <tr>
-                    <th>任务</th>
-                    <th>数据集</th>
-                    <th>触发</th>
-                    <th>状态</th>
-                    <th>阶段</th>
-                    <th>开始</th>
-                    <th>错误</th>
+                    <th>Run</th>
+                    <th>Dataset</th>
+                    <th>Trigger</th>
+                    <th>Status</th>
+                    <th>Stage</th>
+                    <th>Started</th>
+                    <th>Error</th>
                   </tr>
                 </thead>
                 <tbody>

@@ -5,7 +5,7 @@ import { pageContext, type SearchParams } from "@/lib/page";
 
 export const dynamic = "force-dynamic";
 
-const STATUS: Record<string, [string, string]> = { healthy: ["正常", "ok"], degraded: ["降级", "warn"], down: ["中断", "bad"] };
+const STATUS: Record<string, [string, string]> = { healthy: ["Healthy", "ok"], degraded: ["Degraded", "warn"], down: ["Down", "bad"] };
 
 // Data-source health (DP 2.12; DC data_source_health; GET /api/ops/sources).
 export default async function Sources({ searchParams }: { searchParams: SearchParams }) {
@@ -14,24 +14,26 @@ export default async function Sources({ searchParams }: { searchParams: SearchPa
   const r = await attempt(() => db.sourceHealth());
   return (
     <main>
-      <h1>数据源健康</h1>
-      <p className="muted">每分钟检查一次。5 分钟没有成功 → 中断与 warning 告警；15 分钟 → critical；恢复后告警自动关闭（AC-36）。</p>
+      <h1>
+        Data source health <span className="zh" lang="zh-CN">数据源健康</span>
+      </h1>
+      <p className="muted">Checked every minute. No success for 5 minutes → down with a warning alert; 15 minutes → critical; alerts close automatically on recovery (AC-36).</p>
       {!r.ok ? (
         <Failed error={r.error} retry="/ops/sources" />
       ) : r.data.length === 0 ? (
-        <Empty>还没有健康检查记录（实时进程运行后每分钟写入）。</Empty>
+        <Empty>No health checks yet (written every minute once the live process runs).</Empty>
       ) : (
         <div className="table-wrap">
           <table data-testid="sources-table">
             <thead>
               <tr>
-                <th>来源</th>
-                <th>状态</th>
-                <th>最近成功</th>
-                <th>p50 / p95 延迟</th>
-                <th>1 小时失败率</th>
-                <th>授权 / 验证</th>
-                <th>备注</th>
+                <th>Source</th>
+                <th>Status</th>
+                <th>Last success</th>
+                <th>p50 / p95 latency</th>
+                <th>1-hour error rate</th>
+                <th>License / verification</th>
+                <th>Note</th>
               </tr>
             </thead>
             <tbody>

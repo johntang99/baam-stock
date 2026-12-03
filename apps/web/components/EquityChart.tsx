@@ -7,7 +7,7 @@ const H = 160;
 const P = { l: 44, r: 64, t: 12, b: 22 };
 
 export function EquityChart({ title, rows, testId }: { title: string; rows: SignalPerformance[]; testId: string }) {
-  if (rows.length === 0) return <p className="muted">{title}：还没有数据。</p>;
+  if (rows.length === 0) return <p className="muted">{title}: no data yet.</p>;
   const eq = rows.map((r) => Number(r.equity));
   const lo = Math.min(1, ...eq);
   const hi = Math.max(1, ...eq);
@@ -20,9 +20,9 @@ export function EquityChart({ title, rows, testId }: { title: string; rows: Sign
   return (
     <figure style={{ margin: 0 }} data-testid={testId}>
       <figcaption style={{ fontSize: "0.85rem" }}>
-        <strong>{title}</strong> · {rows.length} 个交易日 · 累计 {pct(last)} · 最大回撤 {(maxDd * 100).toFixed(2)}%
+        <strong>{title}</strong> · {rows.length} trading days · cumulative {pct(last)} · max drawdown {(maxDd * 100).toFixed(2)}%
       </figcaption>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ maxWidth: W }} role="img" aria-label={`${title}：净值曲线，累计 ${pct(last)}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ maxWidth: W }} role="img" aria-label={`${title}: equity curve, cumulative ${pct(last)}`}>
         <line x1={P.l} x2={W - P.r} y1={y(1)} y2={y(1)} stroke="var(--line)" strokeDasharray="4 3" />
         <text x={P.l - 6} y={y(1) + 3} fontSize="10" textAnchor="end" fill="var(--muted)">
           1.00
@@ -36,7 +36,7 @@ export function EquityChart({ title, rows, testId }: { title: string; rows: Sign
         <polyline fill="none" stroke="#257de0" strokeWidth={2} points={eq.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />
         {rows.map((r, i) => (
           <circle key={r.session_date} cx={x(i)} cy={y(eq[i])} r={6} fill="transparent" data-testid={`${testId}-pt`}>
-            <title>{`${r.session_date} · 净值 ${eq[i].toFixed(4)} · 当日 ${(Number(r.daily_net_return) * 1e4).toFixed(1)}bp · 持仓 ${r.n_open}`}</title>
+            <title>{`${r.session_date} · equity ${eq[i].toFixed(4)} · day ${(Number(r.daily_net_return) * 1e4).toFixed(1)}bp · open ${r.n_open}`}</title>
           </circle>
         ))}
         <circle cx={x(eq.length - 1)} cy={y(last)} r={4} fill="#257de0" stroke="var(--bg)" strokeWidth={2} />
@@ -45,16 +45,16 @@ export function EquityChart({ title, rows, testId }: { title: string; rows: Sign
         </text>
       </svg>
       <details data-testid={`${testId}-table`}>
-        <summary>表格</summary>
+        <summary>Table</summary>
         <div className="table-wrap" style={{ maxHeight: "16rem", overflow: "auto" }}>
           <table>
             <thead>
               <tr>
-                <th>交易日</th>
-                <th>当日净收益</th>
-                <th>净值</th>
-                <th>回撤</th>
-                <th>持仓</th>
+                <th>Trading day</th>
+                <th>Daily net return</th>
+                <th>Equity</th>
+                <th>Drawdown</th>
+                <th>Open positions</th>
               </tr>
             </thead>
             <tbody>

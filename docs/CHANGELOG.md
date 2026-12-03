@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## Web UI in English — 2026-12-02
+- All web pages, components, label maps, fixture (synthetic) text and e2e expectations are now English (user request).
+  Navigation items and page titles keep the Chinese name as a small secondary label (`.zh`); `<html lang="en">`.
+- Field names, enums, data-testids and routes are unchanged. Text written by the Python services or typed by people is
+  shown as stored, so some Chinese remains in Supabase mode (explanations, settlement reasons, alert messages).
+- e2e `fva.spec.ts` hover test scrolls the chart into view first (longer English text moved it below the fold).
+
 ## Dividends and VIX (free sources) — 2026-12-02
 - Cash dividends from Alpaca's free corporate actions (`sr/marketdata/providers/alpaca.py`: `dividends()`,
   `apply_dividends()`): on Alpaca's own bars and, as a new bar version, on the stored history (OQ-89). The daily

@@ -5,7 +5,7 @@ test("sources page shows status, last success and errors", async ({ page }) => {
   await page.goto("/ops/sources");
   await expect(page.getByTestId("source-src_sec_edgar")).toHaveAttribute("data-status", "down");
   await expect(page.getByTestId("source-src_sec_edgar")).toContainText("source unreachable");
-  await expect(page.getByTestId("source-src_federal_register")).toContainText("降级");
+  await expect(page.getByTestId("source-src_federal_register")).toContainText("Degraded");
   await page.screenshot({ path: "test-results/screens/ops-sources.png", fullPage: true });
 });
 
@@ -38,7 +38,7 @@ test("viewer cannot open the ops pages", async ({ page, context, baseURL }) => {
   await context.addCookies([{ name: "fixture_role", value: "viewer", url: baseURL! }]);
   for (const p of ["/ops/sources", "/ops/jobs"]) {
     await page.goto(p);
-    await expect(page.getByTestId("state-error")).toContainText("没有权限");
+    await expect(page.getByTestId("state-error")).toContainText("No access");
   }
   expect((await page.request.post("/api/ops/alerts/alert_FIXTURE2/ack")).status()).toBe(403);
 });

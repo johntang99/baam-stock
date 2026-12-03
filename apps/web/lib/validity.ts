@@ -28,14 +28,14 @@ export function displayStates(preds: Predictions[], at: number): Map<string, Val
   return out;
 }
 
-/** The snapshot's explanation is past its valid_until (D-41: "已过期"). */
+/** The snapshot's explanation is past its valid_until (D-41: "Expired"). */
 export function snapshotExpired(sn: Pick<SecurityStateSnapshots, "valid_until"> | null, at: number): boolean {
   return !!sn && at > ms(sn.valid_until);
 }
 
 export const DISPLAY_STATE_LABEL: Record<DisplayState, string> = {
-  current: "当前",
-  superseded: "已被新版替代",
-  expired: "已过期，待结算",
-  settled: "已结算",
+  current: "Current",
+  superseded: "Superseded by a newer version",
+  expired: "Expired, awaiting settlement",
+  settled: "Settled",
 };

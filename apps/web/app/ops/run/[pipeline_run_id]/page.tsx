@@ -26,12 +26,12 @@ export default async function RunPage({
   return (
     <main>
       <p>
-        <Link href="/ops/run">← 运行历史</Link>
+        <Link href="/ops/run">← Run history</Link>
       </p>
       <h1>
-        运行 <small className="muted">{pipeline_run_id}</small>
+        Run <span className="zh" lang="zh-CN">运行</span> <small className="muted">{pipeline_run_id}</small>
       </h1>
-      <p className="muted">证券 {r.data.run.security_ids.join(", ")} · 目标 {r.data.run.target_ids.join(", ")}</p>
+      <p className="muted">Securities {r.data.run.security_ids.join(", ")} · targets {r.data.run.target_ids.join(", ")}</p>
       <RunProgress initial={r.data} realtime={!isFixture() && url && key ? { url, key } : null} />
     </main>
   );

@@ -9,7 +9,7 @@ import { first, pageContext, type SearchParams } from "@/lib/page";
 
 export const dynamic = "force-dynamic";
 
-// 验证列表 (GET /api/admin/evaluations?candidate=)
+// Evaluations list (GET /api/admin/evaluations?candidate=)
 export default async function Evaluations({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
   const { db, viewer } = await pageContext(Promise.resolve(sp));
@@ -18,24 +18,24 @@ export default async function Evaluations({ searchParams }: { searchParams: Sear
   const r = await attempt(() => db.evaluations(first(sp.candidate)));
   return (
     <main>
-      <h1>验证总览</h1>
+      <h1>Validation overview <span className="zh" lang="zh-CN">验证总览</span></h1>
       <AdminNav current="/admin/evaluations" />
       {!r.ok ? (
         <Failed error={r.error} retry="/admin/evaluations" />
       ) : r.data.length === 0 ? (
-        <Empty>还没有评估。</Empty>
+        <Empty>No evaluations yet.</Empty>
       ) : (
         <div className="table-wrap">
           <table data-testid="evaluations-table">
             <thead>
               <tr>
-                <th>评估</th>
-                <th>候选</th>
-                <th>对照</th>
-                <th>样本</th>
-                <th>共同样本</th>
-                <th>门槛</th>
-                <th>时间</th>
+                <th>Evaluation</th>
+                <th>Candidate</th>
+                <th>Comparator</th>
+                <th>Samples</th>
+                <th>Common samples</th>
+                <th>Gate</th>
+                <th>Time</th>
               </tr>
             </thead>
             <tbody>

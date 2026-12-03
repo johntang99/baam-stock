@@ -2,10 +2,10 @@ import Link from "next/link";
 
 import { DataError } from "@/lib/data/types";
 
-export function Loading({ what = "数据" }: { what?: string }) {
+export function Loading({ what = "data" }: { what?: string }) {
   return (
     <div className="state loading" role="status" aria-live="polite" data-testid="state-loading">
-      <span className="spinner" aria-hidden /> 正在加载{what}…
+      <span className="spinner" aria-hidden /> Loading {what}…
     </div>
   );
 }
@@ -24,17 +24,17 @@ export function Failed({ error, retry }: { error: unknown; retry: string }) {
   const forbidden = error instanceof DataError && error.kind === "forbidden";
   return (
     <div className="state failed" role="alert" data-testid={timeout ? "state-timeout" : "state-error"}>
-      <strong>{timeout ? "加载超时" : forbidden ? "没有权限" : "加载失败"}</strong>
+      <strong>{timeout ? "Timed out" : forbidden ? "No access" : "Failed to load"}</strong>
       <p>
         {timeout
-          ? "数据服务在规定时间内没有响应。已发布的数据不受影响。"
+          ? "The data service did not respond in time. Published data is not affected."
           : forbidden
-            ? "当前账号的角色不能查看这部分内容。"
-            : "读取数据时出错，请稍后重试；问题持续时查看运营页的告警。"}
+            ? "Your account role cannot view this content."
+            : "Something went wrong reading the data. Try again later; if it keeps happening, check the Jobs & alerts page."}
       </p>
       {!forbidden && (
         <Link href={retry} className="button">
-          重试
+          Retry
         </Link>
       )}
     </div>

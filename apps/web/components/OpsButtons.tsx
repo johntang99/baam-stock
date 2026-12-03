@@ -8,7 +8,7 @@ export function PostButton({ url, label, testId, danger }: { url: string; label:
   const [err, setErr] = useState<string | null>(null);
   async function go() {
     const r = await fetch(url, { method: "POST" });
-    if (!r.ok) setErr(((await r.json()).error?.message as string) ?? "失败");
+    if (!r.ok) setErr(((await r.json()).error?.message as string) ?? "Failed");
     router.refresh();
   }
   return (

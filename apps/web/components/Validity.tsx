@@ -6,8 +6,8 @@ import { DISPLAY_STATE_LABEL, type Validity } from "@/lib/validity";
 // DP 2.22 (AC-49 P2): snapshot expiry and prediction display state (superseded / expired / settled).
 export function ExpiredBadge({ validUntil }: { validUntil: string }) {
   return (
-    <span className="badge warn" data-testid="snapshot-expired" title={`有效至 ${etTime(validUntil)}`}>
-      已过期 · 有效至 {etTime(validUntil)}
+    <span className="badge warn" data-testid="snapshot-expired" title={`Valid until ${etTime(validUntil)}`}>
+      Expired · valid until {etTime(validUntil)}
     </span>
   );
 }
@@ -26,7 +26,7 @@ export function DisplayState({ v }: { v: Validity | undefined | null }) {
         <>
           {" "}
           <Link href={`/predictions/${v.superseded_by}`} data-testid="superseded-link">
-            查看新版 →
+            View new version →
           </Link>
         </>
       )}

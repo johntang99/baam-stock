@@ -1,4 +1,4 @@
-// User submissions and supplement runs in the fixture source (DP 2.27-2.29; AC-59-AC-61). SYNTHETIC / 虚构: the
+// User submissions and supplement runs in the fixture source (DP 2.27-2.29; AC-59-AC-61). SYNTHETIC / fictional: the
 // verification outcome follows the same rules as sr.submissions.verify, decided from the URL / text instead of a
 // real fetch (no network). Verification "takes" two fixture steps so the page's progress can be seen.
 import type { CollectionItems, EventAnalysisVersions, Predictions, UserSubmissions } from "contracts";
@@ -15,7 +15,7 @@ export interface SubRecord {
 // SYNTHETIC pages the fixture "fetches" (anything else is judged from its URL)
 const PAGES: Record<string, { title: string; text: string }> = {
   "https://www.reuters.com/technology/synthetic-nvda-orders": {
-    title: "Hyperscaler orders lift NVIDIA（虚构）",
+    title: "Hyperscaler orders lift NVIDIA (fictional)",
     text: "A hyperscaler customer placed new orders; bookings and demand rose while foundry capacity and wafer supply remain tight.",
   },
 };
@@ -134,7 +134,7 @@ export function createSubmission(
     submission_id: id,
     submitted_by: viewer.userId,
     category: sub.final_categories[0] as CollectionItems["category"],
-    title: o.status === "rejected_restricted" ? "［受限材料：合规复核中，内容不显示］" : o.title,
+    title: o.status === "rejected_restricted" ? "[Restricted material: under compliance review, content hidden]" : o.title,
     mentions: [],
     disposition: DISPOSITION[o.status],
     linked_evidence_ids: [],
@@ -163,11 +163,11 @@ export function viewSubmission(r: SubRecord, nowMs: number, stepMs: number): Use
 export const terminalAt = (r: SubRecord, nowMs: number, stepMs: number): boolean => isTerminal(viewSubmission(r, nowMs, stepMs).status);
 
 const USER_STEP: Record<string, [string, string, string | null]> = {
-  verified_primary: ["evidence_fact", "用户补充（原始来源已核实）：{}", "medium"],
-  media_level: ["evidence_fact", "用户补充（仅媒体来源，不能单独构成已观察事实）：{}", "low"],
-  duplicate: ["gap", "用户补充与已有条目重复：{}", null],
-  unverified: ["gap", "用户提供，未证实：{}（不进入模型输入）", null],
-  fetch_failed: ["gap", "用户提供的链接无法打开，未证实：{}（不进入模型输入）", null],
+  verified_primary: ["evidence_fact", "User supplement (original source verified): {}", "medium"],
+  media_level: ["evidence_fact", "User supplement (media source only; cannot on its own count as an observed fact): {}", "low"],
+  duplicate: ["gap", "User supplement duplicates an existing item: {}", null],
+  unverified: ["gap", "User-provided, unverified: {} (not a model input)", null],
+  fetch_failed: ["gap", "User-provided link could not be opened, unverified: {} (not a model input)", null],
 };
 
 /** The supplement's analysis version: the original's trace + the user steps before the conclusion (sr.events.explain). */
@@ -180,13 +180,13 @@ export function afterAnalysis(before: EventAnalysisVersions, subs: UserSubmissio
       step: trace.length + 1,
       kind,
       inputs: { item_ids: [s.item_id], quote_ids: [], evidence_ids: [], analysis_ids: [] },
-      rule: kind === "evidence_fact" ? "用户补充：核验通过才可作为证据" : "未证实的用户信息只列入缺口",
+      rule: kind === "evidence_fact" ? "User supplement: usable as evidence only after passing verification" : "Unverified user information is listed only as a gap",
       conclusion: text.replace("{}", titles[s.submission_id] ?? s.submission_id),
       confidence,
     });
   }
   if (!subs.some((s) => s.status === "verified_primary" || s.status === "media_level"))
-    trace.push({ step: trace.length + 1, kind: "gap", inputs: { item_ids: subs.map((s) => s.item_id) }, rule: null, conclusion: "用户补充均未证实，结论不因此改变", confidence: null });
+    trace.push({ step: trace.length + 1, kind: "gap", inputs: { item_ids: subs.map((s) => s.item_id) }, rule: null, conclusion: "None of the user supplements is verified; the conclusion does not change", confidence: null });
   if (last) trace.push({ ...last, step: trace.length + 1 });
   return {
     ...before,

@@ -35,10 +35,10 @@ export function RunPanel({ securities, canReplay }: { securities: { security_id:
         }),
       });
       const b = await r.json();
-      if (!r.ok) throw new Error(b.error?.message ?? "提交失败");
+      if (!r.ok) throw new Error(b.error?.message ?? "Submit failed");
       router.push(`/ops/run/${b.pipeline_run_id}`);
     } catch (x) {
-      setErr(x instanceof Error ? x.message : "提交失败");
+      setErr(x instanceof Error ? x.message : "Submit failed");
       setBusy(false);
     }
   }
@@ -46,7 +46,7 @@ export function RunPanel({ securities, canReplay }: { securities: { security_id:
   return (
     <form onSubmit={submit} className="panel" data-testid="run-panel">
       <fieldset>
-        <legend>证券</legend>
+        <legend>Securities</legend>
         {securities.map((s) => (
           <label key={s.security_id}>
             <input type="checkbox" checked={secs.includes(s.security_id)} onChange={() => setSecs(toggle(secs, s.security_id))} />{" "}
@@ -55,7 +55,7 @@ export function RunPanel({ securities, canReplay }: { securities: { security_id:
         ))}
       </fieldset>
       <fieldset>
-        <legend>目标</legend>
+        <legend>Targets</legend>
         {RUN_TARGETS.map((t) => (
           <label key={t}>
             <input type="checkbox" checked={tgts.includes(t)} onChange={() => setTgts(toggle(tgts, t))} /> {TARGET_LABEL[t]}
@@ -63,34 +63,34 @@ export function RunPanel({ securities, canReplay }: { securities: { security_id:
         ))}
       </fieldset>
       <fieldset>
-        <legend>模式</legend>
+        <legend>Mode</legend>
         <label>
-          <input type="radio" name="mode" checked={mode === "live"} onChange={() => setMode("live")} /> 实时（live）
+          <input type="radio" name="mode" checked={mode === "live"} onChange={() => setMode("live")} /> Live (live)
         </label>
-        <label title={canReplay ? "" : "需要研究员角色"}>
-          <input type="radio" name="mode" disabled={!canReplay} checked={mode === "replay"} onChange={() => setMode("replay")} /> 回放（replay）
+        <label title={canReplay ? "" : "Requires the researcher role"}>
+          <input type="radio" name="mode" disabled={!canReplay} checked={mode === "replay"} onChange={() => setMode("replay")} /> Replay (replay)
         </label>
-        <label title={canReplay ? "" : "需要研究员角色"}>
-          <input type="radio" name="mode" disabled={!canReplay} checked={mode === "dry_run"} onChange={() => setMode("dry_run")} /> 试运行（dry_run，不写预测）
+        <label title={canReplay ? "" : "Requires the researcher role"}>
+          <input type="radio" name="mode" disabled={!canReplay} checked={mode === "dry_run"} onChange={() => setMode("dry_run")} /> Dry run (dry_run, writes no predictions)
         </label>
         {mode !== "live" && (
           <label>
-            as_of（本地时间）<input type="datetime-local" value={asOf} onChange={(e) => setAsOf(e.target.value)} required />
+            as_of (local time) <input type="datetime-local" value={asOf} onChange={(e) => setAsOf(e.target.value)} required />
           </label>
         )}
-        <label title={canReplay ? "" : "需要研究员角色"}>
+        <label title={canReplay ? "" : "Requires the researcher role"}>
           <input
             type="checkbox"
             disabled={!canReplay}
             checked={reuse === "force_recompute"}
             onChange={(e) => setReuse(e.target.checked ? "force_recompute" : "reuse_if_unchanged")}
           />{" "}
-          强制重算（force_recompute，产生单独的按需预测）
+          Force recompute (force_recompute, makes a separate on-demand prediction)
         </label>
       </fieldset>
       {err && <p className="error" role="alert">{err}</p>}
       <button type="submit" disabled={busy || secs.length === 0 || tgts.length === 0} data-testid="run-submit">
-        {busy ? "提交中…" : "运行"}
+        {busy ? "Submitting…" : "Run"}
       </button>
     </form>
   );

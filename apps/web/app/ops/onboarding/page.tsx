@@ -17,23 +17,25 @@ export default async function Onboarding({ searchParams }: { searchParams: Searc
   const r = await attempt(() => db.onboardings());
   return (
     <main>
-      <h1>新公司接入</h1>
+      <h1>
+        New company onboarding <span className="zh" lang="zh-CN">新公司接入</span>
+      </h1>
       <NewOnboarding />
-      <h2>接入记录</h2>
+      <h2>Onboarding requests</h2>
       {!r.ok ? (
         <Failed error={r.error} retry="/ops/onboarding" />
       ) : r.data.length === 0 ? (
-        <Empty>还没有接入记录。</Empty>
+        <Empty>No onboarding requests yet.</Empty>
       ) : (
         <div className="table-wrap">
           <table data-testid="onboarding-table">
             <thead>
               <tr>
-                <th>代码</th>
-                <th>目标层级</th>
-                <th>阶段</th>
-                <th>进度</th>
-                <th>状态</th>
+                <th>Ticker</th>
+                <th>Target tier</th>
+                <th>Stage</th>
+                <th>Progress</th>
+                <th>Status</th>
               </tr>
             </thead>
             <tbody>
@@ -47,7 +49,7 @@ export default async function Onboarding({ searchParams }: { searchParams: Searc
                     <td>{o.target_tier}</td>
                     <td>{STAGE_LABEL[o.stage] ?? o.stage}</td>
                     <td>{i >= 0 ? `${i + 1}/8` : "—"}</td>
-                    <td>{o.blocked_reason ? <span className="badge bad">受阻：{o.blocked_reason}</span> : <span className="badge">进行中</span>}</td>
+                    <td>{o.blocked_reason ? <span className="badge bad">Blocked: {o.blocked_reason}</span> : <span className="badge">In progress</span>}</td>
                   </tr>
                 );
               })}

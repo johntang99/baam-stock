@@ -5,8 +5,8 @@ import type { CollectionItems } from "contracts";
 
 export const PAGE_SIZE = 50;
 
-// Same text as services/py/sr/evidence/collection_log.py RESTRICTED_PLACEHOLDER
-export const RESTRICTED_PLACEHOLDER = "［受限材料：合规复核中，内容不显示］";
+// Same meaning as services/py/sr/evidence/collection_log.py RESTRICTED_PLACEHOLDER (that one is still Chinese)
+export const RESTRICTED_PLACEHOLDER = "[Restricted material: under compliance review, content hidden]";
 
 export interface CollectionQuery {
   channel?: string;
@@ -103,17 +103,17 @@ export const CHANNELS = [
 ] as const;
 
 export const CHANNEL_LABEL: Record<string, string> = {
-  filing: "SEC 文件",
+  filing: "SEC filings",
   insider_filing: "Form 4",
-  company_ir: "公司 IR",
-  news_wire: "新闻快讯",
-  policy: "政策",
-  court: "法院",
-  macro: "宏观",
-  expectation: "预期",
-  peer_company: "同行公司",
-  market_data: "行情",
-  user_submission: "用户补充",
+  company_ir: "Company IR",
+  news_wire: "Newswire",
+  policy: "Policy",
+  court: "Courts",
+  macro: "Macro",
+  expectation: "Expectations",
+  peer_company: "Peer companies",
+  market_data: "Market data",
+  user_submission: "User supplement",
 };
 
 export const CATEGORIES = [
@@ -134,50 +134,50 @@ export const CATEGORIES = [
 ] as const;
 
 export const CATEGORY_LABEL: Record<string, string> = {
-  earnings_guidance: "财报指引",
-  policy_export: "出口政策",
-  customer_demand: "客户需求",
-  supply_chain: "供应链",
-  m_and_a: "并购",
-  litigation: "诉讼",
-  management: "管理层",
-  product: "产品",
-  capital_return: "资本回报",
-  macro: "宏观",
-  analyst_rating: "分析师评级",
-  insider_trade: "内部人交易",
-  market_data: "行情",
-  other: "其他",
+  earnings_guidance: "Earnings & guidance",
+  policy_export: "Export policy",
+  customer_demand: "Customer demand",
+  supply_chain: "Supply chain",
+  m_and_a: "M&A",
+  litigation: "Litigation",
+  management: "Management",
+  product: "Product",
+  capital_return: "Capital return",
+  macro: "Macro",
+  analyst_rating: "Analyst ratings",
+  insider_trade: "Insider trades",
+  market_data: "Market data",
+  other: "Other",
 };
 
 export const DISPOSITION_LABEL: Record<string, string> = {
-  kept: "保留",
-  duplicate: "重复",
-  excluded_irrelevant: "排除：不相关",
-  excluded_after_asof: "排除：晚于分析时点",
-  excluded_restricted: "排除：受限",
-  pending_review: "待核",
-  fetch_failed: "抓取失败",
+  kept: "Kept",
+  duplicate: "Duplicate",
+  excluded_irrelevant: "Excluded: irrelevant",
+  excluded_after_asof: "Excluded: after analysis time",
+  excluded_restricted: "Excluded: restricted",
+  pending_review: "Pending review",
+  fetch_failed: "Fetch failed",
 };
 
 // The step-bar / filter buckets, with the counts key each one reads (DC collection_runs.counts)
 export const BUCKETS: { key: string; filter: string; label: string }[] = [
-  { key: "kept", filter: "kept", label: "保留" },
-  { key: "duplicate", filter: "duplicate", label: "去重" },
-  { key: "excluded", filter: "excluded", label: "排除" },
-  { key: "pending_review", filter: "pending_review", label: "待核" },
-  { key: "failed", filter: "fetch_failed", label: "失败" },
+  { key: "kept", filter: "kept", label: "Kept" },
+  { key: "duplicate", filter: "duplicate", label: "Deduplicated" },
+  { key: "excluded", filter: "excluded", label: "Excluded" },
+  { key: "pending_review", filter: "pending_review", label: "Pending review" },
+  { key: "failed", filter: "fetch_failed", label: "Failed" },
 ];
 
 export const TRACE_KIND_LABEL: Record<string, string> = {
-  market_fact: "行情事实",
-  timing_check: "时间对齐",
-  evidence_fact: "证据",
-  attribution: "归因",
-  counter_check: "反向证据",
-  analogue: "历史类比",
-  gap: "缺口",
-  conclusion: "结论",
+  market_fact: "Market fact",
+  timing_check: "Timing check",
+  evidence_fact: "Evidence",
+  attribution: "Attribution",
+  counter_check: "Counter-evidence",
+  analogue: "Historical analogue",
+  gap: "Gap",
+  conclusion: "Conclusion",
 };
 
 /** collection_runs.counts aggregated from the items (same shape as sr.evidence.collection_log.counts_from_items). */

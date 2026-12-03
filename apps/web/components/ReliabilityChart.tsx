@@ -1,4 +1,4 @@
-// Reliability diagram (DP 3.04 / MP §2.2 验证总览): per class, binned forecast probability (x) vs observed frequency (y),
+// Reliability diagram (DP 3.04 / MP §2.2 validation overview): per class, binned forecast probability (x) vs observed frequency (y),
 // candidate and comparator, with the diagonal as perfect calibration. Point titles give the numbers; the table below
 // carries the same data (identity is never colour alone: legend + markers of different shape).
 interface Pt {
@@ -14,12 +14,12 @@ const H = 220;
 const P = 28;
 const x = (v: number) => P + v * (W - 2 * P);
 const y = (v: number) => H - P - v * (H - 2 * P);
-const CLS: Record<string, string> = { outperform: "跑赢", flat: "持平", underperform: "跑输" };
+const CLS: Record<string, string> = { outperform: "Outperform", flat: "Flat", underperform: "Underperform" };
 
 function Panel({ cls, cand, comp }: { cls: string; cand: Pt[]; comp: Pt[] }) {
   return (
     <figure style={{ margin: 0 }} data-testid={`reliability-${cls}`}>
-      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`${CLS[cls] ?? cls} 校准曲线`}>
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`${CLS[cls] ?? cls} calibration curve`}>
         <line className="grid" x1={x(0)} y1={y(0)} x2={x(1)} y2={y(1)} stroke="var(--line)" strokeDasharray="4 3" />
         <line x1={x(0)} y1={y(0)} x2={x(1)} y2={y(0)} stroke="var(--muted)" />
         <line x1={x(0)} y1={y(0)} x2={x(0)} y2={y(1)} stroke="var(--muted)" />
@@ -42,18 +42,18 @@ function Panel({ cls, cand, comp }: { cls: string; cand: Pt[]; comp: Pt[] }) {
             {pts.map((p) =>
               who === "candidate" ? (
                 <circle key={p.bin} cx={x(p.forecast)} cy={y(p.observed)} r={4} fill={color} stroke="#fff" strokeWidth={2}>
-                  <title>{`候选 · 预测 ${p.forecast} · 实际 ${p.observed} · n=${p.n}`}</title>
+                  <title>{`Candidate · forecast ${p.forecast} · actual ${p.observed} · n=${p.n}`}</title>
                 </circle>
               ) : (
                 <rect key={p.bin} x={x(p.forecast) - 4} y={y(p.observed) - 4} width={8} height={8} fill={color} stroke="#fff" strokeWidth={2}>
-                  <title>{`对照 · 预测 ${p.forecast} · 实际 ${p.observed} · n=${p.n}`}</title>
+                  <title>{`Comparator · forecast ${p.forecast} · actual ${p.observed} · n=${p.n}`}</title>
                 </rect>
               ),
             )}
           </g>
         ))}
       </svg>
-      <figcaption className="muted">{CLS[cls] ?? cls}：横轴预测概率，纵轴实际频率；虚线为完美校准</figcaption>
+      <figcaption className="muted">{CLS[cls] ?? cls}: x = forecast probability, y = observed frequency; dashed line = perfect calibration</figcaption>
     </figure>
   );
 }
@@ -63,7 +63,7 @@ export function ReliabilityChart({ candidate, comparator }: { candidate: Curve; 
   return (
     <div data-testid="reliability">
       <p className="fva-legend">
-        <span style={{ color: "#257de0" }}>● 候选</span> <span style={{ color: "#f47230" }}>■ 对照</span>
+        <span style={{ color: "#257de0" }}>● Candidate</span> <span style={{ color: "#f47230" }}>■ Comparator</span>
       </p>
       <div className="row" style={{ flexWrap: "wrap", gap: "1rem" }}>
         {classes.map((c) => (
@@ -71,23 +71,23 @@ export function ReliabilityChart({ candidate, comparator }: { candidate: Curve; 
         ))}
       </div>
       <details>
-        <summary>表格视图</summary>
+        <summary>Table view</summary>
         <div className="table-wrap">
           <table data-testid="reliability-table">
             <thead>
               <tr>
-                <th>类别</th>
-                <th>模型</th>
-                <th>预测</th>
-                <th>实际</th>
+                <th>Class</th>
+                <th>Model</th>
+                <th>Forecast</th>
+                <th>Actual</th>
                 <th>n</th>
               </tr>
             </thead>
             <tbody>
               {classes.flatMap((c) =>
                 ([
-                  ["候选", candidate[c] ?? []],
-                  ["对照", comparator[c] ?? []],
+                  ["Candidate", candidate[c] ?? []],
+                  ["Comparator", comparator[c] ?? []],
                 ] as const).flatMap(([who, pts]) =>
                   pts.map((p) => (
                     <tr key={`${c}-${who}-${p.bin}`}>

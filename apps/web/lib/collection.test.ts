@@ -57,5 +57,5 @@ test("restricted items are a placeholder only and never match a search", () => {
     assert.equal(x.snippet, null);
     assert.deepEqual(x.mentions, []);
   }
-  assert.ok(page(items, { q: "受限" }).items.every((x) => x.disposition !== "excluded_restricted"));
+  assert.ok(page(items, { q: "Restricted" }).items.every((x) => x.disposition !== "excluded_restricted"));
 });

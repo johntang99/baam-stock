@@ -21,7 +21,7 @@ function href(ticker: string, f: CollectionQuery, extra: Record<string, string |
   return `/stock/${ticker}/collection${s ? `?${s}` : ""}`;
 }
 
-// ① 信息采集 (DP 2.26; D-45; AC-58): what this run retrieved — channel x category matrix from collection_runs.counts,
+// ① Collection (DP 2.26; D-45; AC-58): what this run retrieved — channel x category matrix from collection_runs.counts,
 // filters, and the full item list (kept, duplicate, excluded, pending, failed) with reasons and the four times.
 export default async function Collection({ params, searchParams }: { params: Promise<{ ticker: string }>; searchParams: SearchParams }) {
   const { ticker } = await params;
@@ -41,7 +41,9 @@ export default async function Collection({ params, searchParams }: { params: Pro
   const head = (
     <>
       <h1>
-        {s.ticker} <small className="muted">① 信息采集</small>
+        {s.ticker} <small className="muted">
+          ① Collection <span className="zh" lang="zh-CN">信息采集</span>
+        </small>
       </h1>
       <StepBar ticker={s.ticker} active="collection" d={d} />
       <SubmissionPanel securityId={s.security_id} ticker={s.ticker} initial={subs} />
@@ -51,7 +53,7 @@ export default async function Collection({ params, searchParams }: { params: Pro
     return (
       <main>
         {head}
-        <Empty>采集条目只对研究员及以上角色开放。</Empty>
+        <Empty>Collection items are visible to researchers and above only.</Empty>
       </main>
     );
   const cr = await attempt(() => db.collection(s.security_id, { ...f, cursor: first(sp.cursor), focus }));
@@ -67,7 +69,7 @@ export default async function Collection({ params, searchParams }: { params: Pro
     return (
       <main>
         {head}
-        <Empty>这家公司还没有采集记录。</Empty>
+        <Empty>No collection record for this company yet.</Empty>
       </main>
     );
   const counts = v.run.counts as Record<string, number>;
@@ -83,15 +85,15 @@ export default async function Collection({ params, searchParams }: { params: Pro
       {head}
       <section className="card">
         <dl className="kv">
-          <dt>采集运行</dt>
+          <dt>Collection run</dt>
           <dd>
             <code>{v.run.collection_run_id}</code>
           </dd>
-          <dt>检索区间</dt>
+          <dt>Search window</dt>
           <dd>
-            {etDateTime(v.run.window_from)} → {etDateTime(v.run.window_to)}（按可用时间）
+            {etDateTime(v.run.window_from)} → {etDateTime(v.run.window_to)} (by available time)
           </dd>
-          <dt>来源</dt>
+          <dt>Sources</dt>
           <dd>
             {v.run.sources_polled.map((p) => (
               <span key={`${p.source_id}-${p.channel}`} className={`badge ${p.status === "ok" ? "" : "warn"}`} style={{ marginRight: 4 }}>
@@ -103,10 +105,10 @@ export default async function Collection({ params, searchParams }: { params: Pro
         </dl>
       </section>
 
-      <h2>处置</h2>
+      <h2>Disposition</h2>
       <p className="filters" data-testid="buckets">
         <Link href={href(s.ticker, {})} className="badge" data-testid="bucket-all">
-          全部 {counts.fetched ?? 0}
+          All {counts.fetched ?? 0}
         </Link>
         {BUCKETS.map((b) => (
           <Link key={b.key} href={href(s.ticker, { disposition: b.filter })} className="badge" data-testid={`bucket-${b.key}`}>
@@ -115,19 +117,19 @@ export default async function Collection({ params, searchParams }: { params: Pro
         ))}
       </p>
 
-      <h2>渠道 × 类别</h2>
+      <h2>Channel × category</h2>
       <div className="table-wrap">
         <table className="matrix" data-testid="matrix">
           <thead>
             <tr>
-              <th scope="col">渠道 \ 类别</th>
+              <th scope="col">Channel \ category</th>
               {cats.map((c) => (
                 <th key={c} scope="col" className="num">
                   {label(CATEGORY_LABEL, c)}
                 </th>
               ))}
               <th scope="col" className="num">
-                合计
+                Total
               </th>
             </tr>
           </thead>
@@ -140,7 +142,7 @@ export default async function Collection({ params, searchParams }: { params: Pro
                   return (
                     <td key={c} className="num">
                       {n ? (
-                        <Link href={href(s.ticker, { channel: ch, category: c })} data-testid={`cell-${ch}-${c}`} aria-label={`${label(CHANNEL_LABEL, ch)} · ${label(CATEGORY_LABEL, c)}：${n} 条`}>
+                        <Link href={href(s.ticker, { channel: ch, category: c })} data-testid={`cell-${ch}-${c}`} aria-label={`${label(CHANNEL_LABEL, ch)} · ${label(CATEGORY_LABEL, c)}: ${n} items`}>
                           {n}
                         </Link>
                       ) : (
@@ -157,7 +159,7 @@ export default async function Collection({ params, searchParams }: { params: Pro
               </tr>
             ))}
             <tr>
-              <th scope="row">合计</th>
+              <th scope="row">Total</th>
               {cats.map((c) => (
                 <td key={c} className="num">
                   <Link href={href(s.ticker, { category: c })} data-testid={`col-total-${c}`}>
@@ -171,12 +173,12 @@ export default async function Collection({ params, searchParams }: { params: Pro
         </table>
       </div>
 
-      <h2>条目</h2>
+      <h2>Items</h2>
       <form className="filters" method="get" action={`/stock/${s.ticker}/collection`} data-testid="filters">
         <label>
-          渠道
+          Channel
           <select name="channel" defaultValue={shownFilters.channel ?? ""}>
-            <option value="">全部</option>
+            <option value="">All</option>
             {CHANNELS.map((c) => (
               <option key={c} value={c}>
                 {label(CHANNEL_LABEL, c)}
@@ -185,9 +187,9 @@ export default async function Collection({ params, searchParams }: { params: Pro
           </select>
         </label>
         <label>
-          类别
+          Category
           <select name="category" defaultValue={shownFilters.category ?? ""}>
-            <option value="">全部</option>
+            <option value="">All</option>
             {CATEGORIES.map((c) => (
               <option key={c} value={c}>
                 {label(CATEGORY_LABEL, c)}
@@ -196,10 +198,10 @@ export default async function Collection({ params, searchParams }: { params: Pro
           </select>
         </label>
         <label>
-          处置
+          Disposition
           <select name="disposition" defaultValue={shownFilters.disposition ?? ""}>
-            <option value="">全部</option>
-            <option value="excluded">排除（全部）</option>
+            <option value="">All</option>
+            <option value="excluded">Excluded (all)</option>
             {Object.entries(DISPOSITION_LABEL).map(([k, l]) => (
               <option key={k} value={k}>
                 {l}
@@ -208,20 +210,20 @@ export default async function Collection({ params, searchParams }: { params: Pro
           </select>
         </label>
         <label>
-          搜索标题
+          Search titles
           <input type="search" name="q" defaultValue={shownFilters.q ?? ""} />
         </label>
-        <button type="submit">筛选</button>
-        <Link href={href(s.ticker, {})}>清除</Link>
+        <button type="submit">Filter</button>
+        <Link href={href(s.ticker, {})}>Clear</Link>
       </form>
-      {focus && !v.focus_found && <p className="error">引用的条目 {focus} 不在本次采集中。</p>}
+      {focus && !v.focus_found && <p className="error">The cited item {focus} is not in this collection run.</p>}
       <p>
-        共 <strong data-testid="item-total">{v.total}</strong> 条
-        {v.total > 0 ? `，第 ${v.offset + 1}–${v.offset + v.items.length} 条` : ""}
-        {focus && v.focus_found ? "（已定位到引用的条目，筛选已清除）" : ""}
+        <strong data-testid="item-total">{v.total}</strong> items
+        {v.total > 0 ? `, showing ${v.offset + 1}–${v.offset + v.items.length}` : ""}
+        {focus && v.focus_found ? " (jumped to the cited item; filters cleared)" : ""}
       </p>
       {v.items.length === 0 ? (
-        <Empty>没有符合筛选条件的条目。</Empty>
+        <Empty>No items match these filters.</Empty>
       ) : (
         <ul className="items" data-testid="items">
           {v.items.map((i) => {
@@ -244,18 +246,18 @@ export default async function Collection({ params, searchParams }: { params: Pro
                 {!restricted && i.snippet && <div className="muted">{i.snippet}</div>}
                 {(i.exclusion_reason || i.duplicate_of) && (
                   <div className="muted">
-                    {i.exclusion_reason ? `原因：${i.exclusion_reason}` : ""}
+                    {i.exclusion_reason ? `Reason: ${i.exclusion_reason}` : ""}
                     {i.duplicate_of && (
                       <>
-                        重复于 <Link href={href(s.ticker, {}, { item: i.duplicate_of }) + `#item-${i.duplicate_of}`}>{i.duplicate_of}</Link>
+                        Duplicate of <Link href={href(s.ticker, {}, { item: i.duplicate_of }) + `#item-${i.duplicate_of}`}>{i.duplicate_of}</Link>
                       </>
                     )}
                   </div>
                 )}
                 {!restricted && (
                   <div className="times">
-                    发生 {etSeconds(i.occurred_at)} · 来源发布 {etSeconds(i.source_published_at)} · 收到 {etSeconds(i.received_at)} · 可用 {etSeconds(i.available_at)}
-                    {i.linked_evidence_ids.length > 0 ? ` · 证据 ${i.linked_evidence_ids.join(", ")}` : ""}
+                    Occurred {etSeconds(i.occurred_at)} · Source published {etSeconds(i.source_published_at)} · Received {etSeconds(i.received_at)} · Available {etSeconds(i.available_at)}
+                    {i.linked_evidence_ids.length > 0 ? ` · Evidence ${i.linked_evidence_ids.join(", ")}` : ""}
                   </div>
                 )}
               </li>
@@ -263,20 +265,20 @@ export default async function Collection({ params, searchParams }: { params: Pro
           })}
         </ul>
       )}
-      <nav className="pager" aria-label="分页">
+      <nav className="pager" aria-label="Pagination">
         {v.prev_cursor !== null ? (
           <Link href={href(s.ticker, shownFilters, { cursor: v.prev_cursor })} data-testid="page-prev">
-            ← 上一页
+            ← Previous
           </Link>
         ) : (
-          <span className="muted">← 上一页</span>
+          <span className="muted">← Previous</span>
         )}
         {v.next_cursor !== null ? (
           <Link href={href(s.ticker, shownFilters, { cursor: v.next_cursor })} data-testid="page-next">
-            下一页 →
+            Next →
           </Link>
         ) : (
-          <span className="muted">下一页 →</span>
+          <span className="muted">Next →</span>
         )}
       </nav>
     </main>

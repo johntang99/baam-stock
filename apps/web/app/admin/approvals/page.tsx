@@ -11,9 +11,9 @@ import { pageContext, type SearchParams } from "@/lib/page";
 
 export const dynamic = "force-dynamic";
 
-const ACTION_LABEL: Record<string, string> = { enter_shadow: "进入影子", submit: "提交审批", approve: "批准上线", reject: "拒绝", rollback: "回滚", retire: "退役" };
+const ACTION_LABEL: Record<string, string> = { enter_shadow: "Enter shadow", submit: "Submit for approval", approve: "Approve for live", reject: "Reject", rollback: "Roll back", retire: "Retire" };
 
-// 审批与回滚 (DP 3.06; MP §2.2): researchers submit a model in shadow with a passing evaluation; a reviewer (not the
+// Approvals & rollback (DP 3.06; MP §2.2): researchers submit a model in shadow with a passing evaluation; a reviewer (not the
 // submitter) approves with a note, which deploys it; a reviewer rolls an active deployment back with a reason.
 // Nothing here is automatic.
 export default async function Approvals({ searchParams }: { searchParams: SearchParams }) {
@@ -26,47 +26,47 @@ export default async function Approvals({ searchParams }: { searchParams: Search
   const { pending, submittable, deployments, events } = r.data;
   return (
     <main>
-      <h1>审批与回滚</h1>
+      <h1>Approvals &amp; rollback <span className="zh" lang="zh-CN">审批与回滚</span></h1>
       <AdminNav current="/admin/approvals" />
-      <h2>待审批</h2>
+      <h2>Pending approval</h2>
       {pending.length === 0 ? (
-        <Empty>没有待审批的模型。</Empty>
+        <Empty>No models pending approval.</Empty>
       ) : (
         <ul data-testid="pending">
           {pending.map((p) => (
             <li key={p.model.model_version_id} data-testid={`pending-${p.model.model_version_id}`}>
-              <strong>{p.model.model_version_id}</strong> · 提交人 {p.submitted?.actor ?? "—"} · {etDateTime(p.submitted?.at ?? null)} · 评估{" "}
-              {p.evaluation ? <Link href={`/admin/evaluations/${p.evaluation.evaluation_id}`}>{label(GATE_LABEL, p.evaluation.gate_result)}</Link> : "—"} · 生效范围{" "}
+              <strong>{p.model.model_version_id}</strong> · submitted by {p.submitted?.actor ?? "—"} · {etDateTime(p.submitted?.at ?? null)} · evaluation{" "}
+              {p.evaluation ? <Link href={`/admin/evaluations/${p.evaluation.evaluation_id}`}>{label(GATE_LABEL, p.evaluation.gate_result)}</Link> : "—"} · scope{" "}
               {JSON.stringify(p.model.scope ?? {})}
               {reviewer ? (
                 <>
                   <br />
-                  <ActionForm url={`/api/admin/models/${p.model.model_version_id}/approve`} label="批准上线" testId={`approve-${p.model.model_version_id}`} noteLabel="审批意见（必填）" needNote />
-                  <ActionForm url={`/api/admin/models/${p.model.model_version_id}/reject`} label="拒绝" testId={`reject-${p.model.model_version_id}`} noteLabel="原因（必填）" needNote danger />
+                  <ActionForm url={`/api/admin/models/${p.model.model_version_id}/approve`} label="Approve for live" testId={`approve-${p.model.model_version_id}`} noteLabel="Approval note (required)" needNote />
+                  <ActionForm url={`/api/admin/models/${p.model.model_version_id}/reject`} label="Reject" testId={`reject-${p.model.model_version_id}`} noteLabel="Reason (required)" needNote danger />
                 </>
               ) : (
-                <span className="muted"> · 需要审核人（reviewer）批准</span>
+                <span className="muted"> · needs reviewer approval</span>
               )}
             </li>
           ))}
         </ul>
       )}
-      <h2>可提交（影子测试中）</h2>
+      <h2>Ready to submit (in shadow test)</h2>
       {submittable.length === 0 ? (
-        <Empty>没有处于影子测试的模型。</Empty>
+        <Empty>No models in shadow test.</Empty>
       ) : (
         <ul data-testid="submittable">
           {submittable.map((s) => {
             const e = s.latest;
             return (
               <li key={s.model.model_version_id} data-testid={`submittable-${s.model.model_version_id}`}>
-                <strong>{s.model.model_version_id}</strong> · 影子 {s.sessions}/{s.needed} 个交易日 · 最近评估{" "}
+                <strong>{s.model.model_version_id}</strong> · shadow {s.sessions}/{s.needed} trading days · latest evaluation{" "}
                 {e ? <Link href={`/admin/evaluations/${e.evaluation_id}`}>{label(GATE_LABEL, e.gate_result)}</Link> : "—"}
-                {e && e.failed_conditions.length > 0 && <span className="muted"> （{e.failed_conditions.map(conditionText).join("；")}）</span>}
+                {e && e.failed_conditions.length > 0 && <span className="muted"> ({e.failed_conditions.map(conditionText).join("; ")})</span>}
                 {e && (
                   <>
                     <br />
-                    <ActionForm url={`/api/admin/models/${s.model.model_version_id}/submit`} label="提交审批" testId={`submit-${s.model.model_version_id}`} extra={{ evaluation_id: e.evaluation_id }} />
+                    <ActionForm url={`/api/admin/models/${s.model.model_version_id}/submit`} label="Submit for approval" testId={`submit-${s.model.model_version_id}`} extra={{ evaluation_id: e.evaluation_id }} />
                   </>
                 )}
               </li>
@@ -74,21 +74,21 @@ export default async function Approvals({ searchParams }: { searchParams: Search
           })}
         </ul>
       )}
-      <h2>部署</h2>
+      <h2>Deployments</h2>
       {deployments.length === 0 ? (
-        <Empty>还没有部署。</Empty>
+        <Empty>No deployments yet.</Empty>
       ) : (
         <div className="table-wrap">
           <table data-testid="deployments">
             <thead>
               <tr>
-                <th>部署</th>
-                <th>目标</th>
-                <th>从 → 到</th>
-                <th>可见层级</th>
-                <th>审批</th>
-                <th>生效</th>
-                <th>状态</th>
+                <th>Deployment</th>
+                <th>Target</th>
+                <th>From → to</th>
+                <th>Visibility tier</th>
+                <th>Approved by</th>
+                <th>Effective</th>
+                <th>Status</th>
                 <th />
               </tr>
             </thead>
@@ -113,7 +113,7 @@ export default async function Approvals({ searchParams }: { searchParams: Search
                   </td>
                   <td>
                     {reviewer && d.state === "active" && (
-                      <ActionForm url={`/api/admin/deployments/${d.deployment_id}/rollback`} label="回滚" testId={`rollback-${d.deployment_id}`} noteLabel="回滚原因（必填）" needNote danger />
+                      <ActionForm url={`/api/admin/deployments/${d.deployment_id}/rollback`} label="Roll back" testId={`rollback-${d.deployment_id}`} noteLabel="Rollback reason (required)" needNote danger />
                     )}
                   </td>
                 </tr>
@@ -122,7 +122,7 @@ export default async function Approvals({ searchParams }: { searchParams: Search
           </table>
         </div>
       )}
-      <h2>审批记录（不可修改）</h2>
+      <h2>Review log (immutable)</h2>
       <ul data-testid="review-log">
         {events.map((e) => (
           <li key={e.review_event_id}>
