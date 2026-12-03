@@ -6,7 +6,7 @@
   "$defs": {
     "schema_version": {
       "type": "string",
-      "const": "contract-1.4"
+      "const": "contract-1.5"
     },
     "timestamp": {
       "type": "string",
@@ -54,7 +54,10 @@
       "enum": [
         "pre_market",
         "regular",
-        "post_market"
+        "post_market",
+        "overnight",
+        "transition",
+        "break"
       ]
     },
     "trigger_type": {
@@ -155,7 +158,11 @@
         "model_not_validated",
         "manual_review",
         "low_edge",
-        "slot_missed"
+        "slot_missed",
+        "thin_liquidity",
+        "session_boundary",
+        "session_model_missing",
+        "regime_not_active"
       ]
     },
     "invalid_reason": {
@@ -166,7 +173,11 @@
         "halted",
         "benchmark_unavailable",
         "corporate_action",
-        "source_unverifiable"
+        "source_unverifiable",
+        "thin_liquidity",
+        "session_transition",
+        "overnight_halt",
+        "no_sip_dissemination"
       ]
     },
     "display_tier": {
@@ -410,6 +421,15 @@
         "quote_ids",
         "item_ids"
       ]
+    },
+    "venue_scope": {
+      "type": "string",
+      "enum": [
+        "sip_nms",
+        "ats_overnight",
+        "combined"
+      ],
+      "description": "contract-1.5 (D-50): sip_nms = consolidated tape (training and settlement); ats_overnight = ATS-only overnight data (experiments only); combined"
     }
   }
 }

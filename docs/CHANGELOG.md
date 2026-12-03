@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 23/5 trading sessions (plan-0.8, contract-1.5, migration 0021) — 2026-12-03
+- Source: `docs/SESSION_23x5_DESIGN_CN.md` (session-0.1), merged append-only into the current design (MP §13,
+  D-49～D-60, DC §3.12, DP「0.8 增量」, AC-86～AC-89; OQ-90) rather than overwriting MP / DC / DP.
+- Sessions: `sr/calendar/segments.py` + `config/session_23x5.yaml` — overnight 21:00–03:55, transition, pre, regular,
+  post, break 20:00–21:00, closed; trade date switches at 21:00 ET; `regime_effective_from` 2026-12-06 21:00 ET.
+- Contract-1.5 / migration 0021: `session_type` += overnight / transition / break; enum `venue_scope`;
+  `reference_quotes.trade_date` / `venue_scope` (default sip_nms) / `is_form_t` with backfill; `predictions.target_trade_date`
+  (next_regular_session, locked at publication); abstain / invalid / quality-flag values appended.
+- `scripts/archive_overnight.py` (no database): previous trade date's 1-minute bars (21:00→20:00 ET) and
+  extended-hours NBBO from Alpaca's free SIP history → `data/archive/overnight/<trade_date>/*.<session_tag>.parquet`
+  + manifest; timer `infra/systemd/baam-archive.*` (not installed).
+- Tests: `test_session_23x5.py`, `test_session_23x5_db.py`, `test_archive_overnight.py`; existing tests unchanged
+  except the decisions mirror now lists D-01～D-60.
+
 ## Theme and forecast detail page (prototype parity 1–2) — 2026-12-02
 - Theme: dark mode (follows the system; a top-bar switch stores light / dark per browser, applied before paint), colour
   tokens for every surface and badge, chart series tokens (prototype palette; dataviz validator passes light and dark,

@@ -17,8 +17,8 @@ class Common(RootModel[Any]):
     )
 
 
-class SchemaVersion(RootModel[Literal["contract-1.4"]]):
-    root: Literal["contract-1.4"]
+class SchemaVersion(RootModel[Literal["contract-1.5"]]):
+    root: Literal["contract-1.5"]
 
 
 class Timestamp(RootModel[AwareDatetime]):
@@ -56,6 +56,9 @@ class SessionType(StrEnum):
     pre_market = "pre_market"
     regular = "regular"
     post_market = "post_market"
+    overnight = "overnight"
+    transition = "transition"
+    break_ = "break"
 
 
 class TriggerType(StrEnum):
@@ -138,6 +141,10 @@ class AbstainReason(StrEnum):
     manual_review = "manual_review"
     low_edge = "low_edge"
     slot_missed = "slot_missed"
+    thin_liquidity = "thin_liquidity"
+    session_boundary = "session_boundary"
+    session_model_missing = "session_model_missing"
+    regime_not_active = "regime_not_active"
 
 
 class InvalidReason(StrEnum):
@@ -147,6 +154,10 @@ class InvalidReason(StrEnum):
     benchmark_unavailable = "benchmark_unavailable"
     corporate_action = "corporate_action"
     source_unverifiable = "source_unverifiable"
+    thin_liquidity = "thin_liquidity"
+    session_transition = "session_transition"
+    overnight_halt = "overnight_halt"
+    no_sip_dissemination = "no_sip_dissemination"
 
 
 class DisplayTier(StrEnum):
@@ -293,3 +304,9 @@ class Statement(BaseModel):
     quote_ids: list[str]
     item_ids: list[str]
     trace_step: int | None = None
+
+
+class VenueScope(StrEnum):
+    sip_nms = "sip_nms"
+    ats_overnight = "ats_overnight"
+    combined = "combined"

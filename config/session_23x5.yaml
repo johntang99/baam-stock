@@ -1,0 +1,28 @@
+# 23/5 session model (D-49, contract-1.5; docs/SESSION_23x5_DESIGN_CN.md §1). All wall-clock values are America/New_York.
+# Any change => bump session_model_version. Values marked to_verify are open questions (OQ-90), not facts.
+session_model_version: seg-0.1
+calendar_version_23x5: cal-0.2           # exchange_calendars gives the regular segment; the rest comes from sr.calendar.segments
+# The SIP starts carrying the overnight session at this instant (conditional on SIP readiness; fallback date for 24X is
+# 2027-01-24). Before it the regime is `legacy` (04:00-20:00 only, overnight was ATS-only). A delay = change this value only.
+regime_effective_from: "2026-12-06T21:00:00-05:00"   # status: to_verify until the first night is seen in the data
+trade_date_cutover_et: "21:00"           # a session belongs to the trade date on which it ends (SIP / Nasdaq rule)
+overnight_start_et: "21:00"              # previous calendar day
+overnight_end_et: "03:55"                # Nasdaq FAQ: overnight trading to 03:55, then a 5-minute switch
+pre_market_start_et: "04:00"
+post_market_end_et: "20:00"
+early_close_post_market_end_et: "17:00"  # to_verify: half-day post-market end (exchange notice per half day)
+default_venue_scope: sip_nms             # training and settlement use sip_nms only (D-50)
+session_tags: [overnight, transition, pre_market, regular, post_market, break, closed]
+
+# scripts/archive_overnight.py (D-58: archive every night from the first one; no database). Runs 08:00 ET for the
+# previous trade date (21:00 -> 20:00 ET). Basket constituents come from config/benchmarks.yaml semis_peer_v1.
+archive:
+  root: data/archive/overnight            # git-ignored (data/)
+  symbols: [NVDA, AMD, AVGO, MU, TSM, MRVL, SMH, QQQ, SPY]
+  include_basket: semis_peer_v1
+  provider: alpaca                        # alpaca | fixture (synthetic, tests only)
+  alpaca_feed: sip                        # consolidated tape -> venue_scope sip_nms
+  delay_min: 16                           # free plan: SIP data older than 15 minutes only; never read inside it
+  quote_segments: [overnight, transition, pre_market, post_market, break]   # NBBO archive; regular quotes are huge and
+                                          # come from the 1-second layer (Databento) when bought
+  max_quote_pages: 400                    # per symbol x segment (10,000 quotes a page); hitting it marks the file truncated

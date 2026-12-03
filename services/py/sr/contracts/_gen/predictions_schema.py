@@ -107,3 +107,7 @@ class Predictions(BaseModel):
     published_at: common_schema.Timestamp | None = None
     shadow_of_prediction_id: ShadowOfPredictionId | None = None
     audience_slice: str | None = None
+    target_trade_date: common_schema.Date | None = Field(
+        None,
+        description="contract-1.5 (D-51): next_regular_session only - the first trade date whose regular segment had not started at publication; locked at publication, null for other targets",
+    )

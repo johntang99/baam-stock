@@ -399,6 +399,17 @@
           "type": "null"
         }
       ]
+    },
+    "target_trade_date": {
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "contract-1.5 (D-51): next_regular_session only - the first trade date whose regular segment had not started at publication; locked at publication, null for other targets"
     }
   },
   "required": [

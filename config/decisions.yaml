@@ -2,7 +2,7 @@
 # The Markdown table is authoritative; keep both in sync when either changes.
 # params: only values explicitly stated in the decision text; {} when none.
 schema: decisions-0.1
-source: docs/BUILDING_MASTER_PLAN.md §9 (plan-0.7)
+source: docs/BUILDING_MASTER_PLAN.md §9 (plan-0.8)
 generated: '2026-11-26'
 status_values: [proposed, from_spec, to_verify, confirmed]
 decisions:
@@ -531,3 +531,100 @@ decisions:
   status_note: null
   lock_at: Phase 2
   params: {trigger_type: user_supplement, is_primary: false, rate_limit_per_user_security_min: 2, ref: §7.2}
+# ---- plan-0.8 / contract-1.5: 23/5 trading (docs/SESSION_23x5_DESIGN_CN.md session-0.1; MP §13; OQ-90) ----
+- id: D-49
+  topic: 时段模型与交易日
+  decision: 7 个 session_tag（overnight、transition、pre_market、regular、post_market、break、closed）；交易日在 21:00 ET 切换；regime_effective_from 可配置（默认 2026-12-06 21:00 ET，之前为 legacy）；cal-0.2（regular 段来自 exchange_calendars，其余由 sr.calendar.segments 生成）
+  source: 用户 2026-12-03、SESSION_23x5 §1
+  status: [proposed]
+  status_note: 已实现（contract-1.5，迁移 0021，config/session_23x5.yaml）；启动日与半日市盘后结束时间 to_verify（OQ-90）
+  lock_at: 23/5 第一周
+  params: {trade_date_cutover_et: '21:00', overnight: '21:00-03:55', transition: '03:55-04:00', pre_market_start_et: '04:00', post_market_end_et: '20:00', regime_effective_from: '2026-12-06T21:00:00-05:00'}
+- id: D-50
+  topic: 23/5 采集
+  decision: 全段采集；行情行带 session_tag / trade_date / venue_scope / is_form_t；训练与结算只用 sip_nms；ats_overnight 只作实验；qr-0.2 分段合格报价（延长时段放宽价差、年龄、同步与结算容差）
+  source: 用户 2026-12-03、SESSION_23x5 §2
+  status: [proposed]
+  status_note: 列与枚举已加（迁移 0021）；qr-0.2 数值待第一周数据标定，未实现
+  lock_at: 23/5 第一周
+  params: {venue_scope_default: sip_nms, train_settle_scope: sip_nms}
+- id: D-51
+  topic: 目标与结算
+  decision: 现有目标不变；next_regular_session 在发布时锁定 target_trade_date（发布时刻之后第一个尚未开始 regular 段的交易日）；新增 rolling_60m(_move)、to_next_open，正式定义 overnight_gap；窗口不跨段落边界；延长时段用 NBBO 中间价结算；benchmark_mode 三档
+  source: 用户 2026-12-03、SESSION_23x5 §3
+  status: [proposed]
+  status_note: target_trade_date 已实现（AC-88）；新目标待夜盘数据与模型，未建
+  lock_at: 夜盘模型编码时
+  params: {}
+- id: D-52
+  topic: 分时段模型
+  decision: model_versions.session_scope 强制匹配发布段落；sigma-0.2 按段落 × 分钟桶；分段阈值与校准；夜盘冷启动（前 20 个交易日只发基线区间 → 影子 → D-21 门槛）；regular 参数不得直接用于其他段落
+  source: SESSION_23x5 §4
+  status: [proposed]
+  status_note: 未实现
+  lock_at: 夜盘模型编码时
+  params: {overnight_min_sessions_for_sigma: 20}
+- id: D-53
+  topic: 时段事件权重
+  decision: event_session_weights（esw-0.1）先验只作特征与界面说明；价格发现比例指标；只经 MP §7.1 闭环更新
+  source: SESSION_23x5 §5
+  status: [proposed]
+  status_note: 未实现
+  lock_at: null
+  params: {}
+- id: D-54
+  topic: 流动性风险
+  decision: liquidity_snapshots_1m 三色状态与低量异动；red → 方向预测弃预测（thin_liquidity），只发区间；结算端点 red 单独分组
+  source: SESSION_23x5 §6
+  status: [proposed]
+  status_note: 枚举值已加（thin_liquidity）；表未建
+  lock_at: null
+  params: {}
+- id: D-55
+  topic: 时刻表 sched-0.2（23/5）
+  decision: regular 槽位不变；post / overnight / pre 每小时槽位各段单独主评分；内部每 5 分钟滚动 60 分钟曲线（不进主评分）。注：仓库已有 sched-0.2（16:30 中期槽位，contract-1.0），23/5 时刻表实现时用下一个版本号
+  source: SESSION_23x5 §3.3
+  status: [proposed]
+  status_note: 未实现（需实时行情）
+  lock_at: null
+  params: {}
+- id: D-56
+  topic: 跨市场联动
+  decision: 优先在美国夜盘交易的代理品种（TSM、ASML、EWJ、EWY、EWT、SMH）；本地市场只用延迟或收盘数据；期货暂不接
+  source: SESSION_23x5 §7
+  status: [proposed]
+  status_note: 未实现
+  lock_at: null
+  params: {}
+- id: D-57
+  topic: 对照与评分分组
+  decision: forecast_vs_actual / rollups 按段落、benchmark_mode、流动性分组；准确率按段落分开显示，夜盘 n < 30 只显示计数；价格发现分解视图
+  source: SESSION_23x5 §8
+  status: [proposed]
+  status_note: 未实现
+  lock_at: null
+  params: {overnight_min_n: 30}
+- id: D-58
+  topic: 数据成本与夜盘存档
+  decision: 从第一晚起存档夜盘与延长时段数据（scripts/archive_overnight.py，每天 08:00 ET，前一交易日 21:00→20:00，1 分钟 K 线 + 延长时段 NBBO，Parquet，按 session_tag 分文件）；12-07 夜实测 Alpaca SIP 夜盘覆盖，不行再议换源（付费须用户批准）
+  source: 用户 2026-12-03、SESSION_23x5 §10
+  status: [proposed]
+  status_note: 存档脚本已实现（Alpaca 免费 SIP，AC-89）；服务器计时器待用户同意安装
+  lock_at: 23/5 第一周
+  params: {archive_time_et: '08:00', delay_min: 16}
+- id: D-59
+  topic: 券商可交易窗口
+  decision: broker_access_windows（Fidelity 分阶段）仅显示；Phase 7 下单逻辑必须读此表，夜盘只允许限价单
+  source: SESSION_23x5 §9
+  status: [proposed, to_verify]
+  status_note: 未实现；Phase 7 真实下单仍默认关闭
+  lock_at: null
+  params: {overnight_order_type: limit_only}
+- id: D-60
+  topic: 启动风险与第一周标定
+  decision: 推迟只改 regime_effective_from；第一周（12-07～12-11）用实际数据重定 qr-0.2，产出 docs/overnight_week1_report.md；to_verify 清单（价格带参考时间、半日市盘后与夜盘、除权前停牌）
+  source: SESSION_23x5 §11
+  status: [proposed, to_verify]
+  status_note: null
+  lock_at: 23/5 第一周
+  params: {}

@@ -48,7 +48,7 @@ def examples() -> list[Path]:
 
 # ---------------- schemas & examples ----------------
 def test_schema_version_is_current() -> None:
-    assert SV == "contract-1.4"
+    assert SV == "contract-1.5"
     import sr
 
     assert sr.SCHEMA_VERSION == SV
@@ -229,7 +229,7 @@ def test_seed_files_up_to_date() -> None:
 def test_decisions_mirror_complete() -> None:
     d = yaml.safe_load((ROOT / "config/decisions.yaml").read_text())
     ids = [x["id"] for x in d["decisions"]]
-    assert ids == [f"D-{i:02d}" for i in range(1, 49)]
+    assert ids == [f"D-{i:02d}" for i in range(1, 61)]  # D-49..D-60: 23/5 (plan-0.8, contract-1.5)
     for x in d["decisions"]:
         assert set(x["status"]) <= {"proposed", "from_spec", "to_verify", "confirmed"}, x["id"]
     for i in range(5, 13):

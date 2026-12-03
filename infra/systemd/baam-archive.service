@@ -1,0 +1,15 @@
+# Archives the previous trade date's extended-hours market data (D-58, 23/5): 1-minute bars 21:00 -> 20:00 ET and NBBO
+# quotes outside the regular session, from Alpaca's free SIP history, to data/archive/overnight/<trade_date>/ (Parquet,
+# split by session_tag, manifest.json). No database. Idempotent: an archived trade date is skipped.
+[Unit]
+Description=baam-stock overnight / extended-hours archive (scripts/archive_overnight.py)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=baam
+WorkingDirectory=/home/baam/baam-stock
+EnvironmentFile=/home/baam/baam.env
+ExecStart=/home/baam/.local/bin/uv run --frozen python scripts/archive_overnight.py
+TimeoutStartSec=3600

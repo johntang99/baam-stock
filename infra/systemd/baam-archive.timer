@@ -1,0 +1,10 @@
+# 08:00 New York time, Monday to Saturday: archive the previous complete trade date (Saturday picks up Friday).
+[Unit]
+Description=Archive the previous trade date's extended-hours data each morning
+
+[Timer]
+OnCalendar=Mon..Sat 08:00 America/New_York
+Persistent=true
+
+[Install]
+WantedBy=timers.target

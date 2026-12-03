@@ -77,6 +77,18 @@ and finished 12-01's three data jobs on the first attempt. Step 5 (horizon.enabl
 Done 2026-12-02 (step 5, at the user's request): `horizon.enabled: true` committed and pulled on the server; the daily
 job list now adds the 16:30 horizon_publish and horizon_settle jobs (shadow forecasts only).
 
+### 23/5 (contract-1.5, migration 0021; MP §13) — needs the user's go
+
+1. Remote database: back up (`remote_pre_0021_*`), then apply 0021 in one transaction with its
+   `supabase_migrations.schema_migrations` row. It only adds enum values and columns and backfills `trade_date` /
+   `target_trade_date` from `trading_sessions`.
+2. Server: `git pull && uv sync --frozen`; install `baam-archive.service` + `baam-archive.timer` (08:00 ET Mon–Sat;
+   Alpaca keys from `baam.env`, already present); enable the timer. Output: `data/archive/overnight/<trade_date>/`
+   on the server's disk (about 25 MB a day before the overnight session; back it up with the Databento raw backup).
+3. First real overnight session: trade date 2026-12-07 (Sunday 12-06 21:00 ET); archived Tuesday 12-08 08:00 ET.
+   Check its manifest: `regime nms_23x5` and rows in `bars_1m.overnight.parquet`. A warning "no overnight bars"
+   means Alpaca's free SIP history does not carry the overnight session (D-58: then decide on a source; paid = approval).
+
 Update the code: `sudo -u baam git -C /home/baam/baam-stock pull && sudo -u baam uv sync --frozen`, then
 `systemctl restart baam-worker` if it is enabled.
 

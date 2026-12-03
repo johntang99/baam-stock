@@ -25,7 +25,7 @@ import { LIVE, SHADOW_READY } from "./fixture-admin.ts";
 import { DataError, ROLE_RANK } from "./types.ts";
 import type { Viewer } from "./types.ts";
 
-const SV = "contract-1.4" as const;
+const SV = "contract-1.5" as const;
 const AS_OF = "2026-12-09T23:00:00.000Z";
 export const RECAL = "mdl_fx_regular_60m_recal_v1";
 export const SLICE_OK = ["sec_nvda|midday|no_news", "sec_nvda|late|no_news"];
@@ -47,7 +47,7 @@ export interface BackOfficeStore {
 // Phase 6 board (SYNTHETIC, fictional): one example definition in paper trading, its passing walk-forward backtest and 25
 // paper sessions. Deterministic pseudo-random daily returns (no Math.random: stable screenshots).
 function signalBoard(): SignalBoardRow[] {
-  const SVd = "contract-1.4" as const;
+  const SVd = "contract-1.5" as const;
   const id = "sigdef_fx_close5d_example_v1";
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5);

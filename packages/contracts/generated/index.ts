@@ -1,5 +1,5 @@
 /* AUTO-GENERATED from packages/contracts/schemas by scripts/gen-ts.mjs. Do not edit. */
-export type SchemaVersion = "contract-1.4"
+export type SchemaVersion = "contract-1.5"
 
 export type Audience = ("internal" | "selected_v1" | "selected_v2" | "selected_v3")
 /**
@@ -840,7 +840,7 @@ source_id: string
 available_at: Timestamp
 }
 
-export type SessionType = ("pre_market" | "regular" | "post_market")
+export type SessionType = ("pre_market" | "regular" | "post_market" | "overnight" | "transition" | "break")
 
 /**
  * DC §3.3 (schema only in P0; table in Phase 1)
@@ -1138,7 +1138,7 @@ published_at?: (Timestamp | null)
 idempotency_key: string
 }
 
-export type InvalidReason = ("no_sync_start_quote" | "no_sync_end_quote" | "halted" | "benchmark_unavailable" | "corporate_action" | "source_unverifiable")
+export type InvalidReason = ("no_sync_start_quote" | "no_sync_end_quote" | "halted" | "benchmark_unavailable" | "corporate_action" | "source_unverifiable" | "thin_liquidity" | "session_transition" | "overnight_halt" | "no_sip_dissemination")
 
 /**
  * DC §3.7; UQ (prediction_id, settlement_version)
@@ -1213,7 +1213,7 @@ invalid_rules_version: string
 
 export type DisplayTier = ("validated_public" | "internal_shadow" | "scenario_only")
 
-export type AbstainReason = ("insufficient_data" | "stale_quote" | "halted" | "benchmark_unavailable" | "conflicting_facts" | "window_insufficient" | "market_closed" | "model_not_validated" | "manual_review" | "low_edge" | "slot_missed")
+export type AbstainReason = ("insufficient_data" | "stale_quote" | "halted" | "benchmark_unavailable" | "conflicting_facts" | "window_insufficient" | "market_closed" | "model_not_validated" | "manual_review" | "low_edge" | "slot_missed" | "thin_liquidity" | "session_boundary" | "session_model_missing" | "regime_not_active")
 
 export type SamplingRule = ("user_supplement" | "schedule_slot" | "scheduled_5m" | "event_first" | "market_move_first" | "on_demand" | "revision")
 /**
@@ -1283,6 +1283,10 @@ target_end_at?: (Timestamp | null)
 published_at?: (Timestamp | null)
 shadow_of_prediction_id?: (string | null)
 audience_slice?: (string | null)
+/**
+ * contract-1.5 (D-51): next_regular_session only - the first trade date whose regular segment had not started at publication; locked at publication, null for other targets
+ */
+target_trade_date?: (IsoDate | null)
 }
 /**
  * keys = class enum; sum = 1 ± 1e-6 (checked by validator, not expressible in JSON Schema)
@@ -1292,6 +1296,12 @@ export interface Probabilities {
 [k: string]: number
 }
 
+export type VenueScope = ("sip_nms" | "ats_overnight" | "combined")
+
+/**
+ * DC §3.3; UQ (security_id, quote_ts, price_type, vendor_source_id); contract-1.5 adds trade_date, venue_scope (default sip_nms), is_form_t (default false)
+ */
+
 export interface ReferenceQuotes {
 schema_version?: SchemaVersion
 quote_id: string
@@ -1299,13 +1309,22 @@ security_id: string
 quote_ts: Timestamp
 received_at: Timestamp
 session_type: SessionType
+/**
+ * contract-1.5: trade date (21:00 ET cutover, D-49); filled from the stored calendar when a writer leaves it empty
+ */
+trade_date?: (IsoDate | null)
+venue_scope: VenueScope
+/**
+ * contract-1.5: extended-hours (Form T) trade marker
+ */
+is_form_t: boolean
 bid?: (number | null)
 ask?: (number | null)
 mid?: (number | null)
 last?: (number | null)
 spread_bp?: (number | null)
 price_type: ("nbbo_mid" | "official_close" | "official_open" | "last_trade")
-quality_flags: ("stale" | "wide_spread" | "halted" | "luld_pause" | "crossed" | "delayed")[]
+quality_flags: ("stale" | "wide_spread" | "halted" | "luld_pause" | "crossed" | "delayed" | "thin_liquidity" | "outside_overnight_band" | "session_transition" | "ats_only" | "no_sip_dissemination")[]
 is_qualifying: boolean
 quote_rule_version: string
 vendor_source_id: string
@@ -1806,4 +1825,4 @@ received_at: Timestamp
 available_at: Timestamp
 }
 
-export const SCHEMA_VERSION = "contract-1.4" as const;
+export const SCHEMA_VERSION = "contract-1.5" as const;

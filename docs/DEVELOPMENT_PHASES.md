@@ -1,6 +1,6 @@
 # DEVELOPMENT PHASES · 美股短期研究与预测系统
 
-**版本** `phases-0.7` · 2026-11-26（0.7：用户补充信息与"继续分析"增量补充运行，AC-59～AC-61，WBS 约 242 人日；0.6：第 1 步采集与第 2 步推理可见，AC-56～AC-58；0.5：每日预测时刻表与预测—实际对照，AC-52～AC-55；0.4：补齐 PPT 蓝图审查的 19 项缺口，AC-37～AC-51） · 引用：`BUILDING_MASTER_PLAN.md`（plan-0.7，决策 D-xx）、`DATA_CONTRACT.md`（契约 `contract-0.7`）、`MODEL_IMPROVEMENT_MEMO.md`（§5 已并入）
+**版本** `phases-0.8` · 2026-12-03（0.8：美股 23/5 增量 S-01～S-04 与 AC-86～AC-89，见「0.8 增量」；0.7：用户补充信息与"继续分析"增量补充运行，AC-59～AC-61，WBS 约 242 人日；0.6：第 1 步采集与第 2 步推理可见，AC-56～AC-58；0.5：每日预测时刻表与预测—实际对照，AC-52～AC-55；0.4：补齐 PPT 蓝图审查的 19 项缺口，AC-37～AC-51） · 引用：`BUILDING_MASTER_PLAN.md`（plan-0.7，决策 D-xx）、`DATA_CONTRACT.md`（契约 `contract-0.7`）、`MODEL_IMPROVEMENT_MEMO.md`（§5 已并入）
 
 > **路线图扩展**：Phase 5～7（中长期预测、买卖信号、自有资金系统执行交易）见 `roadmap/ROADMAP_EXTENSIONS_CN.md`（roadmap-0.3），下行风险预警与下跌监测见 `roadmap/DOWNSIDE_RISK_WARNING_CN.md`（risk-0.2）；仅规划，不改变 Phase 0～4 的任务、验收与当前契约。
 
@@ -354,6 +354,30 @@ uv run pytest services/py/tests -q -k "replay or settle or train"
 - AC-85 真实下单关闭：真实券商实现不存在（构造即报错）；`real` 账户在没有签字的真实模式与人为设置的环境变量时被拒绝；服务代码中没有写入模式或打开真实下单的逻辑；不接受像密钥的凭据值。
 
 ---
+
+## 0.8 增量 · 美股 23/5（MP §13；contract-1.5）
+
+来源 `SESSION_23x5_DESIGN_CN.md`（session-0.1）。该稿的工作项 P0-J、P0-K、1-S1～1-S3 与验收 AC-62～AC-75 按 plan-0.7 写成；本仓库已完成 Phase 0–3、5–7 的编码，编号冲突，因此改为下表。已有验收（AC-02、AC-03、AC-04、AC-52 等）原样保留并须继续通过。
+
+| ID | 任务 | 对应 session-0.1 | 人日 | 状态 |
+|---|---|---|---|---|
+| S-01 | 时段与交易日：`sr/calendar/segments.py`、`config/session_23x5.yaml`（21:00 切日、regime 开关、假日、半日市、夏令时） | §1、P0-J | 0.5 | 完成 |
+| S-02 | contract-1.5：迁移 0021（枚举追加、`reference_quotes` 新列与回填、`predictions.target_trade_date`），JSON Schema 与生成代码 | §2.2、§3.2、P0-K | 0.5 | 完成 |
+| S-03 | `next_regular_session` 在发布时锁定 `target_trade_date` | §1.2、1-S1 | 0.25 | 完成 |
+| S-04 | 夜盘存档 `scripts/archive_overnight.py`（不依赖数据库）与计时器 `infra/systemd/baam-archive.*` | §10 建议 2 | 0.5 | 完成（服务器安装待用户同意） |
+| S-05 | 第一周标定：`validate_sample.py --session`、`qr-0.2`、`docs/overnight_week1_report.md` | §2.3、§11 | 1 | 待 12-07～12-11 数据 |
+| S-06 | 新目标与结算：`rolling_60m(_move)`、`to_next_open`、`overnight_gap`；窗口不跨段落；`benchmark_mode` | §3 | 3 | 待定 |
+| S-07 | 分段模型：`session_scope`、`sigma-0.2`、分段阈值与校准、夜盘冷启动 | §4 | 3 | 待定（需实时行情） |
+| S-08 | 流动性快照、时段事件权重、跨市场品种、按段落分组的对照与界面、券商可交易窗口 | §5–§9 | 4 | 待定 |
+
+**验收**
+
+| AC | 内容 | 测试 |
+|---|---|---|
+| AC-86 | 段落与交易日：周日 21:00 属于周一的 overnight；20:00–21:00 为 break（周五为 closed）；21:00 切日；regime 之前无夜盘、推迟只改配置；感恩节 / 圣诞 / 周一假日；2027-03-14 与 2027-11-07 夏令时切换；naive 时间报错 | `tests/test_session_23x5.py` |
+| AC-87 | 迁移 0021 只追加：新列默认值与回填、SQL 交易日与 Python 一致、写入方未填时自动补 `trade_date`；全部旧测试（含 AC-02～AC-04、AC-52）原样通过；`make check` + `db_replay.sh` | `tests/test_session_23x5_db.py`、全套 |
+| AC-88 | `next_regular_session` 锁定 `target_trade_date`：周一 16:30 → 周二；周一 22:00（已在周二夜盘）→ 周二而非周三；周二 02:00 → 周二；周五 19:00 → 下周一；发布后修改被拒 | `tests/test_session_23x5.py`、`tests/test_session_23x5_db.py` |
+| AC-89 | 夜盘存档：前一交易日判定、按 `session_tag` 分文件、manifest、只写一次、窗口未结束 + 延迟内拒绝（读取 as_of 之后的数据即报错）、Alpaca 请求格式、缺密钥不抓取、regime 生效却无夜盘数据时警告 | `tests/test_archive_overnight.py` |
 
 ## Phase 4+ · 后续阶段
 

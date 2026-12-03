@@ -23,6 +23,7 @@ import pandas as pd
 import sr
 from sr.calendar import get_calendar, is_target_available
 from sr.calendar.schedule import schedule_slots
+from sr.calendar.segments import target_trade_date
 from sr.config import load, repo_root
 from sr.db import Conn
 from sr.eval.metrics import CLASSES
@@ -460,6 +461,8 @@ def forecast_snapshot(
             "status": "published",
             "audience_slice": aslice,
         }
+        if target_id == "next_regular_session":  # D-51: the target trade date is locked at publication
+            p["target_trade_date"] = target_trade_date(pub)
         if reason is None and direction and isinstance(lock, Abstain):
             reason = lock.abstain_reason  # sigma unavailable -> insufficient_data (D-09)
         if reason is not None:

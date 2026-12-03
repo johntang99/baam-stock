@@ -1,6 +1,6 @@
 # BUILDING MASTER PLAN · 美股短期研究与预测系统
 
-**文档版本** `plan-0.7` · 2026-11-26（0.7：用户补充信息（添加、分类、核验）与"继续分析"增量补充运行（D-47、D-48、§7.2）；0.6：股票详情按 ① 信息采集 → ② 分析与推理 → ③ 预测 三步展示，采集条目全量可查、推理每步带引用（D-45、D-46）；0.5：每日固定预测时刻表 08:30/10:00/11:30/13:00/14:30/16:30 ET 作为主评分点（D-43）；预测与实际对照（两条曲线 + 滚动准确率）及其进入模型改进的受控闭环（D-44、§7.1）；0.4：补齐 PPT 蓝图审查的 15 项部分覆盖与 4 项缺失——来源扩展（法院案卷、宏观首发值、Form 4、期权占位）、公司行为、行业模板、历史类比、事件结果结算、条件预测、有效期与运行状态、估值背景；决策 D-38～D-42；追溯表加"状态/优先级"列；0.3：补充运营流程——新公司接入、一键端到端运行、数据源与任务监控；0.2：并入 `MODEL_IMPROVEMENT_MEMO.md` §5） · 作者：架构/原型设计（Claude）
+**文档版本** `plan-0.8` · 2026-12-03（0.8：美股 23/5 交易制度——§13 与决策 D-49～D-60（来源 `SESSION_23x5_DESIGN_CN.md` session-0.1，按本仓库已到 contract-1.4 / Phase 7 的现状并入：契约 contract-1.5、迁移 0021、验收 AC-86～AC-89）；0.7：用户补充信息（添加、分类、核验）与"继续分析"增量补充运行（D-47、D-48、§7.2）；0.6：股票详情按 ① 信息采集 → ② 分析与推理 → ③ 预测 三步展示，采集条目全量可查、推理每步带引用（D-45、D-46）；0.5：每日固定预测时刻表 08:30/10:00/11:30/13:00/14:30/16:30 ET 作为主评分点（D-43）；预测与实际对照（两条曲线 + 滚动准确率）及其进入模型改进的受控闭环（D-44、§7.1）；0.4：补齐 PPT 蓝图审查的 15 项部分覆盖与 4 项缺失——来源扩展（法院案卷、宏观首发值、Form 4、期权占位）、公司行为、行业模板、历史类比、事件结果结算、条件预测、有效期与运行状态、估值背景；决策 D-38～D-42；追溯表加"状态/优先级"列；0.3：补充运营流程——新公司接入、一键端到端运行、数据源与任务监控；0.2：并入 `MODEL_IMPROVEMENT_MEMO.md` §5） · 作者：架构/原型设计（Claude）
 **依据**：项目交接说明（Brief）+ 三份规格（见 §0）。配套文件：`DATA_CONTRACT.md`（契约 `contract-0.7`）、`DEVELOPMENT_PHASES.md`、`prototype/`。
 
 > 本系统面向研究与验证，不接入交易执行，不构成投资建议。所有示例数值、模型成绩均为虚构。
@@ -388,6 +388,18 @@ stock-research/
 | D-46 | 推理可追溯 | `market_explanation` 每条陈述必须引用证据/报价/采集项，无引用 → 校验拒绝并改放"未解释"；`reasoning_trace` 有序记录行情事实、时间对齐、证据、归因、反向检查、历史类比、缺口、结论；确定性步骤由代码生成，LLM 只起草归因与反向证据且必须引用 | 用户 2026-11-26、S2§3.5、MP §7-1 | proposed | Phase 1 |
 | D-47 | 用户补充信息 | 入口在 ① 信息采集；链接/文本/文件；类别 = 用户选择 ∪ 系统建议（置信度 ≥ 0.6，可多类别）；走与采集相同的核验（链接可达、来源信誉、原始来源追溯、内容与时间一致、查重、未公开材料筛查）；状态 `verified_primary` / `media_level` / `unverified` / `duplicate` / `rejected_restricted` / `fetch_failed`；不默认可信；`available_at` = 提交时间；系统漏采的原始来源记为覆盖缺口 | 用户 2026-11-26、S1「四项时间」「内幕信息」、S2§3.2 | proposed | Phase 2 |
 | D-48 | "继续分析"＝增量补充运行 | 见 §7.2：复用已有采集与核验，只刷新行情 + 增量检索 + 用户条目，重跑分析与预测生成新版本；`trigger_type = user_supplement`、`is_primary = false`、单独计分；槽位预测不变；先对提交者可见，核验后共享；每用户每证券 2 分钟 1 次 | 用户 2026-11-26、S3§2、§4(5) | proposed | Phase 2 |
+| D-49 | 时段模型与交易日 | 7 个 `session_tag`；交易日 21:00 ET 切换；`regime_effective_from` 可配置（2026-12-06 21:00 ET）；`cal-0.2` | 用户 2026-12-03、session-0.1 §1 | proposed（已实现） | 23/5 第一周 |
+| D-50 | 23/5 采集 | 全段采集，`session_tag` / `trade_date` / `venue_scope` / `is_form_t`；训练与结算只用 `sip_nms`；`qr-0.2` 分段合格报价 | session-0.1 §2 | proposed（列已加，qr-0.2 待标定） | 23/5 第一周 |
+| D-51 | 目标与结算 | 现有目标不变；`next_regular_session` 锁定 `target_trade_date`；新增 `rolling_60m(_move)`、`to_next_open`，正式定义 `overnight_gap`；窗口不跨段落；延长时段用 NBBO 中间价；`benchmark_mode` 三档 | session-0.1 §3 | proposed（锁定已实现） | 夜盘模型编码时 |
+| D-52 | 分时段模型 | `session_scope` 强制匹配；`sigma-0.2` 分段；分段阈值与校准；夜盘冷启动 | session-0.1 §4 | proposed | 夜盘模型编码时 |
+| D-53 | 时段事件权重 | `event_session_weights`（`esw-0.1`）；价格发现比例 | session-0.1 §5 | proposed | — |
+| D-54 | 流动性风险 | `liquidity_snapshots_1m`、三色状态、低量异动；红色弃方向预测 | session-0.1 §6 | proposed | — |
+| D-55 | 23/5 时刻表 | regular 不变；post / overnight / pre 每小时槽位各段单独主评分；内部每 5 分钟滚动曲线（`sched-0.2` 已被 16:30 中期槽位占用，实现时用下一版本号） | session-0.1 §3.3 | proposed | — |
+| D-56 | 跨市场联动 | 优先美国上市代理品种（TSM、ASML、EWJ、EWY、EWT）；本地市场仅延迟数据；期货暂不接 | session-0.1 §7 | proposed | — |
+| D-57 | 对照与评分分组 | 按段落、基准模式、流动性分组；价格发现分解视图 | session-0.1 §8 | proposed | — |
+| D-58 | 数据成本与夜盘存档 | 从第一晚起存档（`scripts/archive_overnight.py`，08:00 ET，Alpaca 免费 SIP）；12-07 夜实测夜盘覆盖；换付费源须用户批准 | 用户 2026-12-03、session-0.1 §10 | proposed（存档已实现） | 23/5 第一周 |
+| D-59 | 券商可交易窗口 | `broker_access_windows`（Fidelity 分阶段）仅显示；Phase 7 下单须读此表，夜盘只限价 | session-0.1 §9 | proposed / to_verify | — |
+| D-60 | 启动风险与第一周标定 | 推迟只改配置；第一周报告重定参数；`to_verify` 清单 | session-0.1 §11 | proposed / to_verify | 23/5 第一周 |
 
 ---
 
@@ -480,3 +492,19 @@ stock-research/
 | 内部层级 v3 | `regular_to_close`、`next_regular_session`、价格区间 | 每个目标同样门槛 |
 
 `model_deployments.audience ∈ {internal, selected_v1, selected_v2, selected_v3}` 控制展示范围（枚举名保持不变以免影响已写代码，`selected_v*` 解释为内部可见层级）；日常使用账号为内部 `viewer` 角色。
+
+## 13. 美股 23/5 交易制度（plan-0.8；D-49～D-60）
+
+**来源**：`SESSION_23x5_DESIGN_CN.md`（session-0.1，2026-12-03）。该设计稿按 plan-0.7 / contract-0.7 写成；本仓库当时已到 contract-1.4、Phase 7 编码完成，因此按"只追加"原则并入为 **contract-1.5**（迁移 0021），验收编号改为 **AC-86～AC-89**（AC-62～AC-85 已被 Phase 5–7 使用），DC 章节为 §3.12（§3.11 已是交易服务）。全部为追加：已有目标、字段、约束不变。
+
+**第一步（2026-12-03 已实现，赶在 2026-12-06 首个 SIP 夜盘前）**
+
+| 项 | 内容 | 位置 |
+|---|---|---|
+| 时段与交易日 | 7 个段落；交易日 21:00 ET 切换（周日 21:00 起属于周一）；假日当晚 21:00 开始下一交易日；`regime_effective_from` 之前无 overnight / transition / break | `sr/calendar/segments.py`、`config/session_23x5.yaml` |
+| 契约 | `session_type` += overnight / transition / break；`reference_quotes` += `trade_date`、`venue_scope`（默认 `sip_nms`）、`is_form_t`；`predictions.target_trade_date`；`abstain_reason` / `invalid_reason` / `quote_quality_flag` 追加值；SQL `sr_trade_date()` 回填 | 迁移 0021、DC §3.12 |
+| `next_regular_session` | 发布时锁定 `target_trade_date`（发布时刻之后第一个尚未开始 regular 段的交易日）；写入方未填时由数据库按同一规则补上；发布后不可改 | `sr/forecast/run.py`、迁移 0021 |
+| 夜盘存档 | 每天 08:00 ET 存档前一交易日（21:00→20:00）1 分钟 K 线 + 延长时段 NBBO，按 `session_tag` 分文件，不依赖数据库 | `scripts/archive_overnight.py` |
+
+**后续（未实现，等夜盘数据与实时行情）**：`qr-0.2` 分段合格报价（第一周标定）、`rolling_60m(_move)` / `to_next_open` / `overnight_gap` 目标与结算、分段模型与 `sigma-0.2`、流动性快照、时段事件权重、跨市场品种、23/5 时刻表、按段落分组的对照、券商可交易窗口。夜盘方向预测按 D-21 门槛独立计时，最早约 2027 年 3 月。真实下单仍默认关闭（CLAUDE.md「交易执行」）。
+
