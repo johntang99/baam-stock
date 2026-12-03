@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## Event detail page (prototype parity 4) — 2026-12-03
+- `/events/[id]`: header with progress / evidence / analysis badges; milestone timeline (clearance ≠ closing note
+  kept); related securities linking to their stock pages; event outcome question with its scenarios and a
+  "scenarios only" notice when no outcome model is validated; resolution rule (deadline, resolving milestones,
+  confirming sources, no-result rule); conditional forecasts with trigger deadline and probability bars; linked stock
+  forecasts; per-security analysis with historical analogues (n, period, median, IQR, share positive, fallback level,
+  "not enough cases" below 8) and the cross-industry reading; analysis versions table.
+- Data: `EventDetail` gains `targets` and `predictions` (Supabase: by event_id). Fixture deal event gains an AMD link
+  and two synthetic analysis versions with analogues and impact readings.
+- Tests: `e2e/event-detail.spec.ts` (2).
+
 ## Stock detail page (prototype parity 3) — 2026-12-03
 - `/stock/[ticker]`: header with ticker switcher and peer basket; market card (last official close and its move vs
   the peer basket from daily bars, latest snapshot, data quality); current explanation (observed facts, possible

@@ -205,3 +205,12 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 .cards.flat { gap: 4px 20px; margin: 8px 0; }
 .cards.flat h3 { font-size: 13px; margin: 6px 0 2px; color: var(--muted); }
 .cards.flat ul { margin: 0; padding-left: 18px; }
+
+/* event page (prototype parity 4) */
+ul.plain { list-style: none; padding: 0; margin: 0; }
+ul.plain > li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+ul.plain > li:last-child { border-bottom: 0; }
+ol.timeline { list-style: none; margin: 0; padding: 0 0 0 16px; border-left: 2px solid var(--line); }
+ol.timeline > li { position: relative; padding: 6px 0 10px 8px; }
+ol.timeline > li::before { content: ""; position: absolute; left: -23px; top: 11px; width: 10px; height: 10px; border-radius: 50%; background: var(--card); border: 2px solid var(--muted); }
+ol.timeline > li.occurred::before { background: var(--accent); border-color: var(--accent); }

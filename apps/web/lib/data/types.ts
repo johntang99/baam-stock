@@ -104,6 +104,8 @@ export interface EventDetail {
   milestones: EventMilestones[];
   versions: EventAnalysisVersions[]; // every published version, oldest first
   selected: EventAnalysisVersions[]; // one per security: the requested version, else the latest
+  targets: PredictionTargets[]; // event-outcome questions and conditional targets attached to this event (DP 2.17-2.18)
+  predictions: Predictions[]; // every prediction carrying this event_id (outcome, conditional and linked stock reactions)
 }
 
 export interface RunDetail {

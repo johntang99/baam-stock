@@ -51,7 +51,7 @@ test("detail, predictions and events pages render", async ({ page }) => {
   await expect(page.getByText("reporting version")).toBeVisible();
   await page.goto("/events");
   await page.getByRole("link", { name: "policy:BIS:demo-2026-12345" }).click();
-  await expect(page.getByText("regulated_party").first()).toBeVisible();
+  await expect(page.getByTestId("securities-card").getByText("regulated party").first()).toBeVisible();
   await page.goto("/stock/ZZZZ"); // streamed page: the not-found view, not a 404 status (loading.tsx boundary)
   await expect(page.getByTestId("not-found")).toBeVisible();
   expect((await page.request.get("/api/predictions/pred_missing")).status()).toBe(404);

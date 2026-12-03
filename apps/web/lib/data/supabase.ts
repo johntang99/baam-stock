@@ -339,7 +339,11 @@ export function supabaseSource(db: SupabaseClient): DataSource {
       );
       const bySec = new Map<string, EventAnalysisVersions>();
       for (const a of versions) if (version === undefined || a.analysis_version === version) bySec.set(a.security_id, a);
-      return { event: e, links, milestones, versions, selected: [...bySec.values()] };
+      const targets = rows<PredictionTargets>(await db.from("prediction_targets").select("*").eq("event_id", id));
+      const predictions = rows<Predictions>(
+        await db.from("predictions").select("*").eq("event_id", id).order("published_at", { ascending: false }).limit(200),
+      );
+      return { event: e, links, milestones, versions, selected: [...bySec.values()], targets, predictions };
     },
     async requestRun(_viewer: Viewer, req: RunRequest) {
       const r = await db.rpc("request_pipeline_run", {

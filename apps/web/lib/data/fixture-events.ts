@@ -1,7 +1,7 @@
 // Fixture deal event for DP 2.17-2.18 (AC-44, AC-45). SYNTHETIC / fictional: a fictional acquisition by NVIDIA of a
 // fictional target. The regulator has approved it but it has not closed, so the page must show approval and
 // closing as two separate milestones; one event-outcome question and one conditional forecast hang off it.
-import type { EventMilestones, Events, EventSecurityLinks, PredictionSettlements, Predictions, PredictionTargets } from "contracts";
+import type { EventAnalysisVersions, EventMilestones, Events, EventSecurityLinks, PredictionSettlements, Predictions, PredictionTargets } from "contracts";
 
 const SV = "contract-1.5" as const;
 export const DEAL_EVENT_ID = "evt_fixture_deal_001";
@@ -28,6 +28,7 @@ export function dealFixture(): {
   targets: PredictionTargets[];
   predictions: Predictions[];
   settlements: PredictionSettlements[];
+  analyses: EventAnalysisVersions[];
 } {
   const event: Events = {
     schema_version: SV,
@@ -141,6 +142,85 @@ export function dealFixture(): {
   ];
   const links: EventSecurityLinks[] = [
     { schema_version: SV, event_id: DEAL_EVENT_ID, security_id: "sec_nvda", relation: "acquirer", exposure_note: "Acquirer (fictional deal)" } as EventSecurityLinks,
+    { schema_version: SV, event_id: DEAL_EVENT_ID, security_id: "sec_amd", relation: "competitor", exposure_note: "Competes in the target's market (fictional)" } as EventSecurityLinks,
   ];
-  return { event, links, milestones, targets, predictions, settlements: [] };
+  // One analysis per linked security (fictional numbers): historical analogues (hc-0.1) and each company's own
+  // cross-industry reading (D-42). AMD's analogue search falls back to the peer group and is still short.
+  const analysis = (sec: string, hc: Record<string, unknown>, impact: Record<string, unknown>[]): EventAnalysisVersions =>
+    ({
+      schema_version: SV,
+      analysis_id: `ana_fixture_deal_${sec}_v2`,
+      event_id: DEAL_EVENT_ID,
+      security_id: sec,
+      analysis_version: 2,
+      analysis_kind: "incremental",
+      analysis_as_of: "2026-12-05T15:05:00.000Z",
+      published_at: "2026-12-05T15:06:00.000Z",
+      evidence_ids: ["evd_fixture_ms_fixture_clearance"],
+      market_reaction: null,
+      market_explanation: {
+        status: "partial",
+        observed_facts: [{ text: "Regulator approved the fictional deal; closing not yet confirmed", evidence_ids: ["evd_fixture_ms_fixture_clearance"], quote_ids: [] }],
+        possible_drivers: [],
+        counter_evidence: [],
+        unexplained: ["No closing date confirmed by the company (fictional)"],
+      },
+      historical_cases: hc,
+      impact,
+      data_gaps: [],
+      rule_version: "hc-0.1",
+      model_versions: {},
+      prediction_readiness: { event_outcome: { status: "ready", reason: "outcome_question_defined" }, stock_reaction: { status: "ready", reason: "market_inputs_valid" } },
+    }) as unknown as EventAnalysisVersions;
+  const imp = (template: string, kind: string, exposure: string, channel: string, direction: string, relation: string) => ({
+    fact: "Regulatory clearance of the acquisition (fictional)",
+    exposure,
+    channel,
+    relation,
+    direction,
+    horizon: "weeks",
+    evidence_ids: ["evd_fixture_ms_fixture_clearance"],
+    industry_template: template,
+    interpretation: kind,
+    rule_version: "xind-0.1",
+  });
+  const analyses = [
+    analysis(
+      "sec_nvda",
+      {
+        query_version: "hc-0.1",
+        match_keys: { event_type: "m_and_a", subtype: "regulatory_clearance", industry_template: "semiconductor", market_state: "regular" },
+        target_id: "regular_to_close",
+        n: 11,
+        period: { start: "2019-04-02T14:00:00Z", end: "2026-06-11T18:30:00Z" },
+        case_ids: [],
+        fallback_applied: false,
+        fallback_level: "none",
+        insufficient: false,
+        median_relative_pp: 0.6,
+        iqr_pp: 1.9,
+        hit_share_positive: 0.64,
+      },
+      [imp("semiconductor", "direct_exposure", "Acquirer: integration cost and product scope", "deal_completion", "unknown", "acquirer")],
+    ),
+    analysis(
+      "sec_amd",
+      {
+        query_version: "hc-0.1",
+        match_keys: { event_type: "m_and_a", subtype: "regulatory_clearance", industry_template: "semiconductor", market_state: "regular" },
+        target_id: "regular_to_close",
+        n: 5,
+        period: { start: "2021-02-01T15:00:00Z", end: "2025-09-03T17:00:00Z" },
+        case_ids: [],
+        fallback_applied: true,
+        fallback_level: "peer_group",
+        insufficient: true,
+        median_relative_pp: null,
+        iqr_pp: null,
+        hit_share_positive: null,
+      },
+      [imp("semiconductor", "indirect_exposure", "Competitor in the target's market", "competitive_position", "negative", "competitor")],
+    ),
+  ];
+  return { event, links, milestones, targets, predictions, settlements: [], analyses };
 }

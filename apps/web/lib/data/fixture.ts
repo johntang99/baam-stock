@@ -227,7 +227,7 @@ function build(): Store {
     settlements: [stl, ...deal.settlements],
     events: [ex<Events>("events.ex82_policy_export"), deal.event, lit.event],
     links: [...["nvda", "amd", "mu"].map((k) => ex<EventSecurityLinks>(`event_security_links.ex82_${k}`)), ...deal.links, ...lit.links],
-    analyses: [ex<EventAnalysisVersions>("event_analysis_versions.ex82_nvda_flash")],
+    analyses: [ex<EventAnalysisVersions>("event_analysis_versions.ex82_nvda_flash"), ...deal.analyses],
     milestones: deal.milestones,
     targets: deal.targets,
     candidates: lit.candidates,
@@ -442,7 +442,15 @@ export function fixtureSource(now: () => number = Date.now, clock: string = FIXT
       const versions = s.analyses.filter((a) => a.event_id === id);
       const bySec = new Map<string, EventAnalysisVersions>();
       for (const a of versions) if (version === undefined || a.analysis_version === version) bySec.set(a.security_id, a);
-      return { event: e, links: s.links.filter((l) => l.event_id === id), milestones: s.milestones.filter((m) => m.event_id === id), versions, selected: [...bySec.values()] };
+      return {
+        event: e,
+        links: s.links.filter((l) => l.event_id === id),
+        milestones: s.milestones.filter((m) => m.event_id === id),
+        versions,
+        selected: [...bySec.values()],
+        targets: s.targets.filter((t) => t.event_id === id),
+        predictions: s.predictions.filter((p) => p.event_id === id),
+      };
     },
     async requestRun(viewer: Viewer, req: RunRequest) {
       if (ROLE_RANK[viewer.role] < ROLE_RANK.researcher && (req.mode !== "live" || req.reuse_policy !== "reuse_if_unchanged"))
