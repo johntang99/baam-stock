@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## Monitor cards (prototype parity 5) — 2026-12-03
+- `/`: page subtitle (peer basket semis_peer_v1, SOXX reference only); each card shows market state, last official
+  close and its move vs the peer basket with a 30-session total-return sparkline (daily bars), the snapshot move and
+  explanation (AC-40 wording kept), explanation and new-catalyst badges, the latest 60-minute and next-day forecast
+  (status, call, link), data quality, expiry and refresh; a forecast-status legend.
+- `components/Sparkline.tsx`. Tests: `e2e/monitor.spec.ts` (1).
+
 ## Event detail page (prototype parity 4) — 2026-12-03
 - `/events/[id]`: header with progress / evidence / analysis badges; milestone timeline (clearance ≠ closing note
   kept); related securities linking to their stock pages; event outcome question with its scenarios and a
