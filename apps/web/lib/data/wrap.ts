@@ -21,8 +21,8 @@ export async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   }
 }
 
-const READS = ["listSecurities", "security", "predictions", "prediction", "validity", "forecastVsActual", "collection", "reasoning", "submissions", "submission", "supplement", "events", "event", "run", "runs", "onboardings", "onboarding", "sourceHealth", "jobs", "alerts", "trainingRuns", "trainingRun", "datasets", "datasetCompare", "modelVersions", "evaluations", "evaluation", "shadowBoard", "fvaBackOffice", "auditTrail", "complianceRuns", "access", "signalBoard"] as const;
-const LISTS = new Set(["trainingRuns", "datasets", "modelVersions", "evaluations", "shadowBoard", "submissions", "listSecurities", "predictions", "events", "runs", "onboardings", "sourceHealth", "alerts", "auditTrail", "complianceRuns", "signalBoard"]);
+const READS = ["listSecurities", "security", "predictions", "prediction", "validity", "forecastVsActual", "dailyBars", "benchmark", "collection", "reasoning", "submissions", "submission", "supplement", "events", "event", "run", "runs", "onboardings", "onboarding", "sourceHealth", "jobs", "alerts", "trainingRuns", "trainingRun", "datasets", "datasetCompare", "modelVersions", "evaluations", "evaluation", "shadowBoard", "fvaBackOffice", "auditTrail", "complianceRuns", "access", "signalBoard"] as const;
+const LISTS = new Set(["dailyBars", "trainingRuns", "datasets", "modelVersions", "evaluations", "shadowBoard", "submissions", "listSecurities", "predictions", "events", "runs", "onboardings", "sourceHealth", "alerts", "auditTrail", "complianceRuns", "signalBoard"]);
 
 /** Every call gets the timeout; in fixture mode a scenario can force the empty / slow / timeout / error state. */
 export function wrap(src: DataSource, timeoutMs: number, scenario: Scenario = "normal"): DataSource {

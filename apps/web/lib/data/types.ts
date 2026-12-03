@@ -2,8 +2,10 @@
 // generated contract types; nothing here redefines a contract field.
 import type {
   Alerts,
+  BenchmarkVersions,
   CollectionItems,
   CollectionRuns,
+  DailyBars,
   DataSourceHealth,
   EventEvidence,
   EventAnalysisVersions,
@@ -187,6 +189,8 @@ export interface DataSource extends AdminSource, BackOfficeSource {
   prediction(id: string): Promise<PredictionDetail | null>;
   validity(ids: string[]): Promise<Record<string, Validity>>; // display_state per prediction (DP 2.22)
   forecastVsActual(securityId: string): Promise<FvaView>; // DP 2.25
+  dailyBars(securityIds: string[], from: string): Promise<DailyBars[]>; // every version since `from` (forecast detail chart)
+  benchmark(benchmarkVersionId: string): Promise<BenchmarkVersions | null>;
   collection(securityId: string, q: CollectionQuery, runId?: string): Promise<CollectionView | null>; // DP 2.26
   reasoning(snapshotId: string): Promise<ReasoningView | null>; // DP 2.26
   submissions(securityId: string): Promise<UserSubmissions[]>; // DP 2.29: own (viewer) / all (researcher+)

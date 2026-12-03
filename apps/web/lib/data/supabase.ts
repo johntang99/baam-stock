@@ -4,8 +4,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   Alerts,
+  BenchmarkVersions,
   CollectionItems,
   CollectionRuns,
+  DailyBars,
   DataSourceHealth,
   EventEvidence,
   EventAnalysisVersions,
@@ -147,6 +149,22 @@ export function supabaseSource(db: SupabaseClient): DataSource {
         await db.from("prediction_display_state").select("display_state, superseded_by").eq("prediction_id", id),
       );
       return { prediction: p, run, target, settlements, validity: v };
+    },
+    async dailyBars(securityIds: string[], from: string) {
+      // paged: one basket is ~12 securities x ~90 sessions, above PostgREST's default row cap
+      const out: DailyBars[] = [];
+      const cols = "security_id, session_date, bar_version, close, split_ratio, dividend_cash, official_close_ts, available_at";
+      for (let off = 0; ; off += 1000) {
+        const page = rows<DailyBars>(
+          await db.from("daily_bars").select(cols).in("security_id", securityIds).gte("session_date", from)
+            .order("security_id").order("session_date").order("bar_version").range(off, off + 999),
+        );
+        out.push(...page);
+        if (page.length < 1000) return out;
+      }
+    },
+    async benchmark(benchmarkVersionId: string) {
+      return one<BenchmarkVersions>(await db.from("benchmark_versions").select("*").eq("benchmark_version_id", benchmarkVersionId));
     },
     async forecastVsActual(securityId: string) {
       const last = one<{ session_date: string }>(

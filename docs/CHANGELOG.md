@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## Theme and forecast detail page (prototype parity 1–2) — 2026-12-02
+- Theme: dark mode (follows the system; a top-bar switch stores light / dark per browser, applied before paint), colour
+  tokens for every surface and badge, chart series tokens (prototype palette; dataviz validator passes light and dark,
+  light contrast WARN → direct labels and a table view), card grids `.cards.g2/.g3/.g4`, tabs, ticker switcher,
+  probability bars, notices.
+- Forecast detail `/predictions/[id]`: relative performance vs the locked peer basket from daily closes
+  (`lib/relative.ts`, same total-return arithmetic as the mid-horizon settlement), forecast window and p10–p90 at the
+  window end, class thresholds, hover and table view; probability bars with the called class marked; threshold note;
+  relative range and expected-move cards; settlement box (stock, basket, relative, hit); locked inputs as a list;
+  ticker and target tabs; recent forecasts of the same stock and target. Intraday targets get the daily context only.
+- Data layer: `dailyBars`, `benchmark` (Supabase, paged; synthetic fixture bars and baskets).
+- Tests: `lib/relative.test.ts` (6), `e2e/forecast-detail.spec.ts` (4).
+
 ## Web UI in English — 2026-12-02
 - All web pages, components, label maps, fixture (synthetic) text and e2e expectations are now English (user request).
   Navigation items and page titles keep the Chinese name as a small secondary label (`.zh`); `<html lang="en">`.

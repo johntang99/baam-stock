@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 import { Nav } from "@/components/Nav";
+import { THEME_SCRIPT } from "@/components/ThemeToggle";
 import { getViewer, isFixture } from "@/lib/data";
 
 export const metadata = {
@@ -18,7 +19,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     viewer = null; // the page itself reports configuration / session problems
   }
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
         <Nav viewer={viewer} synthetic={isFixture()} />
         <div className="container">{children}</div>

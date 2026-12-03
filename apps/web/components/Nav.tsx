@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { ThemeToggle } from "@/components/ThemeToggle";
 import type { Viewer } from "@/lib/data/types";
 
 export function Nav({ viewer, synthetic }: { viewer: Viewer | null; synthetic: boolean }) {
@@ -41,6 +42,7 @@ export function Nav({ viewer, synthetic }: { viewer: Viewer | null; synthetic: b
         </Link>
       </nav>
       <span className="who">
+        <ThemeToggle />
         {synthetic && <span className="badge warn" data-testid="synthetic-banner">Synthetic data · fictional</span>}
         {viewer ? <span className="badge">{viewer.role}</span> : <Link href="/login">Sign in</Link>}
       </span>
