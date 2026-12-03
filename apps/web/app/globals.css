@@ -199,3 +199,9 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 .chart-legend .key { display: inline-block; width: 18px; height: 0; vertical-align: middle; margin-right: 0.35rem; border-top: 2px solid; }
 .chart-legend .key.area { height: 10px; border: 1px solid var(--series-1); background: var(--band); }
 .chart-tip { position: absolute; top: 4px; transform: translateX(-50%); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.5rem; font-size: 0.8rem; pointer-events: none; white-space: nowrap; box-shadow: var(--shadow); }
+
+/* stock page (prototype parity 3) */
+.price { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cards.flat { gap: 4px 20px; margin: 8px 0; }
+.cards.flat h3 { font-size: 13px; margin: 6px 0 2px; color: var(--muted); }
+.cards.flat ul { margin: 0; padding-left: 18px; }

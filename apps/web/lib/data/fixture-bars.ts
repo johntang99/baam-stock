@@ -3,6 +3,7 @@
 import type { BenchmarkVersions, DailyBars } from "contracts";
 
 const UNIVERSE = ["nvda", "amd", "avgo", "mu", "qcom", "txn", "intc", "adi", "mrvl", "amat", "lrcx", "klac"];
+const REFERENCE = ["soxx"]; // D-08 reference ETF (stock page sector chart), not a basket member
 const HOLIDAYS = new Set(["2026-09-07", "2026-11-26"]);
 const START = Date.UTC(2026, 7, 3); // 2026-08-03
 const LAST = "2026-12-01";
@@ -32,7 +33,7 @@ export function fixtureDailyBars(): DailyBars[] {
   if (cache) return cache;
   const days = sessions();
   const out: DailyBars[] = [];
-  UNIVERSE.forEach((sym, k) => {
+  [...UNIVERSE, ...REFERENCE].forEach((sym, k) => {
     const r = rng(1000 + k * 7919);
     let px = 80 + k * 23;
     for (const d of days) {

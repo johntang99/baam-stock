@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { type Bar, forecastChart, horizonSessions, latestBars, relativePath, trIndex } from "./relative.ts";
+import { type Bar, forecastChart, horizonSessions, latestBars, relativePath, sectorView, trIndex } from "./relative.ts";
 
 const DAYS = ["2026-11-23", "2026-11-24", "2026-11-25", "2026-11-27", "2026-11-30", "2026-12-01"];
 const close = (d: string) => `${d}T21:00:00.000Z`;
@@ -80,4 +80,22 @@ test("intraday targets get the daily context only", () => {
   const c = forecastChart(p, bars, { b: 1 }, Date.parse("2026-12-02T00:00:00.000Z"))!;
   assert.equal(c.base, "2026-11-27");
   assert.equal(c.windowStartIdx, null);
+});
+
+test("sector view: stock, basket and reference from the first session shown; last close and its day move", () => {
+  const ref = world("r", [10, 10, 10, 10, 11, 11]);
+  const v = sectorView("s", [...bars, ...ref], { b: 1 }, "r", Date.parse("2026-12-02T00:00:00.000Z"), 3)!;
+  assert.equal(v.base, "2026-11-25");
+  assert.deepEqual(v.points.map((p) => p.session_date), ["2026-11-25", "2026-11-27", "2026-11-30", "2026-12-01"]);
+  assert.equal(v.points[0].stock_pct, 0);
+  assert.ok(Math.abs(v.points[3].stock_pct - (105 / 102 - 1) * 100) < 1e-9);
+  assert.ok(Math.abs(v.points[3].ref_pct! - 10) < 1e-9);
+  assert.equal(v.last.session_date, "2026-12-01");
+  assert.equal(v.last.close, 105);
+  assert.ok(Math.abs(v.last.day_pct! - (105 / 104 - 1) * 100) < 1e-9);
+  assert.ok(Math.abs(v.last.basket_day_pct! - 2) < 1e-9); // 50 -> 51
+  assert.ok(Math.abs(v.last.rel_day_pp! - ((105 / 104 - 1) * 100 - 2)) < 1e-9);
+  // a reference without bars leaves ref_pct empty; a close published later is not read
+  assert.equal(sectorView("s", bars, { b: 1 }, "none", Date.parse("2026-12-02T00:00:00.000Z"))!.points[0].ref_pct, null);
+  assert.equal(sectorView("s", bars, { b: 1 }, null, Date.parse("2026-11-30T12:00:00.000Z"))!.last.session_date, "2026-11-27");
 });

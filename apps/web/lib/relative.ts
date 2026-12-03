@@ -110,3 +110,64 @@ export function forecastChart(
   const windowStartIdx = k == null ? null : baseIsWindowStart ? baseIdx : baseIdx + 1;
   return { points, base, baseIsWindowStart, baseIdx, k, windowStartIdx, windowEndIdx: windowStartIdx == null || k == null ? null : windowStartIdx + k };
 }
+
+export interface SectorPoint {
+  session_date: string;
+  stock_pct: number;
+  basket_pct: number;
+  ref_pct: number | null; // reference ETF (SOXX), null when it has no bar that session
+}
+
+export interface LastClose {
+  session_date: string;
+  official_close_ts: string;
+  close: number;
+  prev_close: number | null;
+  day_pct: number | null; // total return vs the previous close
+  basket_day_pct: number | null;
+  rel_day_pp: number | null;
+}
+
+/**
+ * Stock page "sector performance": the stock, its peer basket and a reference ETF over the last `lookback` sessions,
+ * all as total-return % from the first session shown; plus the last official close and its day move vs the basket.
+ * Only bars available at `at` are read (newest version).
+ */
+export function sectorView(
+  stockId: string,
+  bars: Bar[],
+  weights: Record<string, number>,
+  refId: string | null,
+  at: number,
+  lookback = 60,
+): { points: SectorPoint[]; base: string; last: LastClose } | null {
+  const L = latestBars(bars, at);
+  const stock = L.get(stockId) ?? [];
+  if (stock.length < 2) return null;
+  const base = stock[Math.max(0, stock.length - 1 - lookback)].session_date;
+  const path = relativePath(stock, L, weights, base).filter((p) => p.session_date >= base);
+  if (!path.length) return null;
+  const ref = refId ? trIndex(L.get(refId) ?? []) : new Map<string, number>();
+  const refBase = ref.get(base);
+  const points = path.map((p) => {
+    const r = ref.get(p.session_date);
+    return { session_date: p.session_date, stock_pct: p.stock_pct, basket_pct: p.basket_pct, ref_pct: r != null && refBase ? (r / refBase - 1) * 100 : null };
+  });
+  const lastBar = stock.at(-1)!;
+  const prev = stock.at(-2)!;
+  const day = relativePath(stock, L, weights, prev.session_date).find((x) => x.session_date === lastBar.session_date) ?? null;
+  const s = trIndex(stock.slice(-2));
+  return {
+    points,
+    base,
+    last: {
+      session_date: lastBar.session_date,
+      official_close_ts: lastBar.official_close_ts,
+      close: Number(lastBar.close),
+      prev_close: Number(prev.close),
+      day_pct: (s.get(lastBar.session_date)! - 1) * 100,
+      basket_day_pct: day ? day.basket_pct : null,
+      rel_day_pp: day ? day.rel_pp : null,
+    },
+  };
+}

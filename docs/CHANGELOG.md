@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## Stock detail page (prototype parity 3) — 2026-12-03
+- `/stock/[ticker]`: header with ticker switcher and peer basket; market card (last official close and its move vs
+  the peer basket from daily bars, latest snapshot, data quality); current explanation (observed facts, possible
+  drivers, counter-evidence, unexplained, meanwhile, valuation background, link to the reasoning); sector performance
+  chart (stock vs peer basket vs SOXX, total return from daily closes; legend, end labels, hover, table view);
+  forecast readiness; latest forecast per target; evidence summary with the four timestamps (researcher and above).
+- `lib/relative.ts sectorView()`; `components/SectorChart.tsx`; synthetic SOXX fixture bars.
+- Tests: `lib/relative.test.ts` (+1), `e2e/stock-detail.spec.ts` (2).
+
 ## 23/5 trading sessions (plan-0.8, contract-1.5, migration 0021) — 2026-12-03
 - Source: `docs/SESSION_23x5_DESIGN_CN.md` (session-0.1), merged append-only into the current design (MP §13,
   D-49～D-60, DC §3.12, DP「0.8 增量」, AC-86～AC-89; OQ-90) rather than overwriting MP / DC / DP.
