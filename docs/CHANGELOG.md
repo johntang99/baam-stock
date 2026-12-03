@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## Whole-session forecast vs actual (prototype parity 7) — 2026-12-03
+- Stock page "Forecast vs actual" card now opens with the whole session:
+  - Chart: every relative-return window (10:00, 11:30, 13:00, 14:30 slots and off-schedule runs) on one 09:30–16:00 ET axis, each drawn from its own start. It shows the locked p10–p90 band, the dashed median, the actual path, and settled dots ringed when they land outside p10–p90. Slot markers are drawn, and a "Now" line appears on a live session. Hover and arrow keys read every window at a minute. On phones the chart scrolls sideways.
+  - Table: one row per scheduled slot (sched-0.1, including the 08:30 and 16:30 outlooks), one line per target. Columns: status, final p50 [p10, p90], actual (settled value → class, or "so far"), Hit/Miss and inside/outside p10–p90, Brier, and links to the forecast and the replay. A slot with no row reads "Not yet (publishes at …)" on a live session and "No forecast recorded" otherwise.
+  - The latest settled and in-progress charts (AC-54) sit side by side below the session view.
+  - The accuracy table gains "BSS vs base rate" and a denominators line (published / settled / abstained / could not be settled, last 20 days).
+- `lib/session-fva.ts`: pure layout. The slot list mirrors `config/forecast_schedule.yaml`, and a unit test fails if they drift apart. A window that starts after the page clock raises `LookaheadError`; the card then withholds the session view and says why. Off-schedule rows are listed separately.
+- Tests: `lib/session-fva.test.ts` (7, including the lookahead negative test), `e2e/fva.spec.ts` (+2). Fixture data synthetic (虚构).
+
 ## Replay player (prototype parity 6) — 2026-12-03
 - `/replay/[id]`: five-step player (locked inputs → published → start quote → window → settlement) with step links
   (`?step=N`), Previous / Next and ▶ Play; the outcome, status and end quote stay hidden until step 5. Chart: the

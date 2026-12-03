@@ -298,7 +298,7 @@ export default async function Stock({ params, searchParams }: { params: Promise<
       </div>
 
       <h2>Forecast vs actual</h2>
-      {!fr.ok ? <Failed error={fr.error} retry={`/stock/${ticker}`} /> : <ForecastVsActualCard view={fr.data ?? { rows: [], rollups: [] }} />}
+      {!fr.ok ? <Failed error={fr.error} retry={`/stock/${ticker}`} /> : <ForecastVsActualCard view={fr.data ?? { rows: [], rollups: [] }} now={new Date().toISOString()} />}
 
       {steps.canSeeCollection && (
         <section className="card" data-testid="evidence-card">
