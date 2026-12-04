@@ -116,3 +116,7 @@ Update the code: `sudo -u baam git -C /home/baam/baam-stock pull && sudo -u baam
   the three, bm_qqq_ref). Data from the Mac: `sr horizon bars` 12,966 Alpaca daily bars (6 tickers × 2,161 sessions,
   2018-05-01 → 2026-12-03, no refused splits), `sr horizon fundamentals` for the three. Still to do on the server after
   the code is pulled: `sr filings sync` (calendar on its disk), restart the worker, `sr daily` (queues the new stocks).
+  Done 2026-12-04 13:40 UTC (user's go): server at c746386, `sr filings sync` (19 tickers incl. the six new), worker
+  restarted, `sr daily 2026-12-04` queued horizon_publish for AAPL / AMZN / TSLA; today's already-queued
+  fundamentals_sync and bars_daily jobs (queued 08:00 with the old lists) had their payload lists widened to the new
+  config lists while still `queued`.
