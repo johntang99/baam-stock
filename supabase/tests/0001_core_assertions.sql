@@ -16,12 +16,14 @@ begin
   if n <> 5 then raise exception 'expected 5 reference securities (QQQ, SPY, SMH, SOXX, ^VIX), got %', n; end if;
   select count(*) into n from securities where coverage_tier = 'peer_only';
   if n <> 10 then raise exception 'expected 10 peer_only basket constituents (7 semis + MSFT, GOOGL, META), got %', n; end if;
-  -- OQ-92 (contract-1.6): batch3 = AAPL, AMZN, TSLA, each on its megacap basket (6 peers, no self) with QQQ as reference
+  -- OQ-92 (contract-1.6): batch3 = AAPL, AMZN, TSLA, each on its megacap basket (6 peers, no self) with QQQ as reference;
+  -- OQ-94: SPCX on all 7 megacaps
   select count(*) into n from securities s join benchmark_versions bv on bv.benchmark_id = s.primary_benchmark_id
    where s.coverage_tier = 'batch3' and s.primary_benchmark_id = 'bm_megacap_peer_ex_' || substr(s.security_id, 5)
-     and s.reference_benchmark_id = 'bm_qqq_ref' and jsonb_array_length(bv.constituents) = 6
+     and s.reference_benchmark_id = 'bm_qqq_ref'
+     and jsonb_array_length(bv.constituents) = case when s.security_id = 'sec_spcx' then 7 else 6 end
      and not exists (select 1 from jsonb_array_elements(bv.constituents) e where e->>'security_id' = s.security_id);
-  if n <> 3 then raise exception 'OQ-92: expected 3 batch3 securities on their megacap baskets, got %', n; end if;
+  if n <> 4 then raise exception 'OQ-92/94: expected 4 batch3 securities on their megacap baskets, got %', n; end if;
 
   for r in
     select s.security_id, s.primary_benchmark_id, bd.target_security_id, bv.constituents

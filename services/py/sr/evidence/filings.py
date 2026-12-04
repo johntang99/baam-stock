@@ -101,7 +101,11 @@ def fetch_calendar(transport: Transport, tickers: list[str], since: str | None =
 def default_tickers() -> list[str]:
     """Every peer basket's constituents (semis, megacap: OQ-92) plus the onboarded second batch (TSM, MRVL)."""
     bm = load("benchmarks")
-    cons = [c for name in bm["peer_baskets"] for c in bm[name]["constituents"]]
+    cons = [
+        c
+        for name in bm["peer_baskets"]
+        for c in [*bm[name]["constituents"], *bm[name].get("extra_targets", [])]
+    ]
     return list(dict.fromkeys([*cons, "TSM", "MRVL"]))
 
 

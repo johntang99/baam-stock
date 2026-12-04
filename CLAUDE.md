@@ -3,7 +3,7 @@
 每次会话都遵守以下规则。
 
 ## 项目
-- 项目名 **baam-stock**；用途：美股研究与预测（首批 NVDA、AMD、AVGO、MU；第二批 TSM、MRVL；第三批 AAPL、AMZN、TSLA，仅日线）：**研究与验证**（Phase 0–5），以及门槛通过后用**自有资金**做**系统执行交易**（Phase 6 买卖信号、Phase 7 执行，规则见下方「交易执行」）。仅限内部团队使用，不对外开放，不对第三方提供信号、建议或代客交易；不构成投资建议。
+- 项目名 **baam-stock**；用途：美股研究与预测（首批 NVDA、AMD、AVGO、MU；第二批 TSM、MRVL；第三批 AAPL、AMZN、TSLA、SPCX，仅日线）：**研究与验证**（Phase 0–5），以及门槛通过后用**自有资金**做**系统执行交易**（Phase 6 买卖信号、Phase 7 执行，规则见下方「交易执行」）。仅限内部团队使用，不对外开放，不对第三方提供信号、建议或代客交易；不构成投资建议。
 - 设计文档：`docs/BUILDING_MASTER_PLAN.md`（MP，plan-0.8）、`docs/DATA_CONTRACT.md`（DC，contract-1.6）、`docs/DEVELOPMENT_PHASES.md`（DP，phases-0.8）、`docs/SESSION_23x5_DESIGN_CN.md`（session-0.1，23/5 设计稿；已按 MP §13 只追加并入，未实现部分见 DP「0.8 增量」）、`docs/roadmap/ROADMAP_EXTENSIONS_CN.md`（**roadmap-0.3，当前计划**：6 个月快速路线，Phase 5–7）、`docs/roadmap/DOWNSIDE_RISK_WARNING_CN.md`（risk-0.2，下行风险预警设计稿：未收到专门的开发指令前不实现）。roadmap-0.3 与 MP/DP 中"无交易执行""Phase 5–7 仅规划"等说法冲突时，以 roadmap-0.3 为准。`prototype/` 只作 UI 与字段参考，不修改。
 
 ## 技术栈
@@ -69,7 +69,7 @@ uv run python scripts/drill.py                 # 运维演练（合成数据、�
   5b. **contract-1.3 影子期单人复核（用户 2026-12-01 同意，OQ-82，迁移 0019）**：同一人可在提交 ≥ 24 小时后自行批准模型 / 信号定义（`solo_reviews`），以及模拟账户的模式与额度（`trader solo-request` / `solo-confirm`）；如实记录为单人；真实账户、真实下单仍须两个不同的人，真实账户跳过单人批准的信号。
   5c. **contract-1.4 日线影子（用户 2026-12-01 选定"研究工具 + 影子预测、不交易"，OQ-88，迁移 0020）**：Alpaca 免费 SIP 日线（与官方收盘价逐条一致）接续 Databento 日线；`sr daily` 排当日任务（基本面、日线、申报日历；中期预测：用户 2026-12-02 要求打开 `horizon.enabled`，16:30 影子预测已上线）；计时器 `infra/systemd/baam-daily.timer`（2026-12-02 已在服务器启用）。真实数据上没有模型胜过基准，影子只为积累记录；盘中影子须先购买实时行情。分红（Alpaca 免费）与 VIX（Cboe 免费）已接入（OQ-89，2026-12-02）；加 VIX 的 hz-0.3 仍不胜基准，未上服务器。
   5d. **contract-1.5 美股 23/5（用户 2026-12-03 要求并入，OQ-90，迁移 0021）**：时段与交易日（21:00 ET 切日，`sr/calendar/segments.py`、`config/session_23x5.yaml`，`regime_effective_from` 2026-12-06 21:00 ET）、行情行 `trade_date` / `venue_scope` / `is_form_t`、`next_regular_session` 锁定 `target_trade_date`、夜盘存档 `scripts/archive_overnight.py`（Alpaca 免费 SIP，08:00 ET，计时器 `infra/systemd/baam-archive.*`）；AC-86～AC-89。夜盘模型、新目标、qr-0.2 标定等见 DP「0.8 增量」S-05～S-08（未实现）。服务器（0021 与存档计时器）待用户同意。
-  5e. **contract-1.6 第三批 AAPL、AMZN、TSLA（用户 2026-12-04 要求，OQ-92，迁移 0023）**：`coverage_tier` 增 `batch3`；同业篮子 `megacap_peer_v1`（AAPL、MSFT、AMZN、GOOGL、META、NVDA、TSLA，剔除目标后等权，QQQ 仅参考）；只做日线影子预测（Alpaca 免费日线，`sr horizon bars` 回填 2018-05 起），不做盘中、不走接入流程；真实数据上照样不胜基准。
+  5e. **contract-1.6 第三批 AAPL、AMZN、TSLA（用户 2026-12-04 要求，OQ-92，迁移 0023）**：`coverage_tier` 增 `batch3`；同业篮子 `megacap_peer_v1`（AAPL、MSFT、AMZN、GOOGL、META、NVDA、TSLA，剔除目标后等权，QQQ 仅参考）；只做日线影子预测（Alpaca 免费日线，`sr horizon bars` 回填 2018-05 起），不做盘中、不走接入流程；真实数据上照样不胜基准。SPCX（SpaceX，2026-06-12 上市；OQ-94）同日加入，篮子为全部 7 家大盘股，历史自上市日起。
   6. **D-13 = Databento（2026-11-30）**：样本通过 D-35（XNAS.BASIC cbbo-1s；`docs/acceptance/d13_databento_sample.md`，OQ-78）；`sr/marketdata/providers/databento.py` 连接完成（MARKETDATA_PROVIDER=databento、日线自 2018-05、拆股须列入 `config/marketdata.yaml`，OQ-79）。KLAC、SOXX 拆股已由用户确认（2026-12-01）；一年 1 秒报价已购（$39.94，D-35 全年通过）。**远程 Supabase 已迁移到 0018（2026-12-01，`infra/deploy.md`）**。待办：分钟历史（已批准 $13.55）入库与真实数据训练；Databento 实时授权（已发邮件询问）。DigitalOcean 服务器 `baam-worker` 已配置（worker 已安装、未启用，`infra/deploy.md`）；券商：Alpaca 模拟盘已接入（`TRADER_BROKER=alpaca_paper`，OQ-81），真实账户须签字后由人开启。分钟成交量条已购（$5.81）。
   - 需要用户并行推进：D-13 行情样本（含历史 NBBO 与 ≥ 10 年日线）、D-15 新闻授权、D-16 共识数据、券商候选与模拟账户、法律 / 税务 / 内部授权确认。
 - 数据库测试：设置 `TEST_DATABASE_URL`（管理员连接串，测试会建临时库）后运行 pytest；CI 自带 postgres:17。

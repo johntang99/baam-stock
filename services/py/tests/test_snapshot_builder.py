@@ -319,3 +319,9 @@ def test_benchmark_version_follows_each_security_s_basket(conn) -> None:  # type
         "select coverage_tier::text t, reference_benchmark_id r from securities where security_id = 'sec_tsla'"
     ).fetchone()
     assert (r["t"], r["r"]) == ("batch3", "bm_qqq_ref")
+    bv, w = benchmark_version(conn, "sec_spcx", _date(2026, 12, 4))  # OQ-94: all seven, nothing excluded
+    assert bv == "bmv_megacap_peer_ex_spcx_v1" and len(w) == 7 and "sec_spcx" not in w
+    since = conn.execute(
+        "select valid_from from security_identifiers where security_id = 'sec_spcx' and id_type = 'ticker'"
+    ).fetchone()["valid_from"]
+    assert str(since) == "2026-06-12"  # the symbol belonged to a SPAC ETF before (now SPCK)

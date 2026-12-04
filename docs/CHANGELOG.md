@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## SpaceX (SPCX) joins batch3 — 2026-12-04 (OQ-94)
+- SPCX (listed 2026-06-12) gets daily shadow forecasts against all seven mega-caps (`megacap_peer_v1.extra_targets`; basket `bm_megacap_peer_ex_spcx`); the AAPL / AMZN / TSLA baskets are unchanged.
+- The ticker identifier is valid from the listing (`universe.yaml listed`): the symbol was a SPAC ETF until 2026-04-07. History loaded from 2026-06-12 (Alpaca, 121 sessions).
+- Daily jobs fetch SPCX bars and publish its 16:30 forecasts. Its short history puts the model outside its training range: forecasts are extrapolations.
+- No contract or migration change (seed only).
+
 ## Relative-volume features for the intraday models (vlf-0.1) — 2026-12-04 (OQ-93)
 - `sr databento volume`: the owned ohlcv-1m bars (XNAS.ITCH 2023-11-27 → 2024-06, XNAS.BASIC 2024-07 → 2026-11-25) → `cache/volume_1m.parquet` (regular-session bars by END time, split-adjusted; 4.97 M bars, 17 symbols, 753 sessions). Training only.
 - vlf-0.1 (`sr/features/volume_feats.py`): vol_rel_5m / 30m / session-to-date vs the median of the same time of day over the prior 20 sessions of the same source, and vol_rel_30m vs the basket peers; recipes `volume_logit`, `gbdt_volume`. Sessions after the cache refuse (no live volume source).

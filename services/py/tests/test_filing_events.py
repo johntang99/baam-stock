@@ -163,4 +163,6 @@ def test_batch3_peers_come_from_the_megacap_basket() -> None:
     assert peer_basket_of("sec_aapl") == "megacap_peer_v1" and peer_basket_of("sec_nvda") == "semis_peer_v1"
     assert peers_of("sec_tsla") == ["sec_aapl", "sec_msft", "sec_amzn", "sec_googl", "sec_meta", "sec_nvda"]
     assert "sec_amd" in peers_of("sec_nvda") and "sec_aapl" not in peers_of("sec_nvda")
-    assert {"AAPL", "AMZN", "TSLA", "MSFT", "GOOGL", "META", "TSM", "MRVL"} <= set(default_tickers())
+    assert {"AAPL", "AMZN", "TSLA", "MSFT", "GOOGL", "META", "SPCX", "TSM", "MRVL"} <= set(default_tickers())
+    # OQ-94: SPCX is outside the list, so its peers are all seven
+    assert peer_basket_of("sec_spcx") == "megacap_peer_v1" and len(peers_of("sec_spcx")) == 7

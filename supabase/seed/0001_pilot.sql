@@ -25,6 +25,7 @@ insert into companies (company_id, legal_name, cik, sector, industry, fiscal_cal
   ('co_aapl', 'Apple Inc.', null, 'Information Technology', 'Technology Hardware, Storage & Peripherals', '{}'::jsonb, 1),
   ('co_amzn', 'Amazon.com, Inc.', null, 'Consumer Discretionary', 'Broadline Retail', '{}'::jsonb, 1),
   ('co_tsla', 'Tesla, Inc.', null, 'Consumer Discretionary', 'Automobile Manufacturers', '{}'::jsonb, 1),
+  ('co_spcx', 'Space Exploration Technologies Corp.', null, 'Industrials', 'Aerospace & Defense', '{}'::jsonb, 1),
   ('co_msft', 'Microsoft Corporation', null, 'Information Technology', 'Systems Software', '{}'::jsonb, 1),
   ('co_googl', 'Alphabet Inc. (Class A)', null, 'Communication Services', 'Interactive Media & Services', '{}'::jsonb, 1),
   ('co_meta', 'Meta Platforms, Inc.', null, 'Communication Services', 'Interactive Media & Services', '{}'::jsonb, 1),
@@ -51,6 +52,7 @@ insert into securities (security_id, company_id, security_type, primary_exchange
   ('sec_aapl', 'co_aapl', 'common', 'XNAS', 'USD', 'batch3'),
   ('sec_amzn', 'co_amzn', 'common', 'XNAS', 'USD', 'batch3'),
   ('sec_tsla', 'co_tsla', 'common', 'XNAS', 'USD', 'batch3'),
+  ('sec_spcx', 'co_spcx', 'common', 'XNAS', 'USD', 'batch3'),
   ('sec_msft', 'co_msft', 'common', 'XNAS', 'USD', 'peer_only'),
   ('sec_googl', 'co_googl', 'common', 'XNAS', 'USD', 'peer_only'),
   ('sec_meta', 'co_meta', 'common', 'XNAS', 'USD', 'peer_only'),
@@ -77,6 +79,7 @@ insert into security_identifiers (security_id, id_type, value, valid_from, valid
   ('sec_aapl', 'ticker', 'AAPL', '1970-01-01', null),
   ('sec_amzn', 'ticker', 'AMZN', '1970-01-01', null),
   ('sec_tsla', 'ticker', 'TSLA', '1970-01-01', null),
+  ('sec_spcx', 'ticker', 'SPCX', '2026-06-12', null),
   ('sec_msft', 'ticker', 'MSFT', '1970-01-01', null),
   ('sec_googl', 'ticker', 'GOOGL', '1970-01-01', null),
   ('sec_meta', 'ticker', 'META', '1970-01-01', null),
@@ -101,6 +104,7 @@ insert into benchmark_definitions (benchmark_id, kind, target_security_id, metho
   ('bm_megacap_peer_ex_aapl', 'peer_basket', 'sec_aapl', 'equal_weight_ex_target', 'max_missing_constituents=1; else unavailable'),
   ('bm_megacap_peer_ex_amzn', 'peer_basket', 'sec_amzn', 'equal_weight_ex_target', 'max_missing_constituents=1; else unavailable'),
   ('bm_megacap_peer_ex_tsla', 'peer_basket', 'sec_tsla', 'equal_weight_ex_target', 'max_missing_constituents=1; else unavailable'),
+  ('bm_megacap_peer_ex_spcx', 'peer_basket', 'sec_spcx', 'equal_weight_ex_target', 'max_missing_constituents=1; else unavailable'),
   ('bm_soxx_ref', 'etf_reference', null, 'etf_price', 'unavailable if SOXX has no qualifying quote'),
   ('bm_qqq_ref', 'etf_reference', null, 'etf_price', 'unavailable if QQQ has no qualifying quote');
 
@@ -112,6 +116,7 @@ insert into benchmark_versions (benchmark_version_id, benchmark_id, version, eff
   ('bmv_megacap_peer_ex_aapl_v1', 'bm_megacap_peer_ex_aapl', 1, '2026-12-04', null, '[{"security_id": "sec_msft", "weight": 0.16666666666666666}, {"security_id": "sec_amzn", "weight": 0.16666666666666666}, {"security_id": "sec_googl", "weight": 0.16666666666666666}, {"security_id": "sec_meta", "weight": 0.16666666666666666}, {"security_id": "sec_nvda", "weight": 0.16666666666666666}, {"security_id": "sec_tsla", "weight": 0.16666666666666666}]'::jsonb, 2000, '2026-12-04T00:00:00Z'),
   ('bmv_megacap_peer_ex_amzn_v1', 'bm_megacap_peer_ex_amzn', 1, '2026-12-04', null, '[{"security_id": "sec_aapl", "weight": 0.16666666666666666}, {"security_id": "sec_msft", "weight": 0.16666666666666666}, {"security_id": "sec_googl", "weight": 0.16666666666666666}, {"security_id": "sec_meta", "weight": 0.16666666666666666}, {"security_id": "sec_nvda", "weight": 0.16666666666666666}, {"security_id": "sec_tsla", "weight": 0.16666666666666666}]'::jsonb, 2000, '2026-12-04T00:00:00Z'),
   ('bmv_megacap_peer_ex_tsla_v1', 'bm_megacap_peer_ex_tsla', 1, '2026-12-04', null, '[{"security_id": "sec_aapl", "weight": 0.16666666666666666}, {"security_id": "sec_msft", "weight": 0.16666666666666666}, {"security_id": "sec_amzn", "weight": 0.16666666666666666}, {"security_id": "sec_googl", "weight": 0.16666666666666666}, {"security_id": "sec_meta", "weight": 0.16666666666666666}, {"security_id": "sec_nvda", "weight": 0.16666666666666666}]'::jsonb, 2000, '2026-12-04T00:00:00Z'),
+  ('bmv_megacap_peer_ex_spcx_v1', 'bm_megacap_peer_ex_spcx', 1, '2026-12-04', null, '[{"security_id": "sec_aapl", "weight": 0.14285714285714285}, {"security_id": "sec_msft", "weight": 0.14285714285714285}, {"security_id": "sec_amzn", "weight": 0.14285714285714285}, {"security_id": "sec_googl", "weight": 0.14285714285714285}, {"security_id": "sec_meta", "weight": 0.14285714285714285}, {"security_id": "sec_nvda", "weight": 0.14285714285714285}, {"security_id": "sec_tsla", "weight": 0.14285714285714285}]'::jsonb, 2000, '2026-12-04T00:00:00Z'),
   ('bmv_soxx_ref_v1', 'bm_soxx_ref', 1, '2026-11-26', null, '[{"security_id": "sec_soxx", "weight": 1.0}]'::jsonb, 2000, '2026-11-26T00:00:00Z'),
   ('bmv_qqq_ref_v1', 'bm_qqq_ref', 1, '2026-12-04', null, '[{"security_id": "sec_qqq", "weight": 1.0}]'::jsonb, 2000, '2026-12-04T00:00:00Z');
 
@@ -122,6 +127,7 @@ update securities set primary_benchmark_id = 'bm_semis_peer_ex_mu' where securit
 update securities set primary_benchmark_id = 'bm_megacap_peer_ex_aapl' where security_id = 'sec_aapl';
 update securities set primary_benchmark_id = 'bm_megacap_peer_ex_amzn' where security_id = 'sec_amzn';
 update securities set primary_benchmark_id = 'bm_megacap_peer_ex_tsla' where security_id = 'sec_tsla';
+update securities set primary_benchmark_id = 'bm_megacap_peer_ex_spcx' where security_id = 'sec_spcx';
 update securities set reference_benchmark_id = 'bm_soxx_ref' where security_id = 'sec_nvda';
 update securities set reference_benchmark_id = 'bm_soxx_ref' where security_id = 'sec_amd';
 update securities set reference_benchmark_id = 'bm_soxx_ref' where security_id = 'sec_avgo';
@@ -131,6 +137,7 @@ update securities set reference_benchmark_id = 'bm_soxx_ref' where security_id =
 update securities set reference_benchmark_id = 'bm_qqq_ref' where security_id = 'sec_aapl';
 update securities set reference_benchmark_id = 'bm_qqq_ref' where security_id = 'sec_amzn';
 update securities set reference_benchmark_id = 'bm_qqq_ref' where security_id = 'sec_tsla';
+update securities set reference_benchmark_id = 'bm_qqq_ref' where security_id = 'sec_spcx';
 
 insert into company_profile_versions (profile_version_id, company_id, version, effective_from, key_metrics, exposures, official_sources, priority_rules_version, industry_template, valuation_peers) values
   ('cpv_nvda_v1', 'co_nvda', 1, '2026-11-26T00:00:00Z', '{"revenue","gross_margin_pct","datacenter_revenue","inventory_days"}', '{}'::jsonb, '{}'::jsonb, 'prio-0.1', 'semiconductor', '{}'),

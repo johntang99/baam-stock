@@ -94,7 +94,7 @@ jobs (队列, idempotency_key)
 | security_type | enum | `common`, `adr`, `etf`, `index`（0.7.1：参考品种） |
 | primary_exchange | enum | `XNAS`, `XNYS`, `ARCX`, `XCBO`（0.7.1） |
 | currency | char(3) | `USD` |
-| coverage_tier | enum | `pilot`（首批）, `batch2`, `peer_only`, `reference`（仅作特征：QQQ、SPY、SMH、^VIX，D-31）, `inactive`；1.6 增 `batch3`（第三批：AAPL、AMZN、TSLA，仅日线影子预测，基准 `megacap_peer_v1`，OQ-92） |
+| coverage_tier | enum | `pilot`（首批）, `batch2`, `peer_only`, `reference`（仅作特征：QQQ、SPY、SMH、^VIX，D-31）, `inactive`；1.6 增 `batch3`（第三批：AAPL、AMZN、TSLA，以及 2026-12-04 加入的 SPCX（OQ-94，种子增量，无契约变更），仅日线影子预测，基准 `megacap_peer_v1`，OQ-92） |
 | primary_benchmark_id FK→benchmark_definitions | text | `bm_semis_peer_ex_nvda` |
 | reference_benchmark_id FK→ | text? | `bm_soxx_ref` |
 

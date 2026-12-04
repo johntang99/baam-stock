@@ -82,7 +82,8 @@ def peer_basket_of(security_id: str) -> str:
     tier = next((s["tier"] for s in load("universe")["securities"] if s["ticker"].upper() == own), None)
     for name in bm.get("peer_baskets", []):
         b = bm[name]
-        if tier in b["build_for_tiers"] and own in [c.upper() for c in b["constituents"]]:
+        targets = [*b["constituents"], *b.get("extra_targets", [])]
+        if tier in b["build_for_tiers"] and own in [c.upper() for c in targets]:
             return str(name)
     return str(_tcfg()["peers_from"])
 

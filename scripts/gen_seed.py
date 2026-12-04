@@ -59,7 +59,8 @@ def _peer_basket(
 ) -> None:
     """One equal-weight ex-target basket per constituent whose tier is in build_for_tiers (D-08; OQ-92)."""
     prefix = name.removesuffix("_v1")  # semis_peer_v1 -> bm_semis_peer_ex_<ticker> (ids unchanged since 0.1)
-    for t in peer["constituents"]:
+    # extra_targets (OQ-94): securities outside the list get a basket of all constituents
+    for t in [*peer["constituents"], *peer.get("extra_targets", [])]:
         if by_ticker[t]["tier"] not in peer["build_for_tiers"]:
             continue
         k = t.lower()
@@ -174,7 +175,7 @@ def build() -> dict[str, str]:
                 "security_id": f"sec_{k}",
                 "id_type": "ticker",
                 "value": s["ticker"],
-                "valid_from": uni["identifier_valid_from_placeholder"],
+                "valid_from": s.get("listed") or uni["identifier_valid_from_placeholder"],
                 "valid_to": None,
             }
         )

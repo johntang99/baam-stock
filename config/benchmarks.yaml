@@ -25,6 +25,9 @@ megacap_peer_v1:
   effective_from: "2026-12-04"     # defined today; history uses the version in force at build time (OQ-80, OQ-75)
   defined_at: "2026-12-04T00:00:00Z"
   build_for_tiers: [batch3]
+  # OQ-94 (user 2026-12-04): targets outside the list get a basket of ALL constituents (nothing to exclude); the
+  # existing baskets of the constituents are unchanged.
+  extra_targets: [SPCX]
 qqq_ref:
   benchmark_id: bm_qqq_ref
   kind: etf_reference

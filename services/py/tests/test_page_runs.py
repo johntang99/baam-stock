@@ -89,8 +89,8 @@ def test_no_role_sees_nothing_and_viewers_see_reference_data(conn) -> None:  # t
         assert conn.execute("select count(*) as n from securities").fetchone()["n"] == 0
     with as_user(conn, "u1", "viewer"):
         assert (
-            conn.execute("select count(*) as n from securities").fetchone()["n"] == 24
-        )  # + batch3 and megacap peers (OQ-92)
+            conn.execute("select count(*) as n from securities").fetchone()["n"] == 25
+        )  # + batch3, megacap peers, SPCX (OQ-92, OQ-94)
         assert conn.execute("select count(*) as n from jobs").fetchone()["n"] == 0  # ops data: researcher+
     with as_user(conn, "u1", "researcher"):
         conn.execute("select count(*) from jobs")

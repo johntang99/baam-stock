@@ -15,6 +15,9 @@ securities:
   - {ticker: AAPL, legal_name: "Apple Inc.",                    type: common, exchange: XNAS, tier: batch3,    sector: "Information Technology", industry: "Technology Hardware, Storage & Peripherals"}
   - {ticker: AMZN, legal_name: "Amazon.com, Inc.",              type: common, exchange: XNAS, tier: batch3,    sector: "Consumer Discretionary", industry: "Broadline Retail"}
   - {ticker: TSLA, legal_name: "Tesla, Inc.",                   type: common, exchange: XNAS, tier: batch3,    sector: "Consumer Discretionary", industry: "Automobile Manufacturers"}
+  # SpaceX listed 2026-06-12 (OQ-94). The symbol SPCX was a SPAC ETF until 2026-04-07 (now SPCK): the identifier is valid
+  # from the listing only, and history starts there.
+  - {ticker: SPCX, legal_name: "Space Exploration Technologies Corp.", type: common, exchange: XNAS, tier: batch3, sector: "Industrials", industry: "Aerospace & Defense", listed: "2026-06-12"}
   # remaining megacap_peer_v1 constituents (peer_only)
   - {ticker: MSFT,  legal_name: "Microsoft Corporation",        type: common, exchange: XNAS, tier: peer_only, sector: "Information Technology", industry: "Systems Software"}
   - {ticker: GOOGL, legal_name: "Alphabet Inc. (Class A)",      type: common, exchange: XNAS, tier: peer_only, sector: "Communication Services", industry: "Interactive Media & Services"}
