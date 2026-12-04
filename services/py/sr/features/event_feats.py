@@ -74,9 +74,22 @@ def typed_names() -> list[str]:
     return list(_tcfg()["names"])
 
 
+def peer_basket_of(security_id: str) -> str:
+    """The peer basket built for the security's tier (config/benchmarks.yaml peer_baskets, build_for_tiers): batch3
+    rows read megacap_peer_v1 (OQ-92); everything else keeps `peers_from` (semis_peer_v1)."""
+    bm = load("benchmarks")
+    own = security_id.removeprefix("sec_").upper()
+    tier = next((s["tier"] for s in load("universe")["securities"] if s["ticker"].upper() == own), None)
+    for name in bm.get("peer_baskets", []):
+        b = bm[name]
+        if tier in b["build_for_tiers"] and own in [c.upper() for c in b["constituents"]]:
+            return str(name)
+    return str(_tcfg()["peers_from"])
+
+
 def peers_of(security_id: str) -> list[str]:
     """The row's basket peers (benchmark constituents without itself), as security ids."""
-    cons = load("benchmarks")[_tcfg()["peers_from"]]["constituents"]
+    cons = load("benchmarks")[peer_basket_of(security_id)]["constituents"]
     own = security_id.removeprefix("sec_").upper()
     return [f"sec_{c.lower()}" for c in cons if c.upper() != own]
 

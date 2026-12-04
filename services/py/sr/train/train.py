@@ -551,6 +551,12 @@ def run_training(
     ):  # a given event table (e.g. the filing calendar) is an input
         ev = event_times.astype(str).sort_values(list(event_times.columns)).to_csv(index=False)
         key += "|events:" + hashlib.sha256(ev.encode()).hexdigest()[:16]
+    from sr.train.candidates import VOLUME_RECIPES
+
+    if recipe in VOLUME_RECIPES:  # the 1-minute volume cache is an input (OQ-93)
+        from sr.marketdata.volume_1m import cache_path
+
+        key += "|volume:" + hashlib.sha256(cache_path().read_bytes()).hexdigest()[:16]
     prior = conn.execute("select * from training_runs where idempotency_key = %s", (key,)).fetchone()
     if prior is not None:  # same inputs: return the existing run, never train twice
         ms = conn.execute(

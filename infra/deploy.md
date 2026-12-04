@@ -110,3 +110,9 @@ Update the code: `sudo -u baam git -C /home/baam/baam-stock pull && sudo -u baam
   `schema_migrations` row. Function-only change (`block_onboarding` writes the English alert); the old definition is
   saved in `data/backups/remote_pre_0022_block_onboarding_20261204_0230.sql`. Grants unchanged (authenticated execute).
   No server restart needed: the worker does not call this function.
+- 2026-12-04 (13:17 UTC; user's go for contract-1.6 / batch3, OQ-92): backup `data/backups/remote_pre_0023_20261204_1317.dump`
+  (+ .sha256); 0023 `batch3` applied in one transaction with its `schema_migrations` row; seed synced with every insert
+  `on conflict do nothing` (new: AAPL, AMZN, TSLA as batch3, MSFT, GOOGL, META as peer_only, megacap_peer_v1 baskets for
+  the three, bm_qqq_ref). Data from the Mac: `sr horizon bars` 12,966 Alpaca daily bars (6 tickers × 2,161 sessions,
+  2018-05-01 → 2026-12-03, no refused splits), `sr horizon fundamentals` for the three. Still to do on the server after
+  the code is pulled: `sr filings sync` (calendar on its disk), restart the worker, `sr daily` (queues the new stocks).

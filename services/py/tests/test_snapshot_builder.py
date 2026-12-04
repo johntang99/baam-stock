@@ -298,3 +298,24 @@ def test_ac11_no_news_day_every_5_minutes(conn, fixture_path) -> None:  # type: 
     assert (
         sum(r.row["data_quality"] == "ok" for r in published) >= 70
     )  # the fixture has a few bad-quote stretches
+
+
+def test_benchmark_version_follows_each_security_s_basket(conn) -> None:  # type: ignore[no-untyped-def]
+    """OQ-92: the seed gives AAPL the megacap basket (in force from 2026-12-04) and NVDA keeps the semis basket."""
+    from datetime import date as _date
+
+    import pytest as _pytest
+
+    from sr.snapshot.builder import benchmark_version
+
+    bv, w = benchmark_version(conn, "sec_aapl", _date(2026, 12, 4))
+    assert bv == "bmv_megacap_peer_ex_aapl_v1" and set(w) == {
+        "sec_msft", "sec_amzn", "sec_googl", "sec_meta", "sec_nvda", "sec_tsla"}  # fmt: skip
+    assert abs(sum(w.values()) - 1) < 1e-9
+    assert benchmark_version(conn, "sec_nvda", _date(2026, 12, 4))[0] == "bmv_semis_peer_ex_nvda_v1"
+    with _pytest.raises(KeyError):  # no basket before it was defined
+        benchmark_version(conn, "sec_aapl", _date(2026, 12, 3))
+    r = conn.execute(
+        "select coverage_tier::text t, reference_benchmark_id r from securities where security_id = 'sec_tsla'"
+    ).fetchone()
+    assert (r["t"], r["r"]) == ("batch3", "bm_qqq_ref")

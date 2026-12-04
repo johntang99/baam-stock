@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## Relative-volume features for the intraday models (vlf-0.1) — 2026-12-04 (OQ-93)
+- `sr databento volume`: the owned ohlcv-1m bars (XNAS.ITCH 2023-11-27 → 2024-06, XNAS.BASIC 2024-07 → 2026-11-25) → `cache/volume_1m.parquet` (regular-session bars by END time, split-adjusted; 4.97 M bars, 17 symbols, 753 sessions). Training only.
+- vlf-0.1 (`sr/features/volume_feats.py`): vol_rel_5m / 30m / session-to-date vs the median of the same time of day over the prior 20 sessions of the same source, and vol_rel_30m vs the basket peers; recipes `volume_logit`, `gbdt_volume`. Sessions after the cache refuse (no live volume source).
+- Tests: lookahead refusal, later bars never change a row, vectorised = reference, sources kept apart, split adjustment, refusal past the cache (synthetic 虚构).
+- Result (local DB, ds re-split to 2023-12-11 → 2026-11-25; holdout 2026-08-13 → 11-25, 74 sessions, 18,420 rows): volume_logit Brier 0.6420 vs class_frequency 0.6444 (diff CI −0.0043 – −0.0004) but the 10:00 slot is worse by 0.0106 → gate-0.1 fails; vs the same model without volume −0.0009 (CI −0.0018 – +0.00001). On validation volume was slightly worse. gbdt_volume no change. No edge; nothing submitted.
+
+## Third batch: Apple, Amazon, Tesla — contract-1.6 — 2026-12-04 (OQ-92)
+- Contract-1.6 / migration 0023: `coverage_tier` adds `batch3` (append-only). AAPL, AMZN, TSLA are `batch3`; MSFT, GOOGL, META are `peer_only`.
+- New peer basket `megacap_peer_v1` (AAPL, MSFT, AMZN, GOOGL, META, NVDA, TSLA; equal weight without the target; from 2026-12-04) and QQQ reference `bm_qqq_ref`. The seed generator now builds every basket listed in `config/benchmarks.yaml peer_baskets`.
+- Each security's basket comes from `securities.primary_benchmark_id`; event peers and the SEC filing calendar follow the basket built for the security's tier.
+- `sr horizon bars --securities … --from …`: Alpaca free daily history for securities added later, only for sessions without a stored bar. Splits for AAPL, TSLA, AMZN, GOOGL added to `config/marketdata.yaml`.
+- Daily jobs fetch bars for the six new tickers and publish the 16:30 shadow forecasts for AAPL, AMZN, TSLA. Daily only: no intraday forecasts, no onboarding request.
+- Real-data check (local): neither the chip-trained nor a batch3-trained hz-0.2 model beats the base rate on the three (OQ-92); the deployment is unchanged.
+- Tests: backfill (including a not-yet-settled session), megacap peers, per-security basket lookup.
+
 ## Menu and page headings in English only — 2026-12-04
 - The small Chinese labels after each top-menu item (监控, 预测, …) and after the page headings (33 pages: market, stock steps, replay, ops, research admin, sign-in) are removed, with their `.zh` style.
 

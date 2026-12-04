@@ -267,11 +267,11 @@ def direction_inputs(
 
 def tier(model_status: str, public_security: bool = True) -> str:
     """Only a live (approved) model is shown as validated; everything else stays internal (D-33). A security that is
-    not covered yet (still onboarding: coverage_tier other than pilot / batch2) is internal too (DP 3.08; OQ-73)."""
+    not covered yet (still onboarding: coverage_tier other than pilot / batch2 / batch3) is internal too (DP 3.08; OQ-73)."""
     return "validated_public" if model_status == "live" and public_security else "internal_shadow"
 
 
-PUBLIC_TIERS = ("pilot", "batch2")
+PUBLIC_TIERS = ("pilot", "batch2", "batch3")  # batch3: daily horizons only (contract-1.6, OQ-92)
 
 
 def security_is_public(conn: Conn, security_id: str) -> bool:

@@ -83,7 +83,7 @@ export function supabaseSource(db: SupabaseClient): DataSource {
 
   async function summaries(filterTicker?: string): Promise<SecuritySummary[]> {
     const secs = rows<{ security_id: string; company_id: string; coverage_tier: string }>(
-      await db.from("securities").select("security_id, company_id, coverage_tier").in("coverage_tier", ["pilot", "batch2"]),
+      await db.from("securities").select("security_id, company_id, coverage_tier").in("coverage_tier", ["pilot", "batch2", "batch3"]),
     );
     const ids = rows<{ security_id: string; value: string }>(
       await db.from("security_identifiers").select("security_id, value").eq("id_type", "ticker").is("valid_to", null),

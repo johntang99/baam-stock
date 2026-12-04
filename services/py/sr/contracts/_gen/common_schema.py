@@ -17,8 +17,8 @@ class Common(RootModel[Any]):
     )
 
 
-class SchemaVersion(RootModel[Literal["contract-1.5"]]):
-    root: Literal["contract-1.5"]
+class SchemaVersion(RootModel[Literal["contract-1.6"]]):
+    root: Literal["contract-1.6"]
 
 
 class Timestamp(RootModel[AwareDatetime]):
@@ -88,6 +88,7 @@ class CoverageTier(StrEnum):
     peer_only = "peer_only"
     reference = "reference"
     inactive = "inactive"
+    batch3 = "batch3"
 
 
 class Exchange(StrEnum):

@@ -35,6 +35,13 @@ def typed_event_features() -> list[str]:
     return [*event_features(), *typed_names()]
 
 
+def volume_features() -> list[str]:
+    """market + evf-0.1 + vlf-0.1 relative volume (OQ-93)."""
+    from sr.features.volume_feats import names as volume_names
+
+    return [*event_features(), *volume_names()]
+
+
 def needs_events(features: list[str]) -> bool:
     return any(f.startswith("event_") for f in features)
 

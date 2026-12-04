@@ -10,6 +10,12 @@ databento:
   minute_quotes:
     - {dataset: XNAS.ITCH, schema: bbo-1m}
     - {dataset: XNAS.BASIC, schema: cbbo-1m}
+  # 1-minute traded volume for training (OQ-93, vlf-0.1): ohlcv-1m bought 2026-12-01 ($5.81). XNAS.ITCH = Nasdaq
+  # venue only (2023-11-27 → 2024-06), XNAS.BASIC = Nasdaq Basic incl. the FINRA / Nasdaq TRF (2024-07 →): different
+  # volume levels, kept apart by `source`. `sr databento volume` -> cache/volume_1m.parquet. Never used live.
+  minute_volume:
+    - {dataset: XNAS.ITCH, schema: ohlcv-1m}
+    - {dataset: XNAS.BASIC, schema: ohlcv-1m}
   status: {dataset: XNAS.ITCH, schema: status}            # halts; listing venue for most of the universe
   # official open / close crosses come from each security's listing exchange
   closes:
@@ -32,6 +38,12 @@ databento:
     - {symbol: AVGO, ex_date: 2024-07-15, ratio: 10, status: proposed}
     - {symbol: LRCX, ex_date: 2024-10-03, ratio: 10, status: proposed}
     - {symbol: SMH,  ex_date: 2023-05-05, ratio: 2,  status: proposed}
+    # OQ-92 batch3 + megacap peers (public split announcements; checked against the raw close jumps on load)
+    - {symbol: AAPL,  ex_date: 2020-08-31, ratio: 4,  status: proposed}
+    - {symbol: TSLA,  ex_date: 2020-08-31, ratio: 5,  status: proposed}
+    - {symbol: TSLA,  ex_date: 2022-08-25, ratio: 3,  status: proposed}
+    - {symbol: AMZN,  ex_date: 2022-06-06, ratio: 20, status: proposed}
+    - {symbol: GOOGL, ex_date: 2022-07-18, ratio: 20, status: proposed}
     - {symbol: SOXX, ex_date: 2024-03-07, ratio: 3,  status: proposed}
     # Confirmed by the user 2026-12-01; ratio from the previous close / ex-date opening cross (KLAC 2411.64 / 238.41
     # = 10.12, SOXX 450.41 / 143.08 = 3.15; NVDA's known 10:1 shows 10.04 the same way):

@@ -75,7 +75,7 @@ export default async function Stock({ params, searchParams }: { params: Promise<
   const analysis = steps.reasoning?.analyses[0] ?? null;
   const expl = (analysis?.market_explanation ?? null) as Record<string, Statement[] | undefined> | null;
   const readiness = (sn?.prediction_readiness ?? null) as Readiness | null;
-  const tickers = secs.filter((x) => x.coverage_tier === "pilot" || x.coverage_tier === "batch2" || x.security_id === s.security_id);
+  const tickers = secs.filter((x) => x.coverage_tier === "pilot" || x.coverage_tier === "batch2" || x.coverage_tier === "batch3" || x.security_id === s.security_id);
   const preds = pr.ok ? pr.data : [];
   const newest = [...preds].sort((a, b) => String(b.published_at ?? "").localeCompare(String(a.published_at ?? "")));
   const latest = [...SHORT_ROWS, ...HORIZON_ROWS].map((row) => ({ row, p: newest.find((p) => p.target_row_id === row) ?? null })).filter((x) => x.p);

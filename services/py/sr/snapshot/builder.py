@@ -99,7 +99,14 @@ def market_state(as_of: datetime, session: Session, latest: dict[str, Any] | Non
 
 # ---------------------------------------------------------------- DB reads (point in time)
 def benchmark_version(conn: Conn, security_id: str, session_date: date) -> tuple[str, dict[str, float]]:
-    bid = f"{load('snapshot')['benchmark_prefix']}{security_id.removeprefix('sec_')}"
+    # the security's own basket (securities.primary_benchmark_id: semis or megacap, OQ-92); the configured prefix only
+    # for a security that has none set
+    sec = conn.execute(
+        "select primary_benchmark_id from securities where security_id = %s", (security_id,)
+    ).fetchone()
+    bid = (sec or {}).get("primary_benchmark_id") or (
+        f"{load('snapshot')['benchmark_prefix']}{security_id.removeprefix('sec_')}"
+    )
     row = conn.execute(
         """select benchmark_version_id, constituents from benchmark_versions
             where benchmark_id = %s and effective_from <= %s and (effective_to is null or effective_to > %s)

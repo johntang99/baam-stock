@@ -1,5 +1,5 @@
 /* AUTO-GENERATED from packages/contracts/schemas by scripts/gen-ts.mjs. Do not edit. */
-export type SchemaVersion = "contract-1.5"
+export type SchemaVersion = "contract-1.6"
 
 export type Audience = ("internal" | "selected_v1" | "selected_v2" | "selected_v3")
 /**
@@ -1331,7 +1331,7 @@ vendor_source_id: string
 adjustment_basis: string
 }
 
-export type CoverageTier = ("pilot" | "batch2" | "peer_only" | "reference" | "inactive")
+export type CoverageTier = ("pilot" | "batch2" | "peer_only" | "reference" | "inactive" | "batch3")
 
 /**
  * DC §3.1
@@ -1825,4 +1825,4 @@ received_at: Timestamp
 available_at: Timestamp
 }
 
-export const SCHEMA_VERSION = "contract-1.5" as const;
+export const SCHEMA_VERSION = "contract-1.6" as const;

@@ -230,3 +230,24 @@ def test_worker_runs_the_data_jobs_and_retries_a_missing_bar(conn, tmp_path, mon
 def test_no_bar_for_the_session_before_the_settle_time(hm: str) -> None:
     http = FakeHttp({"NVDA": [bar(D2, 101.0)]})
     assert AlpacaDailyBars(http, clock=lambda: et(D2, hm)).bars(["sec_nvda"], D2, D2).empty
+
+
+# ---------------------------------------------------------------- OQ-92: batch3 history backfill (synthetic)
+def test_backfill_adds_only_missing_sessions_and_nothing_after_the_clock(conn) -> None:  # type: ignore[no-untyped-def]
+    """A security added later gets its history from Alpaca; stored sessions (any source) are never replaced, and a
+    session whose bar has not settled at the clock is not taken (negative time test)."""
+    from sr.marketdata.providers.alpaca import backfill_daily_bars
+
+    _history(conn)  # NVDA / AMD Databento bars to 12-01
+    days = (date(2026, 11, 27), date(2026, 11, 30), D1, D2)
+    http = FakeHttp({"NVDA": [bar(d, 100.0, o=99.0) for d in days], "AAPL": [bar(d, 200.0) for d in days]})
+    r = backfill_daily_bars(
+        conn, AlpacaDailyBars(http, clock=lambda: et(D2, "16:10")), ["sec_aapl", "sec_nvda"], days[0], D2
+    )
+    assert r["per_security"]["sec_aapl"] == {"sessions": 3, "from": "2026-11-27", "to": "2026-12-01"}
+    assert "sec_nvda" not in r["per_security"]  # its Databento sessions stay; D2 has not settled at 16:10
+    got = conn.execute(
+        "select security_id, max(session_date) d, min(source_id) s from daily_bars group by 1"
+    ).fetchall()
+    assert {g["security_id"]: (g["d"], g["s"]) for g in got} == {
+        "sec_aapl": (D1, SOURCE_ID), "sec_nvda": (D1, "src_databento"), "sec_amd": (D1, "src_databento")}  # fmt: skip

@@ -15,6 +15,16 @@ typed_event_features:
   recent_sessions: 3                 # "recent" = known after the close of the session this many sessions back
   other_hours: 24
   peers_from: semis_peer_v1          # config/benchmarks.yaml constituents (the row's own ticker excluded)
+# vlf-0.1 relative volume (OQ-93): from the bought ohlcv-1m bars (sr databento volume; 2023-11-27 → 2026-11-25).
+# Log ratio of volume up to the sample time vs the median of the same time of day over prior sessions of the same
+# source (Nasdaq-only before 2024-07, Nasdaq Basic after). Training / evaluation only: no live volume source.
+volume_features:
+  version: vlf-0.1
+  names: [vol_rel_5m, vol_rel_30m, vol_rel_sod, vol_rel_30m_vs_basket]
+  short_min: 5
+  window_min: 30
+  lookback_sessions: 20
+  min_sessions: 10                   # fewer prior sessions of the same source -> NaN
 market_event_logit:
   C: 1.0
   max_iter: 2000

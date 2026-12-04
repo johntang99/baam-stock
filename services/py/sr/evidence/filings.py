@@ -99,8 +99,10 @@ def fetch_calendar(transport: Transport, tickers: list[str], since: str | None =
 
 
 def default_tickers() -> list[str]:
-    """The semis peer basket plus the onboarded second batch (TSM, MRVL)."""
-    return list(dict.fromkeys([*load("benchmarks")["semis_peer_v1"]["constituents"], "TSM", "MRVL"]))
+    """Every peer basket's constituents (semis, megacap: OQ-92) plus the onboarded second batch (TSM, MRVL)."""
+    bm = load("benchmarks")
+    cons = [c for name in bm["peer_baskets"] for c in bm[name]["constituents"]]
+    return list(dict.fromkeys([*cons, "TSM", "MRVL"]))
 
 
 def sync_calendar(tickers: list[str] | None = None, transport: Transport | None = None) -> pd.DataFrame:

@@ -49,6 +49,89 @@ def sec_key(s: dict[str, Any]) -> str:
     return str(s.get("id") or s["ticker"]).lower()
 
 
+def _peer_basket(
+    name: str,
+    peer: dict[str, Any],
+    by_ticker: dict[str, dict[str, Any]],
+    defs: list[dict[str, Any]],
+    versions: list[dict[str, Any]],
+    updates: list[str],
+) -> None:
+    """One equal-weight ex-target basket per constituent whose tier is in build_for_tiers (D-08; OQ-92)."""
+    prefix = name.removesuffix("_v1")  # semis_peer_v1 -> bm_semis_peer_ex_<ticker> (ids unchanged since 0.1)
+    for t in peer["constituents"]:
+        if by_ticker[t]["tier"] not in peer["build_for_tiers"]:
+            continue
+        k = t.lower()
+        cons = [c for c in peer["constituents"] if c != t]
+        weights = [1 / len(cons)] * len(cons)  # equal weight ex target (D-08), full precision
+        defs.append(
+            {
+                "benchmark_id": f"bm_{prefix}_ex_{k}",
+                "kind": "peer_basket",
+                "target_security_id": f"sec_{k}",
+                "methodology": peer["methodology"],
+                "missing_rule": peer["missing_rule"],
+            }
+        )
+        versions.append(
+            {
+                "benchmark_version_id": f"bmv_{prefix}_ex_{k}_v{peer['version']}",
+                "benchmark_id": f"bm_{prefix}_ex_{k}",
+                "version": peer["version"],
+                "effective_from": peer["effective_from"],
+                "effective_to": None,
+                "constituents": [
+                    {"security_id": f"sec_{c.lower()}", "weight": wt}
+                    for c, wt in zip(cons, weights, strict=True)
+                ],
+                "sync_tolerance_ms": peer["sync_tolerance_ms"],
+                "defined_at": peer["defined_at"],
+            }
+        )
+        updates.append(
+            f"update securities set primary_benchmark_id = 'bm_{prefix}_ex_{k}' where security_id = 'sec_{k}';"
+        )
+
+
+def _reference(
+    sx: dict[str, Any],
+    sync_ms: int,
+    secs: list[dict[str, Any]],
+    defs: list[dict[str, Any]],
+    versions: list[dict[str, Any]],
+    updates: list[str],
+) -> None:
+    """An ETF reference benchmark and the securities that show it (D-08 SOXX; OQ-92 QQQ)."""
+    defs.append(
+        {
+            "benchmark_id": sx["benchmark_id"],
+            "kind": sx["kind"],
+            "target_security_id": None,
+            "methodology": sx["methodology"],
+            "missing_rule": sx["missing_rule"],
+        }
+    )
+    versions.append(
+        {
+            "benchmark_version_id": f"bmv_{sx['benchmark_id'][3:]}_v{sx['version']}",
+            "benchmark_id": sx["benchmark_id"],
+            "version": sx["version"],
+            "effective_from": sx["effective_from"],
+            "effective_to": None,
+            "constituents": [{"security_id": f"sec_{sx['security'].lower()}", "weight": 1.0}],
+            "sync_tolerance_ms": sync_ms,
+            "defined_at": sx["defined_at"],
+        }
+    )
+    for s in secs:
+        if s["tier"] in sx["reference_for_tiers"]:
+            updates.append(
+                f"update securities set reference_benchmark_id = '{sx['benchmark_id']}' "
+                f"where security_id = 'sec_{sec_key(s)}';"
+            )
+
+
 def build() -> dict[str, str]:
     uni = load("universe")
     bm = load("benchmarks")
@@ -96,69 +179,13 @@ def build() -> dict[str, str]:
             }
         )
 
-    peer = bm["semis_peer_v1"]
-    defs, versions, updates = [], [], []
-    for t in peer["constituents"]:
-        if by_ticker[t]["tier"] not in peer["build_for_tiers"]:
-            continue
-        k = t.lower()
-        cons = [c for c in peer["constituents"] if c != t]
-        weights = [1 / len(cons)] * len(cons)  # equal weight ex target (D-08), full precision
-        defs.append(
-            {
-                "benchmark_id": f"bm_semis_peer_ex_{k}",
-                "kind": "peer_basket",
-                "target_security_id": f"sec_{k}",
-                "methodology": peer["methodology"],
-                "missing_rule": peer["missing_rule"],
-            }
-        )
-        versions.append(
-            {
-                "benchmark_version_id": f"bmv_semis_peer_ex_{k}_v{peer['version']}",
-                "benchmark_id": f"bm_semis_peer_ex_{k}",
-                "version": peer["version"],
-                "effective_from": peer["effective_from"],
-                "effective_to": None,
-                "constituents": [
-                    {"security_id": f"sec_{c.lower()}", "weight": wt}
-                    for c, wt in zip(cons, weights, strict=True)
-                ],
-                "sync_tolerance_ms": peer["sync_tolerance_ms"],
-                "defined_at": peer["defined_at"],
-            }
-        )
-        updates.append(
-            f"update securities set primary_benchmark_id = 'bm_semis_peer_ex_{k}' where security_id = 'sec_{k}';"
-        )
-    sx = bm["soxx_ref"]
-    defs.append(
-        {
-            "benchmark_id": sx["benchmark_id"],
-            "kind": sx["kind"],
-            "target_security_id": None,
-            "methodology": sx["methodology"],
-            "missing_rule": sx["missing_rule"],
-        }
-    )
-    versions.append(
-        {
-            "benchmark_version_id": f"bmv_{sx['benchmark_id'][3:]}_v{sx['version']}",
-            "benchmark_id": sx["benchmark_id"],
-            "version": sx["version"],
-            "effective_from": sx["effective_from"],
-            "effective_to": None,
-            "constituents": [{"security_id": f"sec_{sx['security'].lower()}", "weight": 1.0}],
-            "sync_tolerance_ms": peer["sync_tolerance_ms"],
-            "defined_at": sx["defined_at"],
-        }
-    )
-    for s in secs:
-        if s["tier"] in sx["reference_for_tiers"]:
-            updates.append(
-                f"update securities set reference_benchmark_id = '{sx['benchmark_id']}' "
-                f"where security_id = 'sec_{sec_key(s)}';"
-            )
+    defs: list[dict[str, Any]] = []
+    versions: list[dict[str, Any]] = []
+    updates: list[str] = []
+    for basket in bm["peer_baskets"]:  # semis_peer_v1 (D-08), megacap_peer_v1 (OQ-92)
+        _peer_basket(basket, bm[basket], by_ticker, defs, versions, updates)
+    for ref in bm["reference_benchmarks"]:  # soxx_ref (D-08), qqq_ref (OQ-92)
+        _reference(bm[ref], bm["semis_peer_v1"]["sync_tolerance_ms"], secs, defs, versions, updates)
 
     profiles = []
     semi = tpl["templates"]["semiconductor"]

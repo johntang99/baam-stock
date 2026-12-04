@@ -153,3 +153,14 @@ def test_daily_earnings_inputs_are_known_by_the_1630_forecast() -> None:
     )  # AMD known only after Thu 16:30
     assert "earn_reaction_pp" in names("hz-0.2") and "event_count_5d" not in names("hz-0.2")
     assert names() == names("hz-0.1") and "earn_tonight" not in names()
+
+
+def test_batch3_peers_come_from_the_megacap_basket() -> None:
+    """OQ-92: AAPL / AMZN / TSLA read megacap_peer_v1; the pilots keep semis_peer_v1 (NVDA is in both lists)."""
+    from sr.evidence.filings import default_tickers
+    from sr.features.event_feats import peer_basket_of
+
+    assert peer_basket_of("sec_aapl") == "megacap_peer_v1" and peer_basket_of("sec_nvda") == "semis_peer_v1"
+    assert peers_of("sec_tsla") == ["sec_aapl", "sec_msft", "sec_amzn", "sec_googl", "sec_meta", "sec_nvda"]
+    assert "sec_amd" in peers_of("sec_nvda") and "sec_aapl" not in peers_of("sec_nvda")
+    assert {"AAPL", "AMZN", "TSLA", "MSFT", "GOOGL", "META", "TSM", "MRVL"} <= set(default_tickers())

@@ -24,8 +24,9 @@ signal_paper:                # DP 6.06: the daily paper book (only queued when c
 horizon_settle:              # DP 5.08: settle horizon windows whose last close has a daily bar
   after_close_min: 45
 daily_data:                  # OQ-88: the daily shadow line on free data (sr daily <date> --enqueue; a timer runs it each morning)
-  bar_symbols: [NVDA, AMD, AVGO, MU, TSM, MRVL, INTC, QCOM, TXN, ADI, AMAT, LRCX, KLAC, SOXX, SMH, QQQ, SPY]   # forecasts + peer baskets + ETFs
-  forecast_securities: [sec_nvda, sec_amd, sec_avgo, sec_mu]   # first batch; horizon_publish still needs horizon.enabled
+  bar_symbols: [NVDA, AMD, AVGO, MU, TSM, MRVL, INTC, QCOM, TXN, ADI, AMAT, LRCX, KLAC, SOXX, SMH, QQQ, SPY,
+                AAPL, AMZN, TSLA, MSFT, GOOGL, META]   # forecasts + peer baskets + ETFs (+ batch3 and megacap peers, OQ-92)
+  forecast_securities: [sec_nvda, sec_amd, sec_avgo, sec_mu, sec_aapl, sec_amzn, sec_tsla]   # first batch + batch3; horizon_publish still needs horizon.enabled
   fundamentals_sync: {after_close_min: 10}   # SEC companyfacts (a filing is usable from 23:59 ET of its filing date)
   bars_daily: {after_close_min: 20}          # Alpaca free SIP bars lag 15 min; a missing bar fails the job and it retries
   filings_sync: {after_close_min: 25}        # before the 16:30 forecasts, so an after-close earnings release counts

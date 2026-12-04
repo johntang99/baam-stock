@@ -113,7 +113,7 @@ def main(argv: list[str] | None = None) -> int:
     tr.add_argument("--dataset", required=True)
     tr.add_argument("--recipe", default="market_logit",
                     choices=["market_logit", "market_event_logit", "gbdt_direction", "market_sector", "market_sector_company",
-                             "event_typed_logit", "gbdt_typed"])  # fmt: skip
+                             "event_typed_logit", "gbdt_typed", "volume_logit", "gbdt_volume"])  # fmt: skip
     tr.add_argument("--filings", action="store_true",
                     help="event features from the SEC filing calendar (sr filings sync) instead of DB events (OQ-86)")  # fmt: skip
     tr.add_argument("--seed", type=int, default=None)
@@ -169,7 +169,17 @@ def main(argv: list[str] | None = None) -> int:
     )
     hz.add_argument(
         "action",
-        choices=["dataset", "train", "evaluate", "publish", "settle", "fundamentals", "dividends", "vix"],
+        choices=[
+            "dataset",
+            "train",
+            "evaluate",
+            "publish",
+            "settle",
+            "fundamentals",
+            "dividends",
+            "vix",
+            "bars",
+        ],
     )
     hz.add_argument("--target", default="close_5d", choices=["close_1d", "close_5d", "close_20d"])
     hz.add_argument("--securities", default="sec_nvda,sec_amd,sec_avgo,sec_mu")
@@ -216,7 +226,7 @@ def main(argv: list[str] | None = None) -> int:
         "databento",
         help="D-13 Databento: estimate / fetch (spends, needs --yes) / build cache / load daily bars",
     )
-    dbn.add_argument("action", choices=["estimate", "fetch", "build", "load-daily", "splits"])
+    dbn.add_argument("action", choices=["estimate", "fetch", "build", "load-daily", "splits", "volume"])
     dbn.add_argument("--kinds", default="quotes,status", help="estimate/fetch: quotes,status,closes,daily")
     dbn.add_argument("--symbols", default=None, help="default: the 17-symbol universe")
     dbn.add_argument("--from", dest="start", default=None)
@@ -814,6 +824,11 @@ def cmd_databento(a: argparse.Namespace) -> int:
     if a.action == "build":
         print(_json.dumps(dbx.build_cache(force=a.force), indent=2))
         return 0
+    if a.action == "volume":  # OQ-93: owned ohlcv-1m files -> cache/volume_1m.parquet (local, free)
+        from sr.marketdata.volume_1m import build_volume_cache
+
+        print(_json.dumps(build_volume_cache(force=a.force), indent=2, default=str))
+        return 0
     if a.action == "splits":
         import pandas as pd
 
@@ -873,6 +888,13 @@ def cmd_horizon(a: argparse.Namespace) -> int:
             from sr.horizon.fundamentals import sync_fundamentals
 
             out = sync_fundamentals(conn, a.securities.split(","))
+        elif a.action == "bars":  # Alpaca free SIP daily history for securities added later (OQ-92)
+            from sr.marketdata.providers.alpaca import AlpacaDailyBars, backfill_daily_bars
+
+            end = date.fromisoformat(a.end) if a.end else at.date()
+            out = backfill_daily_bars(
+                conn, AlpacaDailyBars(), a.securities.split(","), date.fromisoformat(a.start), end
+            )
         elif a.action == "dividends":  # Alpaca free corporate actions -> dividend_cash on stored bars (OQ-89)
             from sr.marketdata.providers.alpaca import AlpacaDailyBars, apply_dividends
 

@@ -11,6 +11,14 @@ securities:
   # batch2 (第二批)
   - {ticker: TSM,  legal_name: "Taiwan Semiconductor Manufacturing Company Limited", type: adr, exchange: XNYS, tier: batch2, sector: "Information Technology", industry: Semiconductors}
   - {ticker: MRVL, legal_name: "Marvell Technology, Inc.",      type: common, exchange: XNAS, tier: batch2,    sector: "Information Technology", industry: Semiconductors}
+  # batch3 (第三批; contract-1.6, OQ-92): daily shadow forecasts only, against megacap_peer_v1
+  - {ticker: AAPL, legal_name: "Apple Inc.",                    type: common, exchange: XNAS, tier: batch3,    sector: "Information Technology", industry: "Technology Hardware, Storage & Peripherals"}
+  - {ticker: AMZN, legal_name: "Amazon.com, Inc.",              type: common, exchange: XNAS, tier: batch3,    sector: "Consumer Discretionary", industry: "Broadline Retail"}
+  - {ticker: TSLA, legal_name: "Tesla, Inc.",                   type: common, exchange: XNAS, tier: batch3,    sector: "Consumer Discretionary", industry: "Automobile Manufacturers"}
+  # remaining megacap_peer_v1 constituents (peer_only)
+  - {ticker: MSFT,  legal_name: "Microsoft Corporation",        type: common, exchange: XNAS, tier: peer_only, sector: "Information Technology", industry: "Systems Software"}
+  - {ticker: GOOGL, legal_name: "Alphabet Inc. (Class A)",      type: common, exchange: XNAS, tier: peer_only, sector: "Communication Services", industry: "Interactive Media & Services"}
+  - {ticker: META,  legal_name: "Meta Platforms, Inc.",         type: common, exchange: XNAS, tier: peer_only, sector: "Communication Services", industry: "Interactive Media & Services"}
   # remaining semis_peer_v1 constituents (peer_only)
   - {ticker: QCOM, legal_name: "QUALCOMM Incorporated",         type: common, exchange: XNAS, tier: peer_only, sector: "Information Technology", industry: Semiconductors}
   - {ticker: TXN,  legal_name: "Texas Instruments Incorporated", type: common, exchange: XNAS, tier: peer_only, sector: "Information Technology", industry: Semiconductors}

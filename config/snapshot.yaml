@@ -10,7 +10,7 @@ quality:
   version: quality-0.2
   stale_after_s: 60                  # regular hours: market watermark older than this -> stale
   source_latency_max_ms: 60000       # a source slower than this in the collection run -> issue "latency" (OQ-53)
-benchmark_prefix: bm_semis_peer_ex_  # + ticker -> benchmark_definitions.benchmark_id
+benchmark_prefix: bm_semis_peer_ex_  # + ticker -> benchmark_definitions.benchmark_id when securities.primary_benchmark_id is null
 # market_move rules moved to config/market_move_rules.yaml (DP 2.03)
 summary:
   extended_relative_unavailable: "After-hours benchmark cannot be computed; showing the absolute move only"

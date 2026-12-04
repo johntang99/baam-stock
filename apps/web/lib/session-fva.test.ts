@@ -9,7 +9,7 @@ import { etClock, LookaheadError, sessionFva, slotMarks, SLOTS } from "./session
 
 const row = (over: Partial<ForecastVsActual>): ForecastVsActual =>
   ({
-    schema_version: "contract-1.5",
+    schema_version: "contract-1.6",
     prediction_id: "pred_x",
     security_id: "sec_nvda",
     session_date: "2026-12-01",

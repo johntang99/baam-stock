@@ -228,6 +228,30 @@ def update_daily_bars(
             "refused": source.refused}  # fmt: skip
 
 
+def backfill_daily_bars(
+    conn: Conn, source: AlpacaDailyBars, security_ids: Sequence[str], start: date, end: date
+) -> dict[str, Any]:
+    """History for securities added after the Databento daily load (OQ-92: batch3 and the megacap peers): Alpaca's
+    free SIP bars for [start, end], only for sessions a security has no bar for yet (stored history from any source
+    is never replaced). A close jump that is not a configured split refuses the whole symbol (as in daily updates)."""
+    from sr.horizon.bars import ingest_bars
+
+    have = {
+        (r["security_id"], r["session_date"])
+        for r in conn.execute(
+            "select distinct security_id, session_date from daily_bars where security_id = any(%s)",
+            (list(security_ids),),
+        ).fetchall()
+    }
+    f = source.bars(security_ids, start, end)
+    keep = [(s, d) not in have for s, d in zip(f["security_id"], f["session_date"], strict=True)]
+    counts = ingest_bars(conn, f[keep].reset_index(drop=True), SOURCE_ID)
+    per = f[keep].groupby("security_id")["session_date"].agg(["count", "min", "max"])
+    return {"counts": counts, "refused": source.refused,
+            "per_security": {k: {"sessions": int(v["count"]), "from": v["min"].isoformat(), "to": v["max"].isoformat()}
+                             for k, v in per.iterrows()}}  # fmt: skip
+
+
 def apply_dividends(
     conn: Conn, source: AlpacaDailyBars, security_ids: Sequence[str], start: date, end: date
 ) -> dict[str, Any]:
