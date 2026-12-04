@@ -156,6 +156,15 @@ def test_unresolvable_ticker_blocks(conn, doc_storage) -> None:  # type: ignore[
     )
 
 
+def test_manual_block_alert_is_english(conn) -> None:  # type: ignore[no-untyped-def]
+    """0022: a researcher's manual block writes the same English alert as the worker's automatic block."""
+    with as_user(conn, "r1", "researcher"):
+        oid = conn.execute("select * from create_onboarding('DUPE', 'peer_only')").fetchone()["onboarding_id"]
+        conn.execute("select block_onboarding(%s, %s)", (oid, "waiting for a vendor sample"))
+    msg = conn.execute("select message from alerts where ref = %s", (oid,)).fetchone()["message"]
+    assert msg == "DUPE onboarding blocked: waiting for a vendor sample"
+
+
 # ---------------------------------------------------------------- AC-32
 def _to_validation(conn, doc_storage, history) -> str:  # type: ignore[no-untyped-def]
     with as_user(conn, "r1", "researcher"):

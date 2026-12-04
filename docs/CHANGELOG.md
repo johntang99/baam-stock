@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## Migration 0022: English alert for a manual onboarding block — 2026-12-03 (OQ-91)
+- `block_onboarding` (from 0008) is redefined with the same signature, checks and writes. Its alert now reads "<TICKER> onboarding blocked: <reason>", the same wording as the worker's automatic block. No table, column, enum or contract change; existing alerts keep their text.
+- Test: `test_manual_block_alert_is_english` (test_onboarding.py).
+
 ## English text in new records — 2026-12-03 (OQ-91)
 - Records the system writes are now in English: settlement reasons (60-minute, daily horizons, event outcomes and conditional forecasts), the market-explanation reasoning steps, user-submission steps and verdicts, insider-trade claims, the valuation note, the restricted-material placeholder, health / docket / slot alerts, onboarding blockers and checklist labels, the 7a reminder note.
 - Config templates translated: snapshot summaries, reasoning timing notes, exposure channels, cross-industry readings, policy exposure notes, onboarding labels, test-company names. Composed text uses "; " and ASCII parentheses.

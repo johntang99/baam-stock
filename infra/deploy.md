@@ -106,3 +106,7 @@ Update the code: `sudo -u baam git -C /home/baam/baam-stock pull && sudo -u baam
   transaction per migration together with its `supabase_migrations.schema_migrations` row. Verified: schema diff 0
   lines against a fresh build (public + trading); seed tables identical (compared in UTC). Old v1 industry templates stay
   (versioned history).
+- 2026-12-04 (02:30 UTC; user's go 2026-12-03): 0022 `onboarding_alert_text` applied in one transaction with its
+  `schema_migrations` row. Function-only change (`block_onboarding` writes the English alert); the old definition is
+  saved in `data/backups/remote_pre_0022_block_onboarding_20261204_0230.sql`. Grants unchanged (authenticated execute).
+  No server restart needed: the worker does not call this function.
