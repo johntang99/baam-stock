@@ -75,13 +75,13 @@ def _save(conn: Conn, oid: str, row: dict[str, Any], **cols: Any) -> None:
 def _block(
     conn: Conn, oid: str, row: dict[str, Any], reasons: list[str], actor: str, now: datetime
 ) -> Advance:
-    msg = "；".join(reasons)[:900]
+    msg = "; ".join(reasons)[:900]
     _save(conn, oid, row, stage="blocked", blocked_reason=msg)
     audit(conn, oid, "blocked", actor, now, row["stage"], "blocked", reason=msg, detail={"reasons": reasons})
     conn.execute(
         """insert into alerts (alert_id, severity, kind, ref, opened_at, message)
            values (%s, 'warning', 'onboarding_blocked', %s, %s, %s)""",
-        (new_id("alert"), oid, now, f"{row['ticker']} 接入受阻：{msg}"[:1000]),
+        (new_id("alert"), oid, now, f"{row['ticker']} onboarding blocked: {msg}"[:1000]),
     )
     return Advance(oid, row["stage"], "blocked", "blocked", reasons)
 
@@ -160,7 +160,14 @@ def advance_onboarding(conn: Conn, oid: str, ctx: OnboardingContext, actor: str,
             r = resolve.resolve(row["ticker"], ctx.transport)
             if r.status != "resolved":
                 set_item(cl, "identifiers", "failed", resolve.as_evidence(r, None, None, False, t))
-                return _block(conn, oid, row, [f"标识解析失败：{r.status}（{'; '.join(r.notes)}）"], actor, t)
+                return _block(
+                    conn,
+                    oid,
+                    row,
+                    [f"Identifier resolution failed: {r.status} ({'; '.join(r.notes)})"],
+                    actor,
+                    t,
+                )
             co_id, sec_id, created = resolve.apply(conn, r, t.date())
             set_item(cl, "identifiers", "done", resolve.as_evidence(r, co_id, sec_id, created, t))
             row_cols: dict[str, Any] = {"cik": r.cik, "primary_exchange": r.exchange}

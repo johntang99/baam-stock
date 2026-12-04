@@ -175,7 +175,7 @@ def process_policy_document(
                 "status": "insufficient",
                 "observed_facts": [
                     {
-                        "text": f"{claim}（{rec.get('publication_date')} 公布，精度=日）",
+                        "text": f"{claim} (published {rec.get('publication_date')}, day precision)",
                         "evidence_ids": [m.evidence_id],
                         "quote_ids": [],
                         "item_ids": [],
@@ -184,7 +184,9 @@ def process_policy_document(
                 ],
                 "possible_drivers": [],
                 "counter_evidence": [],
-                "unexplained": ["对该证券的影响方向待公司披露与行情数据确认"],
+                "unexplained": [
+                    "The direction of the impact on this security awaits company disclosures and market data"
+                ],
                 "concurrent_events": [],
             },
             "prediction_readiness": {

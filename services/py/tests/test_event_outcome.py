@@ -224,7 +224,9 @@ def test_ac43_official_sources_conflict_goes_to_manual_review(conn, world) -> No
         "合成审核：监管禁令优先",
         [b],
     )
-    assert m.status == "settled" and m.row is not None and "人工审核（reviewer-1）" in m.row["reason_text"]
+    assert (
+        m.status == "settled" and m.row is not None and "Manual review (reviewer-1)" in m.row["reason_text"]
+    )
     with pytest.raises(ValueError):
         eo.resolve_manually(conn, pid, "outperform", "reviewer-1", DEADLINE, "not a class")
 
@@ -249,7 +251,7 @@ def test_confirmed_only_after_deadline_is_judged_on_public_confirmation(conn, wo
     r = settle(conn, pid, EMPTY, utc(2027, 1, 5, 14))
     assert r.row is not None and r.row["event_outcome"] == "no_confirmation"
     assert r.row["public_confirmation_at"] == filed and r.row["legal_effective_at"] == legal
-    assert "按公开确认时间判定" in r.row["reason_text"]
+    assert "judged by public confirmation time" in r.row["reason_text"]
 
 
 def test_milestone_with_only_unofficial_sources_is_unsettleable(conn, world) -> None:  # type: ignore[no-untyped-def]

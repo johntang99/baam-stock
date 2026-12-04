@@ -106,15 +106,15 @@ def insider_evidence(conn: Conn, security_id: str, as_of: datetime) -> list[dict
     for r in _rows(conn, security_id, as_of, days):
         if not qualifies(r):
             continue
-        verb = "买入" if r["transaction_code"] == "P" else "卖出"
-        plan = "" if r["is_10b5_1"] is False else "（未注明是否 10b5-1 计划）"
+        verb = "bought" if r["transaction_code"] == "P" else "sold"
+        plan = "" if r["is_10b5_1"] is False else " (10b5-1 plan not stated)"
         px = f" @ {float(r['price']):.2f}" if r["price"] is not None else ""
         out.append(
             {
                 "txn_id": r["txn_id"],
                 "accession_no": r["accession_no"],
                 "filed_at": r["filed_at"],
-                "claim": f"{r['insider_name']}（{r['insider_role']}）公开市场{verb} {float(r['shares']):,.0f} 股{px}{plan}",
+                "claim": f"{r['insider_name']} ({r['insider_role']}) {verb} {float(r['shares']):,.0f} shares on the open market{px}{plan}",
             }
         )
     return out

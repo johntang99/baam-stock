@@ -179,7 +179,7 @@ def test_ac14_hand_calculated_direction(conn, stock, peer, probs, outcome, hit, 
     assert (
         p["status"] == "settled" and p["t0_quote_id"] == "rq_nvda_20261202_150001"
     )  # t0 attached during settlement
-    assert "阈值" in r.row["reason_text"]
+    assert "threshold" in r.row["reason_text"]
 
 
 def test_ac14_hand_calculated_move(conn) -> None:  # type: ignore[no-untyped-def]

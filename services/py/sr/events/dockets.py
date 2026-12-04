@@ -146,7 +146,7 @@ def _store(
             event_id,
             mt,
             filed,
-            f"案卷第 {e.entry_no} 条为 {etype}（{case.court} {case.case_number}），待人工确认",
+            f"Docket entry {e.entry_no} is {etype} ({case.court} {case.case_number}); awaiting manual confirmation",
             now,
         ),
     )
@@ -167,7 +167,15 @@ def poll_case(
     except (OSError, ValueError) as err:  # unreachable / not archived / malformed body
         msg = f"{case.court} {case.case_number}: {type(err).__name__}: {err}"
         _health(conn, src.source_id, t, "down", msg)
-        open_alert(conn, "source_down", src.source_id, "warning", f"法院案卷来源不可达：{msg}", t, notifier)
+        open_alert(
+            conn,
+            "source_down",
+            src.source_id,
+            "warning",
+            f"Court docket source unreachable: {msg}",
+            t,
+            notifier,
+        )
         return PollResult("source_down", detail=msg)
     _health(conn, src.source_id, t, "healthy", f"{case.court} {case.case_number}: {len(entries)} entries")
     resolve_alerts(conn, "source_down", src.source_id, t)

@@ -76,11 +76,11 @@ def settle(
     if any(e not in have for e in ends):
         fields["invalid_reason"] = "no_sync_end_quote"
         return append_settlement(conn, prediction_id, fields, t.to_pydatetime(),
-                                 "窗口起点或终点缺少官方收盘价，无法结算。", "unsettleable")  # fmt: skip
+                                 "Could not settle: an official close is missing at the window start or end.", "unsettleable")  # fmt: skip
     if any((c, dd) not in have for c in w for dd in (win.start.session_date, win.end.session_date)):
         fields["invalid_reason"] = "benchmark_unavailable"
         return append_settlement(conn, prediction_id, fields, t.to_pydatetime(),
-                                 "同行篮子成分缺少官方收盘价，无法结算。", "unsettleable")  # fmt: skip
+                                 "Could not settle: a peer-basket member is missing an official close.", "unsettleable")  # fmt: skip
     idx = with_index(bars).pivot(index="session_date", columns="security_id", values="tr_index").sort_index()
     r = lb.relative_pp(idx, sec, w, win.start.session_date, win.end.session_date)
     assert r is not None
@@ -99,7 +99,7 @@ def settle(
     }  # fmt: skip
     splits = bars[(bars["security_id"] == sec) & (bars["split_ratio"] != 1)]
     note = (
-        f" 窗口内含公司行为（拆股 {', '.join(str(x) for x in splits['session_date'])}），按总收益指数计算。"
+        f" The window includes a corporate action (split {', '.join(str(x) for x in splits['session_date'])}); computed on the total-return index."
         if len(splits)
         else ""
     )
@@ -110,6 +110,6 @@ def settle(
             "hit": cls == p["predicted_class"],
             "brier": round(brier(p["probabilities"], cls), 9),
         }
-    text = (f"{win.start.session_date} 收盘 → {win.end.session_date} 收盘：个股 {stock:+.2f}%，篮子 {basket:+.2f}%，"
-            f"相对 {rel:+.2f}pp（阈值 ±{float(p['threshold_pp'] or 0):.2f}pp）。" + note)  # fmt: skip
+    text = (f"{win.start.session_date} close → {win.end.session_date} close: stock {stock:+.2f}%, basket {basket:+.2f}%, "
+            f"relative {rel:+.2f}pp (threshold ±{float(p['threshold_pp'] or 0):.2f}pp)." + note)  # fmt: skip
     return append_settlement(conn, prediction_id, fields, t.to_pydatetime(), text, "settled")

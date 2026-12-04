@@ -299,7 +299,7 @@ def test_ac68_dataset_train_evaluate_publish_settle(conn, loaded, tmp_path) -> N
     early = settle(conn, p5["prediction_id"], datetime(2026, 12, 9, 23, tzinfo=UTC))
     assert early.status == "not_due"
     s = settle(conn, p5["prediction_id"], SETTLE_AT)
-    assert s.status == "settled" and "拆股" in s.row["reason_text"]
+    assert s.status == "settled" and "split" in s.row["reason_text"]
     plain = with_index(source().bars([NVDA, *PEERS], date(2026, 10, 1), END))
     exp = lb.relative_pp(lb.index_table(plain), NVDA, W, date(2026, 12, 3), date(2026, 12, 10))
     assert float(s.row["relative_return_pp"]) == pytest.approx(exp[2], abs=1e-6)  # the split is not a drop

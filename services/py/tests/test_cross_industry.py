@@ -57,8 +57,8 @@ def test_records_follow_their_own_rule() -> None:
     a = impact_record(semi, "Rule: X", ["evd_1"], "regulated_party", "先进计算出口许可")
     b = impact_record(bank, "Rule: X", ["evd_1"])
     assert a["interpretation"] == "direct_exposure" and a["channel"] == "revenue_exposure"
-    assert "收入敞口" in a["exposure"] and "先进计算出口许可" in a["exposure"]
-    assert b["interpretation"] == "no_direct_exposure" and b["exposure"].startswith("无直接敞口")
+    assert "Revenue exposure" in a["exposure"] and "先进计算出口许可" in a["exposure"]
+    assert b["interpretation"] == "no_direct_exposure" and b["exposure"].startswith("No direct exposure")
     # a sector-wide link under a direct rule is indirect, on the link's own channel
     c = impact_record(semi, "Rule: X", ["evd_1"], "sector_wide", "行业通知")
     assert (
@@ -91,9 +91,9 @@ def test_ac50_export_control_read_per_industry(conn, doc_storage, fr_versions) -
     assert set(rows) == {"sec_nvda", "sec_amd", "sec_avgo", "sec_mu", "sec_test_bank", "sec_test_biotech"}
     chip, bank = rows["sec_nvda"]["impact"][0], rows["sec_test_bank"]["impact"][0]
     assert chip["industry_template"] == "semiconductor" and chip["exposure_dimension"] == "export_controls"
-    assert chip["interpretation"] == "direct_exposure" and "收入敞口" in chip["exposure"]
+    assert chip["interpretation"] == "direct_exposure" and "Revenue exposure" in chip["exposure"]
     assert bank["industry_template"] == "bank" and bank["interpretation"] == "no_direct_exposure"
-    assert "无直接敞口" in bank["exposure"] and bank["channel"] == "no_direct_exposure"
+    assert "No direct exposure" in bank["exposure"] and bank["channel"] == "no_direct_exposure"
     assert rows["sec_avgo"]["impact"][0]["interpretation"] == "indirect_exposure"  # sector_wide link
     assert rows["sec_test_biotech"]["impact"][0]["interpretation"] == "no_direct_exposure"
     for k in ("exposure", "channel", "exposure_dimension", "horizon"):

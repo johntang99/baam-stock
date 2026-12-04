@@ -50,7 +50,7 @@ DISPOSITION = {
     "rejected_restricted": "excluded_restricted",
     "fetch_failed": "fetch_failed",
 }
-RESTRICTED_PLACEHOLDER = "［受限材料：合规复核中，内容不显示］"
+RESTRICTED_PLACEHOLDER = "[Restricted material: under compliance review; content hidden]"
 
 
 def suggest_categories(text: str) -> list[dict[str, Any]]:
@@ -310,9 +310,9 @@ def _write_item(
         "disposition": DISPOSITION[status],
         "duplicate_of": dup,
         "exclusion_reason": {
-            "rejected_restricted": "疑似未公开材料，转合规复核",
-            "fetch_failed": f"链接无法打开（{ver.get('http_status') or '不可达'}）",
-            "unverified": "用户提供，未证实",
+            "rejected_restricted": "Suspected non-public material; sent to compliance review",
+            "fetch_failed": f"The link could not be opened ({ver.get('http_status') or 'unreachable'})",
+            "unverified": "Provided by a user, unverified",
         }.get(status),
         "relevance": None,
         "linked_event_id": None,

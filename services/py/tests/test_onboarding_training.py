@@ -215,7 +215,7 @@ def test_ac33_new_company_training_to_active(conn, doc_storage, provider, tmp_pa
 
     add_days(-19, 1)  # the 20th
     res = advance_onboarding(conn, oid, oc, "system", NOW)
-    assert res.outcome == "waiting" and "等待 reviewer" in res.notes[0], res
+    assert res.outcome == "waiting" and "waiting for a reviewer" in res.notes[0], res
     ap = item(conn, oid, "approval")["detail"]
     assert ap["submitted_model_version_id"] == sector and ap["submitted_by"] == "r1"
     assert ap["param_policy"] == "market_sector_only" and ap["company_offset"]["enabled"] is False

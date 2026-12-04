@@ -7,12 +7,12 @@ read_through:                 # profile relation of the OTHER company towards th
   supplier_to: supplier       # the other company supplies the subject
   customer_of: customer       # the other company buys from the subject
 channels:
-  subject:         {channel: direct,                    exposure: "事件直接涉及本公司"}
-  acquirer:        {channel: direct,                    exposure: "本公司为收购方"}
-  target:          {channel: direct,                    exposure: "本公司为被收购方"}
-  competitor:      {channel: competitive_read_through,  exposure: "竞争对手事件：份额与定价的间接影响"}
-  supplier:        {channel: supply_chain_read_through, exposure: "本公司为事件主体的供应商：需求传导"}
-  customer:        {channel: customer_read_through,     exposure: "本公司为事件主体的客户：供给与成本传导"}
+  subject:         {channel: direct,                    exposure: "The event directly involves the company"}
+  acquirer:        {channel: direct,                    exposure: "The company is the acquirer"}
+  target:          {channel: direct,                    exposure: "The company is the acquisition target"}
+  competitor:      {channel: competitive_read_through,  exposure: "Competitor event: indirect effect on share and pricing"}
+  supplier:        {channel: supply_chain_read_through, exposure: "The company supplies the event subject: demand read-through"}
+  customer:        {channel: customer_read_through,     exposure: "The company is a customer of the event subject: supply and cost read-through"}
   regulated_party: {channel: regulatory,                exposure: null}   # uses the link's exposure_note
-  sector_wide:     {channel: sector,                    exposure: "行业整体影响"}
+  sector_wide:     {channel: sector,                    exposure: "Sector-wide effect"}
 horizon_default: pending_analysis

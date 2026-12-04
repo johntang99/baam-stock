@@ -81,9 +81,9 @@ def define_event_target(
         "confirm_sources": confirm_sources,
         "min_confirmations": min_confirmations,
         "decision_body": decision_body,
-        "public_confirmation_rule": "首个官方公开确认时刻",
-        "legal_effective_rule": "法律生效时刻（可晚于公开确认）",
-        "outcome_conflict_rule": "官方来源冲突 → manual_review",
+        "public_confirmation_rule": "first official public confirmation",
+        "legal_effective_rule": "legal effective time (may be later than public confirmation)",
+        "outcome_conflict_rule": "official sources conflict → manual_review",
     }
     conn.execute(
         """insert into prediction_targets (target_row_id, target_id, target_definition_version, track, classes,
@@ -101,7 +101,7 @@ def define_event_target(
             _utc(deadline_at, "deadline_at"),
             confirm_sources,
             jsonb(resolution),
-            f"截止时未出现任何解决里程碑 → {nores}（不是 unsettleable）；来源不可核实 → unsettleable",
+            f"no resolving milestone by the deadline → {nores} (not unsettleable); sources cannot be verified → unsettleable",
             load("targets")["invalid_rules_version"],
         ),
     )
@@ -128,7 +128,7 @@ def define_conditional_target(
         "condition_event_id": condition_event_id,
         "condition_outcome": condition_outcome,
         "trigger_deadline_at": _utc(trigger_deadline_at, "trigger_deadline_at").isoformat(),
-        "quote_rule_after_trigger": "触发后首个同步合格报价起算",
+        "quote_rule_after_trigger": "starts at the first synchronized qualifying quote after the trigger",
         "inner_target_id": inner_target_id,
         "confirm_sources": confirm_sources or sorted(set(cfg["confirm_source_by_kind"].values())),
     }
@@ -218,7 +218,7 @@ def resolve(
             continue  # nothing visible yet: the milestone does not exist as of this run
         official = [r for r in ev if by_kind.get(r["kind"]) in confirm_sources]
         if any(r["vs"] == "conflicting" for r in official):
-            conflicts.append(f"{m['milestone_type']}: 官方来源证据标为 conflicting")
+            conflicts.append(f"{m['milestone_type']}: official-source evidence marked conflicting")
             continue
         good = [r for r in official if r["vs"] in strong]
         origins: dict[str, dict[str, Any]] = {}
@@ -245,16 +245,22 @@ def resolve(
     late = [c for c in confirmed if c.public_confirmation_at > deadline]
     outcomes = sorted({c.outcome for c in in_time})
     if conflicts or len(outcomes) > 1:
-        why = conflicts + ([f"官方来源给出不同结果：{', '.join(outcomes)}"] if len(outcomes) > 1 else [])
-        return Resolution("manual_review", detail="；".join(why))
+        why = conflicts + (
+            [f"official sources give different outcomes: {', '.join(outcomes)}"] if len(outcomes) > 1 else []
+        )
+        return Resolution("manual_review", detail="; ".join(why))
     if in_time:
         return Resolution("resolved", in_time[0].outcome, in_time[0], late)
     grace = timedelta(minutes=int(cfg["no_result_grace_min"]))
     if as_of < deadline + grace:
-        return Resolution("pending", late=late, detail="截止未到（含迟到文件宽限）")
+        return Resolution(
+            "pending", late=late, detail="deadline not reached (including the late-filing grace period)"
+        )
     if unverified:
         return Resolution(
-            "unverifiable", late=late, detail=f"{', '.join(unverified)} 只有非官方来源，无法核实"
+            "unverifiable",
+            late=late,
+            detail=f"{', '.join(unverified)} has only unofficial sources and cannot be verified",
         )
     return Resolution("no_confirmation", str(cfg["no_result_class"]), late=late)
 
@@ -325,7 +331,7 @@ def settle_event(conn: Conn, p: dict[str, Any], as_of: datetime, settled_at: dat
             p["prediction_id"],
             f,
             settled_at or as_of,
-            f"无法结算：{r.detail}（source_unverifiable）。",
+            f"Could not settle: {r.detail} (source_unverifiable).",
             "unsettleable",
         )
     c = r.confirmation or (r.late[0] if r.late else None)
@@ -340,16 +346,16 @@ def settle_event(conn: Conn, p: dict[str, Any], as_of: datetime, settled_at: dat
     }
     if r.status == "resolved" and c is not None:
         reason = (
-            f"{c.milestone_type} 经官方来源（{', '.join(c.sources)}）公开确认 {_et(c.public_confirmation_at)}，"
-            f"法律生效 {_et(c.legal_effective_at)}；截止 {_et(deadline)} 前 → {outcome}。"
+            f"{c.milestone_type} publicly confirmed by official sources ({', '.join(c.sources)}) at {_et(c.public_confirmation_at)}, "
+            f"legally effective {_et(c.legal_effective_at)}; before the deadline {_et(deadline)} → {outcome}."
         )
     elif c is not None:
         reason = (
-            f"截止 {_et(deadline)} 前无官方公开确认 → {outcome}；{c.milestone_type} 迟至 "
-            f"{_et(c.public_confirmation_at)} 才公开确认（法律生效 {_et(c.legal_effective_at)}），按公开确认时间判定。"
+            f"No official public confirmation before the deadline {_et(deadline)} → {outcome}; {c.milestone_type} was only "
+            f"confirmed publicly at {_et(c.public_confirmation_at)} (legally effective {_et(c.legal_effective_at)}); judged by public confirmation time."
         )
     else:
-        reason = f"截止 {_et(deadline)} 前未出现任何解决里程碑 → {outcome}。"
+        reason = f"No resolving milestone before the deadline {_et(deadline)} → {outcome}."
     return append_settlement(conn, p["prediction_id"], f, settled_at or as_of, reason, "settled")
 
 
@@ -380,7 +386,7 @@ def resolve_manually(
         "legal_effective_at": _utc(legal_effective_at, "le") if legal_effective_at else None,
     }
     return append_settlement(
-        conn, prediction_id, f, at, f"人工审核（{reviewer}）→ {outcome}：{note}", "settled"
+        conn, prediction_id, f, at, f"Manual review ({reviewer}) → {outcome}: {note}", "settled"
     )
 
 
@@ -414,8 +420,10 @@ def check_trigger(conn: Conn, p: dict[str, Any], as_of: datetime) -> Trigger:
         return Trigger("pending", detail=r.detail)
     if r.status == "unverifiable":
         return Trigger("unverifiable", detail=r.detail)
-    seen = r.outcome if r.status == "resolved" else "无解决里程碑"
-    return Trigger("not_triggered", detail=f"截止前条件 {want} 未出现（事件结果：{seen}）")
+    seen = r.outcome if r.status == "resolved" else "no resolving milestone"
+    return Trigger(
+        "not_triggered", detail=f"condition {want} did not occur before the deadline (event outcome: {seen})"
+    )
 
 
 def search_start(p: dict[str, Any], tg: dict[str, Any], triggered_at: datetime) -> datetime:
@@ -483,7 +491,7 @@ def settle_conditional(
                 pid,
                 f,
                 settled_at or as_of,
-                f"无法结算：{t.detail}（source_unverifiable）。",
+                f"Could not settle: {t.detail} (source_unverifiable).",
                 "unsettleable",
             )
         return append_settlement(
@@ -491,7 +499,7 @@ def settle_conditional(
             pid,
             f,
             settled_at or as_of,
-            f"{t.detail} → not_triggered：不计入命中率，只计触发率。",
+            f"{t.detail} → not_triggered: counts toward the trigger rate only, not the hit rate.",
             "not_triggered",
         )
     assert t.triggered_at is not None and t.confirmation is not None
@@ -525,7 +533,7 @@ def settle_conditional(
                 pid,
                 f,
                 settled_at or as_of,
-                f"条件于 {_et(t.triggered_at)} 触发，但起算时 30 秒内无同步合格报价（no_sync_start_quote）。",
+                f"Condition triggered at {_et(t.triggered_at)}, but no synchronized qualifying quote within 30 s to start (no_sync_start_quote).",
                 "unsettleable",
             )
         rule = load("quote_rules")["quote_rule_version"]
@@ -555,14 +563,14 @@ def settle_conditional(
     fields.pop("_corporate_actions", None)
     f = _empty() | fields | trig
     if f["invalid_reason"]:
-        reason = f"条件于 {_et(t.triggered_at)} 触发；无法结算（{f['invalid_reason']}）。"
+        reason = f"Condition triggered at {_et(t.triggered_at)}; could not settle ({f['invalid_reason']})."
         status = "unsettleable"
     else:
-        hit = "命中" if f["hit"] else "未命中"
+        hit = "hit" if f["hit"] else "miss"
         reason = (
-            f"条件 {t.confirmation.outcome} 于 {_et(t.triggered_at)} 公开确认（触发）；起算后至收盘相对篮子 "
-            f"{f['relative_return_pp']:+.3f}pp，阈值 ±{float(p['threshold_pp']):.3f}pp → {f['outcome_class']}；"
-            f"预测 {p['predicted_class']}，{hit}。"
+            f"Condition {t.confirmation.outcome} publicly confirmed at {_et(t.triggered_at)} (triggered); from the start to the close, relative to the basket "
+            f"{f['relative_return_pp']:+.3f}pp, threshold ±{float(p['threshold_pp']):.3f}pp → {f['outcome_class']}; "
+            f"forecast {p['predicted_class']}, {hit}."
         )
         status = "settled"
     return append_settlement(conn, pid, f, settled_at or as_of, reason, status)

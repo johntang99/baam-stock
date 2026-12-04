@@ -87,11 +87,19 @@ def evidence_for(conn: Conn, event_id: str, analysis_as_of: datetime) -> list[Ev
 
 
 _USER_STEP = {
-    "verified_primary": ("evidence_fact", "用户补充（原始来源已核实）：{}", "medium"),
-    "media_level": ("evidence_fact", "用户补充（仅媒体来源，不能单独构成已观察事实）：{}", "low"),
-    "duplicate": ("gap", "用户补充与已有条目重复：{}", None),
-    "unverified": ("gap", "用户提供，未证实：{}（不进入模型输入）", None),
-    "fetch_failed": ("gap", "用户提供的链接无法打开，未证实：{}（不进入模型输入）", None),
+    "verified_primary": ("evidence_fact", "User submission (original source verified): {}", "medium"),
+    "media_level": (
+        "evidence_fact",
+        "User submission (media source only; cannot on its own count as an observed fact): {}",
+        "low",
+    ),
+    "duplicate": ("gap", "User submission duplicates an existing item: {}", None),
+    "unverified": ("gap", "Provided by a user, unverified: {} (not a model input)", None),
+    "fetch_failed": (
+        "gap",
+        "The link provided by a user could not be opened; unverified: {} (not a model input)",
+        None,
+    ),
 }
 
 
@@ -105,9 +113,9 @@ def _with_user_steps(trace: list[dict[str, Any]], items: list[Any]) -> list[dict
                 "step": len(body) + 1,
                 "kind": kind,
                 "inputs": {"item_ids": [it.item_id]},
-                "rule": "用户补充：核验通过才可作为证据"
+                "rule": "User submissions count as evidence only after verification"
                 if kind == "evidence_fact"
-                else "未证实的用户信息只列入缺口",
+                else "Unverified user information is listed only as a gap",
                 "conclusion": text.format(it.title),
                 "confidence": conf,
             }
@@ -119,7 +127,7 @@ def _with_user_steps(trace: list[dict[str, Any]], items: list[Any]) -> list[dict
                 "kind": "gap",
                 "inputs": {"item_ids": [it.item_id for it in items]},
                 "rule": None,
-                "conclusion": "用户补充均未证实，结论不因此改变",
+                "conclusion": "None of the user submissions were verified; the conclusion is unchanged",
                 "confidence": None,
             }
         )
@@ -241,7 +249,7 @@ def publish_explanation(
     ) in unconfirmed:  # AC-41: a media report is labelled until primary evidence confirms the event (OQ-55)
         expl["unexplained"].append(
             {
-                "text": f"未经证实：{e.claim}（媒体报道，待公司公告或官方来源确认）",
+                "text": f"Unconfirmed: {e.claim} (media report; awaiting a company announcement or official source)",
                 "evidence_ids": [e.evidence_id],
                 "quote_ids": [],
                 "item_ids": list(e.item_ids),

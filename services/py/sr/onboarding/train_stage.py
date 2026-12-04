@@ -143,12 +143,12 @@ def run(
         }
         why = []
         if not built.row["availability_check_passed"]:
-            why.append("训练数据集可得时间检查未通过")
+            why.append("Training dataset availability-time check failed")
         if len(mine) < int(c["min_new_security_rows"]):
-            why.append(f"新证券样本 {len(mine)} 行 < {c['min_new_security_rows']}")
+            why.append(f"New security has {len(mine)} rows < {c['min_new_security_rows']}")
         if dset["n_holdout_rows_new_security"] < int(c["min_new_security_holdout_rows"]):
             why.append(
-                f"新证券留出样本 {dset['n_holdout_rows_new_security']} 行 < {c['min_new_security_holdout_rows']}"
+                f"New security has {dset['n_holdout_rows_new_security']} holdout rows < {c['min_new_security_holdout_rows']}"
             )
         if why:
             items["dataset"] = ("failed", dset | {"reasons": why})
@@ -160,7 +160,7 @@ def run(
     ev = dict(e_item["detail"] or {})
     comparator = ev.get("comparator") or live_direction_model(conn)
     if comparator is None:
-        why = ["没有可对照的线上方向模型（先训练并登记市场层模型）"]
+        why = ["No live direction model to compare against (train and register the market-layer model first)"]
         items["model_eval"] = ("failed", {"reasons": why})
         return StageResult(items, {"dataset_version_id": ds_id}, why)
     models = dict(ev.get("models") or {})
@@ -173,7 +173,7 @@ def run(
                 recipe=recipe, event_times=None if inputs is None else inputs.event_times,
             )  # fmt: skip
             if r.status != "completed":
-                why = [f"{recipe} 训练失败：{r.status}"]
+                why = [f"{recipe} training failed: {r.status}"]
                 items["model_eval"] = ("failed", {"models": models, "comparator": comparator, "reasons": why})
                 return StageResult(items, {"dataset_version_id": ds_id}, why)
             models[recipe] = str(r.artifact_paths["model_version_id"])
@@ -203,7 +203,9 @@ def run(
             },
         }
         if r_sec.gate.result != "pass":
-            why = [f"市场 + 行业层模型未通过留出期门槛：{', '.join(r_sec.gate.failed_conditions)}"]
+            why = [
+                f"Market + sector model failed the holdout gate: {', '.join(r_sec.gate.failed_conditions)}"
+            ]
             items["model_eval"] = ("failed", ev | {"reasons": why})
             return StageResult(items, {"dataset_version_id": ds_id}, why)
         items["model_eval"] = ("done", ev)

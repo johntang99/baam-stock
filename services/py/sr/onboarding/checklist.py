@@ -35,7 +35,7 @@ def get_item(checklist: list[dict[str, Any]], item: str) -> dict[str, Any]:
 def summary(detail: dict[str, Any]) -> str | None:
     """DC `evidence` is a short text; the structured basis goes in `detail` (contract-0.7.5 note)."""
     if detail.get("reasons"):
-        return "；".join(str(r) for r in detail["reasons"])[:500]
+        return "; ".join(str(r) for r in detail["reasons"])[:500]
     if detail.get("reason"):
         return str(detail["reason"])[:500]
     keys = ("cik", "benchmark_version_id", "profile_version_id", "report_complete", "note")

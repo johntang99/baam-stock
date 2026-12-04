@@ -3,18 +3,18 @@
 version: onboarding-0.2
 stages: [draft, profile_review, sources_configured, backfilling, data_validated, training, shadow, active]
 checklist:                              # DC: {item, status in todo|done|failed|waived, evidence}; checked in `stage`
-  - {item: identifiers,     stage: draft,              label: "标识解析（CIK、交易所、代码有效期）"}
-  - {item: profile,         stage: profile_review,     label: "公司档案审核（指标、敞口、监管机构）"}
-  - {item: benchmark,       stage: sources_configured, label: "同行篮子版本（剔除自身）"}
-  - {item: sources,         stage: sources_configured, label: "事件来源（SEC / IR / 新闻 / 政策）"}
-  - {item: backfill_quotes, stage: backfilling,        label: "历史行情回填与覆盖率"}
-  - {item: quote_quality,   stage: data_validated,     label: "合格报价率与同步成功率（D-35 ≥ 95%）"}
-  - {item: news_time,       stage: data_validated,     label: "新闻时间精度审计（D-35 已知 ≥ 90%）"}
-  - {item: llm_spotcheck,   stage: data_validated,     label: "事件回填 + LLM 提取抽检（D-32）"}
-  - {item: dataset,         stage: training,           label: "训练数据集版本"}
-  - {item: model_eval,      stage: training,           label: "市场 + 行业层模型评估"}
-  - {item: shadow_days,     stage: shadow,             label: "影子 ≥ 20 个交易日"}
-  - {item: approval,        stage: active,             label: "审批（reviewer）"}   # checked when leaving shadow
+  - {item: identifiers,     stage: draft,              label: "Identifiers (CIK, exchange, ticker validity)"}
+  - {item: profile,         stage: profile_review,     label: "Company profile review (metrics, exposures, regulators)"}
+  - {item: benchmark,       stage: sources_configured, label: "Peer-basket version (self excluded)"}
+  - {item: sources,         stage: sources_configured, label: "Event sources (SEC / IR / news / policy)"}
+  - {item: backfill_quotes, stage: backfilling,        label: "Historical quote backfill and coverage"}
+  - {item: quote_quality,   stage: data_validated,     label: "Qualifying-quote and sync success rates (D-35 ≥ 95%)"}
+  - {item: news_time,       stage: data_validated,     label: "News time-precision audit (D-35 known ≥ 90%)"}
+  - {item: llm_spotcheck,   stage: data_validated,     label: "Event backfill + LLM extraction spot check (D-32)"}
+  - {item: dataset,         stage: training,           label: "Training dataset version"}
+  - {item: model_eval,      stage: training,           label: "Market + sector model evaluation"}
+  - {item: shadow_days,     stage: shadow,             label: "Shadow ≥ 20 trading days"}
+  - {item: approval,        stage: active,             label: "Approval (reviewer)"}   # checked when leaving shadow
 gates:                                  # D-35 (proposed); below any of them -> blocked with the reasons
   minute_years_min: 3.0
   second_years_min: 1.0

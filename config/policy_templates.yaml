@@ -8,7 +8,7 @@ templates:
     topics:                       # keyword (case-insensitive, title + abstract + action) -> exposure links
       advanced_computing:
         keywords: ["advanced computing", "supercomputer", "artificial intelligence", "integrated circuit", "gpu"]
-        exposure_note: "先进计算/数据中心加速器出口许可：收入敞口（semiconductor 模板 export_controls）"
+        exposure_note: "Advanced computing / data-center accelerator export licences: revenue exposure (semiconductor template export_controls)"
         links:
           - {security_id: sec_nvda, relation: regulated_party}
           - {security_id: sec_amd, relation: regulated_party}
@@ -16,13 +16,13 @@ templates:
           - {security_id: sec_mu, relation: sector_wide}
       high_bandwidth_memory:
         keywords: ["high-bandwidth memory", "high bandwidth memory", "hbm"]
-        exposure_note: "HBM 出口管制：收入敞口"
+        exposure_note: "HBM export controls: revenue exposure"
         links:
           - {security_id: sec_mu, relation: regulated_party}
           - {security_id: sec_nvda, relation: customer}
       semiconductor_manufacturing:
         keywords: ["semiconductor manufacturing", "manufacturing equipment", "lithography", "etch", "deposition"]
-        exposure_note: "半导体制造设备出口管制"
+        exposure_note: "Semiconductor manufacturing equipment export controls"
         links:
           - {security_id: sec_amat, relation: regulated_party}
           - {security_id: sec_lrcx, relation: regulated_party}

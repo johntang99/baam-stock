@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## English text in new records — 2026-12-03 (OQ-91)
+- Records the system writes are now in English: settlement reasons (60-minute, daily horizons, event outcomes and conditional forecasts), the market-explanation reasoning steps, user-submission steps and verdicts, insider-trade claims, the valuation note, the restricted-material placeholder, health / docket / slot alerts, onboarding blockers and checklist labels, the 7a reminder note.
+- Config templates translated: snapshot summaries, reasoning timing notes, exposure channels, cross-industry readings, policy exposure notes, onboarding labels, test-company names. Composed text uses "; " and ASCII parentheses.
+- Existing rows are unchanged (append-only). Docstrings, Chinese team documents (drill records, quality report), the bilingual replay report and the contract examples are unchanged; the migration-0008 SQL alert text stays until a later migration.
+- Tests updated to the English wording (Chinese test inputs kept).
+
 ## Whole-session forecast vs actual (prototype parity 7) — 2026-12-03
 - Stock page "Forecast vs actual" card now opens with the whole session:
   - Chart: every relative-return window (10:00, 11:30, 13:00, 14:30 slots and off-schedule runs) on one 09:30–16:00 ET axis, each drawn from its own start. It shows the locked p10–p90 band, the dashed median, the actual path, and settled dots ringed when they land outside p10–p90. Slot markers are drawn, and a "Now" line appears on a live session. Hover and arrow keys read every window at a minute. On phones the chart scrolls sideways.

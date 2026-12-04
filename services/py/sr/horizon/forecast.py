@@ -83,7 +83,7 @@ def snapshot(conn: Conn, security_id: str, d: date, pub: datetime, bars: pd.Data
                    %s::data_quality, 'complete', %s, %s, %s, %s, %s, %s)""",
         (sid, security_id, f"horizon:{slot()['slot_id']}", pub, pub, min(wm, pub), d, bv,
          float(own["day_ret"].iloc[0] * 100) if ok and not pd.isna(own["day_ret"].iloc[0]) else None,
-         "收盘后中期预测快照（日线；不含盘中解释）", "ok" if ok else "partial",
+         "Post-close mid-horizon forecast snapshot (daily bars; no intraday explanation)", "ok" if ok else "partial",
          jsonb([] if ok else [{"issue": "missing_daily_bar"}]), pub if ok else None, pub + timedelta(days=1),
          jsonb({"horizon": {"status": "ready" if ok else "insufficient_data"}}), key, pub),
     )  # fmt: skip

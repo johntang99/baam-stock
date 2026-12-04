@@ -197,7 +197,7 @@ def test_ac32_tsm_blocked_below_d35_then_waived(conn, doc_storage) -> None:  # t
         and rep["news_time_known_pct"] == 80.0
         and rep["synthetic"] is True
     )
-    assert r["stage"] == "blocked" and "新闻时间精度已知 80.0% < 90.0%" in r["blocked_reason"]
+    assert r["stage"] == "blocked" and "news with known time precision 80.0% < 90.0%" in r["blocked_reason"]
     assert "D-32" in r["blocked_reason"]  # no approved extraction prompt yet (1.18)
     assert r["benchmark_version_id"] == "bmv_semis_peer_ex_tsm_v1" and r["cik"] == "0009999101"
     assert (
@@ -255,9 +255,9 @@ def test_ac32_history_gates(conn, doc_storage) -> None:  # type: ignore[no-untyp
         "select stage, blocked_reason from onboarding_requests where onboarding_id = %s", (oid,)
     ).fetchone()
     assert r["stage"] == "blocked"
-    for part in ("分钟行情", "< 3.0 年", "秒级行情 None 年", "覆盖率 90.0% < 95.0%"):
+    for part in ("minute data", "< 3.0 years", "second data None years", "coverage 90.0% < 95.0%"):
         assert part in r["blocked_reason"], part
-    assert "新闻时间精度" not in r["blocked_reason"]  # 100 % known passes
+    assert "news with known time precision" not in r["blocked_reason"]  # 100 % known passes
 
 
 def test_page_functions_check_roles(conn) -> None:  # type: ignore[no-untyped-def]

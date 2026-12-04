@@ -144,7 +144,7 @@ def test_ac40_post_market_summary_wording(conn) -> None:  # type: ignore[no-unty
     finally:
         builder.benchmark_version = real
     assert snap["day_relative_pp"] is None and snap["day_return_pct"] == pytest.approx(8.0, abs=1e-6)
-    assert "盘后基准不可计算" in snap["explanation_summary"]  # AC-40 wording
+    assert "After-hours benchmark cannot be computed" in snap["explanation_summary"]  # AC-40 wording
     assert snap["market_state"] == "post_market"
 
 

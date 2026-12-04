@@ -415,7 +415,7 @@ def run_once(
                     "stop_rel_pp": sig["stop_rel_pp"] and float(sig["stop_rel_pp"]), "take_rel_pp": sig["take_rel_pp"] and float(sig["take_rel_pp"]),
                     "legs": [{k: (str(v) if k == "session_date" else v) for k, v in lg.items()} for lg in legs],
                     "reasons": sig["reasons"], "prediction_ids": sig["prediction_ids"],
-                    "note": "提醒（7a）：团队成员自行决定，系统不下单"}), now),
+                    "note": "Reminder (7a): team members decide for themselves; the system places no orders"}), now),
             )  # fmt: skip
             audit(
                 conn,

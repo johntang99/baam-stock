@@ -77,7 +77,7 @@ def impact_for(
     ch = cfg["channels"][link["relation"]]
     exposure = ch["exposure"] or link["exposure_note"]
     if ch["exposure"] and link["exposure_note"] and link["relation"] not in ("subject",):
-        exposure = f"{ch['exposure']}（{link['exposure_note']}）"
+        exposure = f"{ch['exposure']} ({link['exposure_note']})"
     return [
         {
             "fact": f,
@@ -88,5 +88,5 @@ def impact_for(
             "horizon": cfg["horizon_default"],
             "evidence_ids": sorted(evidence_ids),
         }
-        for f in (facts or ["事件证据"])
+        for f in (facts or ["event evidence"])
     ]

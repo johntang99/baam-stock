@@ -77,7 +77,10 @@ def test_ac48_only_open_market_non_plan_trades_count(conn, stored) -> None:  # t
     ]  # A/M/F and the plan sale are shown only
     ev = insider_evidence(conn, "sec_nvda", t)
     assert [e["txn_id"].split("_")[-1] for e in ev] == ["n1", "n3"]
-    assert "公开市场买入 2,000 股" in ev[0]["claim"] and ev[0]["accession_no"] == "0009999001-26-000103"
+    assert (
+        "bought 2,000 shares on the open market" in ev[0]["claim"]
+        and ev[0]["accession_no"] == "0009999001-26-000103"
+    )
     f = insider_features(conn, "sec_nvda", t)
     assert (f["n_buys"], f["n_sells"], f["net_shares"]) == (1, 1, -1000)
     assert f["net_value_usd"] == pytest.approx(2000 * 175 - 3000 * 181)

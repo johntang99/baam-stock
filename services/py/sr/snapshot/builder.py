@@ -305,7 +305,7 @@ def build_snapshot(
             )  # AC-40
         else:
             parts.append(sm["no_quotes"])
-        summary = "；".join(parts) + "。"
+        summary = "; ".join(parts) + "."
         readiness = {"event_outcome": not_applicable("no_open_outcome_question")}
         ok_inputs = rel is not None and quality in ("ok", "partial")
         readiness["stock_reaction"] = (

@@ -113,7 +113,7 @@ def test_no_news_snapshot(conn) -> None:  # type: ignore[no-untyped-def]
     assert row["day_relative_pp"] == pytest.approx(0.22, abs=1e-6)  # the DC §8.1 example numbers
     assert row["explanation_status"] == "partial"
     assert (
-        row["explanation_summary"].startswith("监测来源范围内暂未发现新催化剂")
+        row["explanation_summary"].startswith("No new catalyst found in the monitored sources")
         and "+0.22pp" in row["explanation_summary"]
     )
     assert row["data_quality"] == "ok" and row["run_state"] == "complete" and row["last_valid_at"] == as_of
@@ -165,7 +165,7 @@ def test_ac40_basket_unavailable(conn) -> None:  # type: ignore[no-untyped-def]
     assert row["day_return_pct"] == pytest.approx(1.0, abs=1e-6) and row["day_relative_pp"] is None
     assert row["data_quality"] == "partial" and row["run_state"] == "degraded"
     assert {"issue": "benchmark_unavailable"} in row["quality_issues"]
-    assert "基准不可计算" in row["explanation_summary"]
+    assert "Benchmark cannot be computed" in row["explanation_summary"]
     assert row["prediction_readiness"]["stock_reaction"]["status"] == "missing_inputs"
 
 

@@ -4,14 +4,14 @@ version: testco-0.1
 companies:
   - company_id: co_test_bank
     security_id: sec_test_bank
-    legal_name: "测试银行（虚构）"
+    legal_name: "Test Bank (fictional)"
     sector: Financials
     industry: Banks
     industry_template: bank
     exchange: XNYS
   - company_id: co_test_biotech
     security_id: sec_test_biotech
-    legal_name: "测试生物医药（虚构）"
+    legal_name: "Test Biopharma (fictional)"
     sector: Health Care
     industry: Biotechnology
     industry_template: biotech

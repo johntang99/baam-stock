@@ -62,7 +62,10 @@ def test_context_fields_are_complete() -> None:
     assert c["fwd_pe"] == 40.0 and c["fwd_pe_pctile_3y"] == 100.0  # today is the 3-year high
     assert c["peer_median_fwd_pe"] == 24.0  # median of 18, 22, 26, 30
     assert c["as_of"].startswith("2026-12-02") and c["source_id"] == "src_valuation_synthetic"
-    assert "近 3 年 100 分位" in c["note"] and "不进入短线模型" in c["note"]
+    assert (
+        "100th percentile of the last 3 years" in c["note"]
+        and "not an input to the short-term model" in c["note"]
+    )
 
 
 def test_point_in_time() -> None:

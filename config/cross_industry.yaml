@@ -10,33 +10,33 @@ rules:
       kind: direct_exposure
       exposure_dimension: export_controls
       channel: revenue_exposure
-      exposure: "收入敞口：受管制产品对相关地区的销售"
+      exposure: "Revenue exposure: sales of controlled products to the affected regions"
       horizon: pending_company_disclosure
   bank:
     policy_export:
       kind: no_direct_exposure
       exposure_dimension: credit
       channel: no_direct_exposure
-      exposure: "无直接敞口：出口管制不直接作用于银行收入；间接渠道为对受管制企业的信贷（客户信用）"
+      exposure: "No direct exposure: export controls do not act on bank revenue directly; the indirect channel is lending to controlled companies (customer credit)"
       horizon: pending_analysis
     macro_rates:
       kind: direct_exposure
       exposure_dimension: interest_rates
       channel: net_interest_income
-      exposure: "利率敞口：净利息收入与息差"
+      exposure: "Rate exposure: net interest income and margin"
       horizon: pending_analysis
   biotech:
     policy_export:
       kind: no_direct_exposure
       exposure_dimension: null
       channel: no_direct_exposure
-      exposure: "无直接敞口：出口管制不涉及审批与专利"
+      exposure: "No direct exposure: export controls do not affect approvals or patents"
       horizon: pending_analysis
 default:
   kind: needs_review
   exposure_dimension: null
   channel: needs_review
-  exposure: "该行业模板未定义此类事件的解读，需人工判断"
+  exposure: "This industry template does not define a reading for this event type; needs human judgement"
   horizon: pending_analysis
 # Securities outside the pilot list that are read for every event of these categories (tests of the templates).
 # They are `inactive`: never in the first-release list, the monitor, predictions or scoring (D-03).

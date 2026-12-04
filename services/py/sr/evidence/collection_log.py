@@ -25,7 +25,7 @@ from sr.evidence.storage import LocalDocStorage
 from sr.ids import new_id
 from sr.timeguard import ensure_utc
 
-RESTRICTED_PLACEHOLDER = "［受限材料：合规复核中，内容不显示］"
+RESTRICTED_PLACEHOLDER = "[Restricted material: under compliance review; content hidden]"
 
 
 @dataclass(frozen=True)
@@ -249,7 +249,7 @@ def run_collection(
                 "channel": "market_data",
                 "category": "market_data",
                 "category_confidence": 1.0,
-                "title": "行情汇总",
+                "title": "Market data summary",
                 "snippet": json.dumps(
                     {k: v for k, v in market_summary.items() if k != "source_id"}, default=str, sort_keys=True
                 ),

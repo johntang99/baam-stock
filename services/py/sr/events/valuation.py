@@ -105,18 +105,18 @@ def valuation_context(
     latest = fresh.sort_values("as_of").groupby("security_id")["fwd_pe"].last()
     peer_median = round(float(latest.median()), 2) if len(latest) >= int(cfg["peer_min"]) else None
     fwd_pe = round(float(cur["fwd_pe"]), 2)
-    parts = [f"远期市盈率 {fwd_pe:.1f}"]
+    parts = [f"forward P/E {fwd_pe:.1f}"]
     if pct is not None:
-        parts.append(f"处于近 3 年 {pct:.0f} 分位")
+        parts.append(f"{pct:.0f}th percentile of the last 3 years")
     if peer_median is not None:
-        parts.append(f"同行中位数 {peer_median:.1f}")
+        parts.append(f"peer median {peer_median:.1f}")
     out: dict[str, Any] = {
         "as_of": cur["as_of"].isoformat(),
         "fwd_pe": fwd_pe,
         "fwd_pe_pctile_3y": pct,
         "peer_median_fwd_pe": peer_median,
         "source_id": source.source_id,
-        "note": "，".join(parts) + "（只作背景，不进入短线模型）",
+        "note": ", ".join(parts) + " (background only; not an input to the short-term model)",
     }
     if "ev_sales_ntm" in cur and pd.notna(cur["ev_sales_ntm"]):
         out["ev_sales_ntm"] = round(float(cur["ev_sales_ntm"]), 2)

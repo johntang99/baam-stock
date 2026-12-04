@@ -13,9 +13,9 @@ quality:
 benchmark_prefix: bm_semis_peer_ex_  # + ticker -> benchmark_definitions.benchmark_id
 # market_move rules moved to config/market_move_rules.yaml (DP 2.03)
 summary:
-  extended_relative_unavailable: "盘后基准不可计算，仅显示绝对涨跌"
-  no_catalyst: "监测来源范围内暂未发现新催化剂"
-  relative_unexplained: "相对 {rel:+.2f}pp 未找到专属原因"
-  relative_unavailable: "基准不可计算，仅显示绝对涨跌"
-  no_quotes: "暂无合格行情"
-  events: "{n} 个事件分析纳入；最新：{status}"
+  extended_relative_unavailable: "After-hours benchmark cannot be computed; showing the absolute move only"
+  no_catalyst: "No new catalyst found in the monitored sources"
+  relative_unexplained: "No company-specific cause found for the relative {rel:+.2f}pp"
+  relative_unavailable: "Benchmark cannot be computed; showing the absolute move only"
+  no_quotes: "No qualifying quotes yet"
+  events: "{n} event analyses included; latest: {status}"

@@ -190,7 +190,7 @@ def test_ac10_news_later_than_drop_is_not_its_cause() -> None:
     assert expl["possible_drivers"] == []
     assert [d["text"] for d in expl["concurrent_events"]] == ["出口规则导致下跌"]
     timing = [s for s in trace if s["kind"] == "timing_check"]
-    assert timing and "不能作为此前走势的原因" in timing[0]["conclusion"]
+    assert timing and "cannot explain the earlier move" in timing[0]["conclusion"]
     # an earlier piece of evidence may be a cause
     early = EvidenceInfo("evd_early", "Rule published (synthetic)", at(35), "s", at(35), "primary_confirmed")
     d2 = {"text": "规则公布", "evidence_ids": ["evd_early"], "quote_ids": [], "item_ids": []}

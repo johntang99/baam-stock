@@ -80,7 +80,7 @@ def run(
         detail = {"sessions": have, "needed": need, "model_version_id": sector, "security_id": security_id}
         if have < need:
             items["shadow_days"] = ("todo", detail)
-            return StageResult(items, {}, [], f"影子 {have} / {need} 个交易日（{security_id}）")
+            return StageResult(items, {}, [], f"Shadow {have} / {need} trading days ({security_id})")
         items["shadow_days"] = ("done", detail)
 
     # 2 · evaluate and submit once
@@ -90,7 +90,7 @@ def run(
     if not sub.get("submitted_model_version_id"):
         live = live_direction_model(conn)
         if live is None:
-            return StageResult(items, {}, ["没有可对照的线上方向模型"])
+            return StageResult(items, {}, ["No live direction model to compare against"])
         ev_sec = evaluate_candidate(conn, sector, live, dataset_version_id, now, version=gate_version)
         ev_co = evaluate_candidate(conn, company, sector, dataset_version_id, now, version=gate_version,
                                    comparator_in_shadow=True)  # fmt: skip
@@ -118,7 +118,7 @@ def run(
             "param_policy": "company_offset_candidate" if company_on else "market_sector_only",
         }
         if not _passed(chosen_ev):
-            why = [f"影子期评估未通过门槛：{', '.join(chosen_ev.gate.failed_conditions)}"]
+            why = [f"Shadow evaluation failed the gate: {', '.join(chosen_ev.gate.failed_conditions)}"]
             items["approval"] = ("todo", base | {"reasons": why})
             return StageResult(items, {}, why)
         cols = {"model_version_id": chosen, "param_policy": base["param_policy"]}
@@ -156,8 +156,8 @@ def run(
         items["approval"] = ("done", sub)
         return StageResult(items, cols | {"approved_by": sub["approved_by"]}, [])
     if st in ("rejected", "retired", "rolled_back"):
-        why = [f"审批未通过：模型 {chosen} 状态 {st}"]
+        why = [f"Approval not passed: model {chosen} is {st}"]
         items["approval"] = ("failed", sub | {"reasons": why})
         return StageResult(items, cols, why)
     items.setdefault("approval", ("todo", sub))
-    return StageResult(items, cols, [], f"已提交审批（{chosen}），等待 reviewer")
+    return StageResult(items, cols, [], f"Submitted for approval ({chosen}); waiting for a reviewer")

@@ -105,7 +105,7 @@ def test_ac37_split_adjusts_the_start_and_keeps_raw_quotes(conn) -> None:  # typ
     assert (
         r.row["relative_return_pp"] == pytest.approx(1.0, abs=1e-6) and r.row["outcome_class"] == "outperform"
     )
-    assert "公司行为调整" in r.row["reason_text"]
+    assert "adjusted for corporate actions" in r.row["reason_text"]
     # reference_quotes keep the raw prices (rule ①)
     t0 = conn.execute(
         "select mid from reference_quotes where quote_id = %s", (quote_id(NVDA, pd.Timestamp(T0)),)

@@ -57,7 +57,7 @@ def test_ac41_rumour_then_confirmation(conn, doc_storage) -> None:  # type: igno
         "select * from event_analysis_versions where analysis_id = %s", (v1.publish.analysis_id,)
     ).fetchone()
     assert any(
-        u["text"].startswith("未经证实") for u in row1["market_explanation"]["unexplained"]
+        u["text"].startswith("Unconfirmed") for u in row1["market_explanation"]["unexplained"]
     )  # AC-41: marked unconfirmed
     assert "unconfirmed_evidence" in row1["data_gaps"]
     assert not any(
@@ -96,7 +96,7 @@ def test_ac41_rumour_then_confirmation(conn, doc_storage) -> None:  # type: igno
         "select * from event_analysis_versions where analysis_id = %s", (v2.publish.analysis_id,)
     ).fetchone()
     assert row2["analysis_version"] == 2 and row2["supersedes_analysis_id"] == v1.publish.analysis_id
-    assert not any(u["text"].startswith("未经证实") for u in row2["market_explanation"]["unexplained"])
+    assert not any(u["text"].startswith("Unconfirmed") for u in row2["market_explanation"]["unexplained"])
     assert "unconfirmed_evidence" not in row2["data_gaps"]
     assert any("8-K" in f["text"] for f in row2["market_explanation"]["observed_facts"])  # confirmed fact
     ev = conn.execute("select evidence_status from events where event_id = %s", (m2.event_id,)).fetchone()

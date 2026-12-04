@@ -145,7 +145,7 @@ def process_earnings_document(
             "observed_facts": observed,
             "possible_drivers": [],
             "counter_evidence": [],
-            "unexplained": ["市场反应待行情数据（D-13 / DP 1.09）"],
+            "unexplained": ["Market reaction awaits market data (D-13 / DP 1.09)"],
             "concurrent_events": [],
         },
         "prediction_readiness": {

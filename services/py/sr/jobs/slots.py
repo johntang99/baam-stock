@@ -93,9 +93,9 @@ def check_slots(
     for o in slot_outcomes(conn, session_date, security_ids, t):
         if o.outcome in ("missed", "absent") and t >= o.scheduled_for + grace() + margin:
             what = (
-                "未按时发布（已记 slot_missed，不补发）"
+                "Not published on time (recorded as slot_missed; not republished)"
                 if o.outcome == "missed"
-                else "到期未发布（无预测记录）"
+                else "Due but not published (no forecast record)"
             )
             _, made = open_alert(
                 conn,

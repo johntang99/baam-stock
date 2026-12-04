@@ -6,7 +6,7 @@
   function, normally the research system's daily bars) once that close is known; positions and cash are tracked;
   tests can disconnect it, make it reject orders or make its book disagree with ours.
 - RealBroker: deliberately NOT implemented. Constructing it raises: no real broker has been chosen, the repository
-  holds no broker credentials, and real orders are off (CLAUDE.md 交易执行). A real adapter is written only after a
+  holds no broker credentials, and real orders are off (CLAUDE.md, trade execution). A real adapter is written only after a
   broker is chosen, and even then is used only when a signed mode change, the TRADER_REAL_ORDERS flag set by a person
   and a `real` account all say so.
 """
@@ -181,7 +181,7 @@ class RealBroker:
 
     def __init__(self, *_: object, **__: object) -> None:
         raise RealOrdersDisabled(
-            "no real broker adapter exists in this repository; real orders are off (CLAUDE.md 交易执行). "
+            "no real broker adapter exists in this repository; real orders are off (CLAUDE.md, trade execution). "
             "A real adapter is added only after a broker is chosen, and used only with a signed mode change, "
             "the TRADER_REAL_ORDERS flag set by a person and a `real` account."
         )

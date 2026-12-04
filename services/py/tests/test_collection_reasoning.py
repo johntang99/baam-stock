@@ -143,7 +143,7 @@ def test_ac56_collection_items_cover_everything(conn, doc_storage) -> None:  # t
     assert by_ref["late-1"]["disposition"] == "excluded_after_asof"
     assert by_ref["leak-1"]["disposition"] == "excluded_restricted"
     assert (
-        by_ref["leak-1"]["title"].startswith("［受限材料") and by_ref["leak-1"]["snippet"] is None
+        by_ref["leak-1"]["title"].startswith("[Restricted material") and by_ref["leak-1"]["snippet"] is None
     )  # placeholder only
     assert (
         by_ref["bank-1"]["disposition"] == "excluded_irrelevant"
@@ -343,13 +343,21 @@ def test_ac57_reasoning_trace_and_citations(conn, doc_storage) -> None:  # type:
         move, [early, late], drivers, counter, PgResolver(conn, run_id), gaps=["收盘价待确认"]
     )
 
-    assert expl["observed_facts"][0]["text"] == "绝对 -1.00%，相对篮子 +2.00pp"  # AC-10: −1% vs −3% -> +2pp
+    assert (
+        expl["observed_facts"][0]["text"] == "Absolute -1.00%, relative to the basket +2.00pp"
+    )  # AC-10: −1% vs −3% -> +2pp
     assert [d["text"] for d in expl["possible_drivers"]] == ["出口许可要求覆盖部分数据中心 GPU"]
     assert any(c["text"] == "后续报道称影响有限" for c in expl["concurrent_events"])  # not a cause (AC-10)
     timing_steps = [s for s in trace if s["kind"] == "timing_check"]
-    assert any("不能作为此前走势的原因" in s["conclusion"] for s in timing_steps)
+    assert any("cannot explain the earlier move" in s["conclusion"] for s in timing_steps)
     assert {r["reason"].split(":")[0] for r in rejected} == {"no_citation", "unknown_citation"}
-    assert sum("（无引用，校验拒绝，已移入未解释）" in u["text"] for u in expl["unexplained"]) == 2
+    assert (
+        sum(
+            " (no citation; rejected by the check and moved to unexplained)" in u["text"]
+            for u in expl["unexplained"]
+        )
+        == 2
+    )
     for section in ("observed_facts", "possible_drivers", "counter_evidence"):
         for st in expl[section]:
             assert st["evidence_ids"] or st["quote_ids"]  # D-46
@@ -381,7 +389,7 @@ def test_removing_a_citation_moves_statement_to_unexplained(conn, doc_storage) -
     stripped = {**ok, "possible_drivers": [{**ok["possible_drivers"][0], "evidence_ids": []}]}
     rep = validate_explanation(stripped, PgResolver(conn, run_id))
     assert rep.explanation["possible_drivers"] == [] and rep.rejected[0]["reason"] == "no_citation"
-    assert rep.explanation["unexplained"][0]["text"].startswith("d（无引用")
+    assert rep.explanation["unexplained"][0]["text"].startswith("d (no citation")
     legacy = {**ok, "possible_drivers": ["plain string driver"]}  # §8.2 legacy strings
     assert validate_explanation(legacy, PgResolver(conn, run_id)).explanation["possible_drivers"] == []
 
@@ -393,4 +401,4 @@ def test_no_market_data_and_no_benchmark(conn) -> None:  # type: ignore[no-untyp
     expl2, _, _ = build(
         MarketMove(MOVE_START, before, after, 8.0, None), [], [], [], PgResolver(conn)
     )  # AC-40 shape
-    assert "基准不可计算" in expl2["observed_facts"][0]["text"]
+    assert "benchmark cannot be computed" in expl2["observed_facts"][0]["text"]

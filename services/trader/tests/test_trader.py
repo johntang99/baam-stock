@@ -172,7 +172,9 @@ def test_ac79_reminders_only_for_approved_definitions(conn, research) -> None:  
         and p["size_pct"] == 2.0
         and p["stop_rel_pp"] == -4.5
     )
-    assert {lg["leg"] for lg in p["legs"]} == {"stock", "hedge"} and "系统不下单" in p["note"]
+    assert {lg["leg"] for lg in p["legs"]} == {"stock", "hedge"} and "the system places no orders" in p[
+        "note"
+    ]
     assert run_once(conn, acct, broker(), at(D2, 11)).reminders == 0  # once per signal
 
 

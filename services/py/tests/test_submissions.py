@@ -208,7 +208,7 @@ def test_ac60_verification_outcomes(conn) -> None:  # type: ignore[no-untyped-de
         "select title, snippet, disposition from collection_items where item_id = %s", (lk.item_id,)
     ).fetchone()
     assert lk.status == "rejected_restricted" and item["disposition"] == "excluded_restricted"
-    assert "受限" in item["title"] and item["snippet"] is None
+    assert "Restricted" in item["title"] and item["snippet"] is None
     priv, _ = submit(conn, "u1", p_url="http://127.0.0.1/admin")
     assert verify_submission(conn, priv, pages(), SUB_AT).status == "fetch_failed"
     # replay: a user item is invisible before its submission time
@@ -302,7 +302,7 @@ def test_ac61_supplement_run(conn, provider, tmp_path) -> None:  # type: ignore[
     item = sub(conn, sid)["item_id"]
     steps = [s for s in new["reasoning_trace"] if item in (s["inputs"].get("item_ids") or [])]
     assert steps and all(s["kind"] == "gap" for s in steps)  # unverified: only a reasoning gap
-    assert any("未证实" in s["conclusion"] for s in steps)
+    assert any("unverified" in s["conclusion"] for s in steps)
     assert (
         conn.execute("select count(*) n from event_evidence").fetchone()["n"] == 1
     )  # never evidence / features

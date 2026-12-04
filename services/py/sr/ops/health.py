@@ -162,7 +162,13 @@ def check_sources(
         mins = int(outage // 60)
         if status == "down":
             open_alert(
-                conn, kind, sig.source_id, "warning", f"{sig.source_id} 已 {mins} 分钟没有成功", t, notifier
+                conn,
+                kind,
+                sig.source_id,
+                "warning",
+                f"{sig.source_id} has not succeeded for {mins} minutes",
+                t,
+                notifier,
             )
             if outage >= float(cfg["critical_after_s"]):
                 open_alert(
@@ -170,7 +176,7 @@ def check_sources(
                     kind,
                     sig.source_id,
                     "critical",
-                    f"{sig.source_id} 已中断 {mins} 分钟（≥ 15 分钟）",
+                    f"{sig.source_id} has been down for {mins} minutes (≥ 15 minutes)",
                     t,
                     notifier,
                 )
@@ -185,7 +191,7 @@ def check_sources(
                 "source_latency",
                 sig.source_id,
                 "warning",
-                f"{sig.source_id} p95 延迟 {p95:.0f} ms",
+                f"{sig.source_id} p95 latency {p95:.0f} ms",
                 t,
                 notifier,
             )
@@ -204,7 +210,7 @@ def check_backlog(conn: Conn, now: datetime, notifier: Notifier | None = None) -
     )
     if n:
         open_alert(
-            conn, "settlement_backlog", "settle_due", "warning", f"{n} 个结算任务逾期未完成", t, notifier
+            conn, "settlement_backlog", "settle_due", "warning", f"{n} settlement jobs overdue", t, notifier
         )
     else:
         resolve_alerts(conn, "settlement_backlog", "settle_due", t)

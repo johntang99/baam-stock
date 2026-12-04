@@ -24,18 +24,20 @@ def check(conn: Conn, report: dict[str, Any]) -> dict[str, tuple[str, dict[str, 
 
     hist = []
     if _below(report.get("years"), g["minute_years_min"]):
-        hist.append(f"分钟行情 {report.get('years')} 年 < {g['minute_years_min']} 年")
+        hist.append(f"minute data {report.get('years')} years < {g['minute_years_min']} years")
     if _below(report.get("second_years"), g["second_years_min"]):
-        hist.append(f"秒级行情 {report.get('second_years')} 年 < {g['second_years_min']} 年")
+        hist.append(f"second data {report.get('second_years')} years < {g['second_years_min']} years")
     if _below(report.get("coverage_pct"), g["coverage_pct_min"]):
-        hist.append(f"覆盖率 {report.get('coverage_pct')}% < {g['coverage_pct_min']}%")
+        hist.append(f"coverage {report.get('coverage_pct')}% < {g['coverage_pct_min']}%")
     out["backfill_quotes"] = ("failed" if hist else "done", {"reasons": hist, "gates": "D-35"})
 
     qq = []
     if _below(report.get("qualifying_quote_pct"), g["qualifying_quote_pct_min"]):
-        qq.append(f"合格报价率 {report.get('qualifying_quote_pct')}% < {g['qualifying_quote_pct_min']}%")
+        qq.append(
+            f"qualifying-quote rate {report.get('qualifying_quote_pct')}% < {g['qualifying_quote_pct_min']}%"
+        )
     if _below(report.get("sync_success_pct"), g["sync_success_pct_min"]):
-        qq.append(f"同步成功率 {report.get('sync_success_pct')}% < {g['sync_success_pct_min']}%")
+        qq.append(f"sync success rate {report.get('sync_success_pct')}% < {g['sync_success_pct_min']}%")
     out["quote_quality"] = ("failed" if qq else "done", {"reasons": qq})
 
     n = report.get("news_time_known_pct")
@@ -44,9 +46,9 @@ def check(conn: Conn, report: dict[str, Any]) -> dict[str, tuple[str, dict[str, 
             "failed",
             {
                 "reasons": [
-                    f"新闻时间精度已知 {n}% < {g['news_time_known_pct_min']}%"
+                    f"news with known time precision {n}% < {g['news_time_known_pct_min']}%"
                     if n is not None
-                    else "没有可审计的新闻"
+                    else "no news to audit"
                 ]
             },
         )
@@ -61,7 +63,7 @@ def check(conn: Conn, report: dict[str, Any]) -> dict[str, tuple[str, dict[str, 
         require_approved(conn, provider, model, llm["prompts"]["extract_facts"])
         out["llm_spotcheck"] = ("done", {"reasons": [], "prompt_version": llm["prompts"]["extract_facts"]})
     except PromptNotApproved as e:
-        out["llm_spotcheck"] = ("failed", {"reasons": [f"LLM 提取未通过 D-32：{e}"]})
+        out["llm_spotcheck"] = ("failed", {"reasons": [f"LLM extraction failed D-32: {e}"]})
     return out
 
 

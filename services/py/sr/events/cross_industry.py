@@ -102,7 +102,7 @@ def impact_record(
         channel = load("exposure")["channels"][relation]["channel"]
         exposure = specific_exposure or exposure
     elif specific_exposure and kind == "direct_exposure":
-        exposure = f"{exposure}（{specific_exposure}）"
+        exposure = f"{exposure} ({specific_exposure})"
     return {
         "fact": fact,
         "exposure": exposure,

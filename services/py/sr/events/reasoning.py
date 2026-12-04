@@ -94,20 +94,24 @@ def build(
 
     rel = None
     if move is None:
-        step("gap", "无行情数据，无法计算个股与篮子的相对收益", rule="market_data_pending")
+        step(
+            "gap",
+            "No market data; the stock's return relative to the basket cannot be computed",
+            rule="market_data_pending",
+        )
     else:
         q = [move.ref_before_quote_id, move.ref_asof_quote_id]
         if move.benchmark_return_pct is None:
             n = step(
                 "market_fact",
-                f"个股 {move.stock_return_pct:+.2f}%；篮子不可计算，相对收益为空",
-                rule="相对收益 = 个股 − 篮子",
+                f"Stock {move.stock_return_pct:+.2f}%; the basket cannot be computed, so there is no relative return",
+                rule="relative return = stock − basket",
                 confidence="high",
                 quote_ids=q,
             )
             expl["observed_facts"].append(
                 {
-                    "text": f"个股 {move.stock_return_pct:+.2f}%（基准不可计算）",
+                    "text": f"Stock {move.stock_return_pct:+.2f}% (benchmark cannot be computed)",
                     "evidence_ids": [],
                     "quote_ids": q,
                     "item_ids": [],
@@ -118,14 +122,14 @@ def build(
             rel = move.stock_return_pct - move.benchmark_return_pct
             n = step(
                 "market_fact",
-                f"个股 {move.stock_return_pct:+.2f}%，篮子 {move.benchmark_return_pct:+.2f}%，相对 {rel:+.2f}pp",
-                rule="相对收益 = 个股 − 篮子",
+                f"Stock {move.stock_return_pct:+.2f}%, basket {move.benchmark_return_pct:+.2f}%, relative {rel:+.2f}pp",
+                rule="relative return = stock − basket",
                 confidence="high",
                 quote_ids=q,
             )
             expl["observed_facts"].append(
                 {
-                    "text": f"绝对 {move.stock_return_pct:+.2f}%，相对篮子 {rel:+.2f}pp",
+                    "text": f"Absolute {move.stock_return_pct:+.2f}%, relative to the basket {rel:+.2f}pp",
                     "evidence_ids": [],
                     "quote_ids": q,
                     "item_ids": [],
@@ -137,7 +141,7 @@ def build(
     for ev in evidence:
         n = step(
             "evidence_fact",
-            f"{ev.claim}（{ev.verification_status}）",
+            f"{ev.claim} ({ev.verification_status})",
             evidence_ids=[ev.evidence_id],
             item_ids=list(ev.item_ids),
         )
@@ -156,7 +160,7 @@ def build(
             step(
                 "timing_check",
                 note,
-                rule="证据公开时间早于异动开始",
+                rule="evidence was public before the move began",
                 confidence="high" if verdict != "imprecise" else "low",
                 evidence_ids=[ev.evidence_id],
             )
@@ -185,7 +189,7 @@ def build(
         if move is not None and ids and not ids & valid_for_cause:
             n = step(
                 "attribution",
-                f"不采纳为原因：{d.get('text', '')}（{cfg['timing']['later_than_move_note']}或时间无法判定）",
+                f"Not accepted as a cause: {d.get('text', '')} ({cfg['timing']['later_than_move_note']}, or the timing cannot be determined)",
                 evidence_ids=sorted(ids),
             )
             expl["concurrent_events"].append({**d, "trace_step": n})
@@ -206,7 +210,11 @@ def build(
         )
         expl["counter_evidence"].append({**c, "trace_step": n})
     if analogue:
-        step("analogue", f"历史类比 n={analogue.get('n')}（只作参考）", rule=analogue.get("query_version"))
+        step(
+            "analogue",
+            f"Historical analogues n={analogue.get('n')} (reference only)",
+            rule=analogue.get("query_version"),
+        )
     for g in gaps or []:
         step("gap", g)
 
@@ -214,12 +222,12 @@ def build(
     expl = rep.explanation
     rep.rejected[:0] = early_rejected
     for r in rep.rejected:
-        step("gap", f"陈述被拒绝（{r['reason']}）：{r['text']}")
+        step("gap", f"Statement rejected ({r['reason']}): {r['text']}")
     residual = rel is not None and abs(rel) > float(cfg["status_rules"]["residual_unexplained_pp"])
     if residual and not expl["possible_drivers"]:
         expl["unexplained"].append(
             {
-                "text": f"相对 {rel:+.2f}pp 未找到早于异动的已证实原因",
+                "text": f"No verified cause earlier than the move found for the relative {rel:+.2f}pp",
                 "evidence_ids": [],
                 "quote_ids": [],
                 "item_ids": [],
@@ -230,5 +238,5 @@ def build(
         expl["status"] = "supported"
     elif expl["possible_drivers"] or expl["observed_facts"]:
         expl["status"] = "partial"
-    step("conclusion", f"解释状态：{expl['status']}", confidence="medium")
+    step("conclusion", f"Explanation status: {expl['status']}", confidence="medium")
     return expl, trace, rep.rejected

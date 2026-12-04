@@ -77,19 +77,19 @@ def _mids(conn: Conn, ids: list[str]) -> dict[str, float]:
 def _reason_text(r: dict[str, Any], p: dict[str, Any]) -> str:
     if r["invalid_reason"]:
         why = {
-            "no_sync_start_quote": "发布后 30 秒内没有个股与篮子同步的合格报价，无法起算",
-            "no_sync_end_quote": "目标时点后 30 秒内没有同步合格报价，无法结算",
-            "halted": "窗口内个股停牌或 LULD 暂停",
-            "benchmark_unavailable": "篮子成分缺失超过 1 只，基准不可计算",
+            "no_sync_start_quote": "no synchronized qualifying quote for the stock and the basket within 30 s of publication; the window could not start",
+            "no_sync_end_quote": "no synchronized qualifying quote within 30 s after the target time",
+            "halted": "the stock was halted or in an LULD pause during the window",
+            "benchmark_unavailable": "more than one basket member missing; the benchmark could not be computed",
         }.get(r["invalid_reason"], r["invalid_reason"])
-        return f"无法结算：{why}（{r['invalid_reason']}）。"
+        return f"Could not settle: {why} ({r['invalid_reason']})."
     rel = r["relative_return_pp"]
     if r["outcome_class"] is not None:
         thr = float(p["threshold_pp"])
-        hit = "命中" if r["hit"] else "未命中"
-        return f"相对篮子 {rel:+.3f}pp，阈值 ±{thr:.3f}pp → {r['outcome_class']}；预测 {p['predicted_class']}，{hit}。"
-    hits = ", ".join(f"{k}{'内' if v else '外'}" for k, v in (r["quantile_hits"] or {}).items())
-    return f"实际幅度 {r['abs_relative_move_pp']:.3f}pp；{hits}。"
+        hit = "hit" if r["hit"] else "miss"
+        return f"Relative to the basket {rel:+.3f}pp, threshold ±{thr:.3f}pp → {r['outcome_class']}; forecast {p['predicted_class']}, {hit}."
+    hits = ", ".join(f"{k} {'inside' if v else 'outside'}" for k, v in (r["quantile_hits"] or {}).items())
+    return f"Actual move {r['abs_relative_move_pp']:.3f}pp; {hits}."
 
 
 def compute(
@@ -263,7 +263,7 @@ def settle(
         return SettleResult("not_due", detail="window not over")
     applied = fields.pop("_corporate_actions", None) or []
     reason = _reason_text(fields, dict(p)) + (
-        f" 起算价已按公司行为调整（{', '.join(applied)}）。" if applied else ""
+        f" Start price adjusted for corporate actions ({', '.join(applied)})." if applied else ""
     )
     return append_settlement(
         conn,
