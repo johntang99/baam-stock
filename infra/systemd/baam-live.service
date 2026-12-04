@@ -1,0 +1,17 @@
+# Intraday move alerts on Alpaca's free real-time IEX stream (OQ-95). Alert only: no database, forecast or order.
+# Connects 20 min before the open, scans every 15 s in regular hours (config/market_move_rules.yaml), mails hits
+# through the ops notifier, writes data/live_iex/moves/<date>.jsonl and exits at the close. Off unless
+# /home/baam/baam.env sets SR_ALPACA_LIVE=1 (a person turns it on). Holidays exit at once.
+[Unit]
+Description=baam-stock intraday move alerts (sr live --provider alpaca_iex)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=baam
+WorkingDirectory=/home/baam/baam-stock
+EnvironmentFile=/home/baam/baam.env
+ExecStart=/home/baam/.local/bin/uv run --frozen sr live --provider alpaca_iex
+Restart=on-failure
+RestartSec=60

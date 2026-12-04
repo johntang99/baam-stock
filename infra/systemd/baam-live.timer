@@ -1,0 +1,10 @@
+# 09:00 New York time, Monday to Friday: start the move watcher (it waits for 09:10 and stops at the close).
+[Unit]
+Description=Start the intraday move watcher each trading morning
+
+[Timer]
+OnCalendar=Mon..Fri 09:00 America/New_York
+Persistent=true
+
+[Install]
+WantedBy=timers.target

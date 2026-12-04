@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## Intraday move alerts on the free Alpaca IEX stream — 2026-12-04 (OQ-95)
+- `sr live --provider alpaca_iex`: Alpaca's free real-time IEX websocket (quotes + halt status) → the existing md-ingest 1-second layer → `MoveScanner` (move_rules-0.1: ≥ 3 % in 15 min, ≥ 2 pp vs the peer basket) for NVDA, AMD, AVGO, MU, TSM, MRVL, AAPL, AMZN, TSLA, SPCX and their basket peers (20 quote symbols + 10 status = the free plan's 30).
+- Alert only: hits go to the ops notifier (capped 30 per day) and `data/live_iex/moves/<date>.jsonl`; no database row, snapshot, forecast or order. IEX quotes are qualified with the alert-only profile qr-iex-alert-0.1 (spread ≤ 150 bp, age ≤ 120 s); a failing quote's mid never counts. qr-0.1 and D-05 are unchanged.
+- Off by default (`marketdata.yaml alpaca.live.enabled: false`; env `SR_ALPACA_LIVE=1`). systemd `baam-live.service` / `.timer` (Mon–Fri 09:00 ET; exits at the close).
+- Tests: message parsing, halt / LULD state, subscription budget, off by default, a synthetic drop fires both rules once per cooldown, a thin book never fires, and ticks received after now are never seen (synthetic 虚构).
+
 ## SpaceX (SPCX) joins batch3 — 2026-12-04 (OQ-94)
 - SPCX (listed 2026-06-12) gets daily shadow forecasts against all seven mega-caps (`megacap_peer_v1.extra_targets`; basket `bm_megacap_peer_ex_spcx`); the AAPL / AMZN / TSLA baskets are unchanged.
 - The ticker identifier is valid from the listing (`universe.yaml listed`): the symbol was a SPAC ETF until 2026-04-07. History loaded from 2026-06-12 (Alpaca, 121 sessions).

@@ -81,6 +81,13 @@ def main(argv: list[str] | None = None) -> int:
     lv.add_argument("--fixture", default="data/fixtures/nvda_2026-12-01_1s.parquet")
     lv.add_argument("--until", default=None, help="ET wall clock HH:MM to stop at (default: the close)")
     lv.add_argument("--flush-dir", default=None, help="write 1-second parts here (default: none in dry run)")
+    lv.add_argument(
+        "--provider",
+        default=None,
+        choices=["alpaca_iex"],
+        help="real feed: alpaca_iex = free IEX stream, move alerts only (OQ-95; off unless switched on)",
+    )
+    lv.add_argument("--targets", default=None, help="tickers to watch (default: marketdata.yaml alpaca.live)")
     wk = sub.add_parser("worker", help="run queued jobs (DP 2.02)")
     wk.add_argument("--once", action="store_true", help="drain the due jobs and exit")
     wk.add_argument("--types", default=None, help="comma-separated job types (default: all with a handler)")
@@ -508,6 +515,8 @@ def cmd_live(a: argparse.Namespace) -> int:
     from sr.snapshot.builder import schedule
     from sr.snapshot.triggers import MoveScanner
 
+    if a.provider == "alpaca_iex":
+        return _live_alpaca(a)
     if not a.dry_run:
         print(
             "live ingest needs the D-13 vendor adapter; only --dry-run on the synthetic feed exists",
@@ -571,6 +580,59 @@ def cmd_live(a: argparse.Namespace) -> int:
         "parts": [str(p) for p in ing.parts],
     }
     print(json.dumps(out, indent=2, default=str))
+    return 0
+
+
+def _live_alpaca(a: argparse.Namespace) -> int:
+    """OQ-95: watch today's regular session on the free IEX stream; alerts through the ops notifier."""
+    import asyncio
+    import logging
+    from datetime import UTC, datetime, time, timedelta
+    from pathlib import Path
+    from zoneinfo import ZoneInfo
+
+    from sr.calendar.calendar import et_to_utc
+    from sr.config import load, repo_root
+    from sr.marketdata.move_watch import MoveWatch, run_session
+    from sr.marketdata.providers.alpaca_live import AlpacaIexStream, cfg, enabled
+    from sr.ops.notify import get_notifier
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    if not enabled():
+        print(
+            "Alpaca live stream is off (marketdata.yaml alpaca.live.enabled / SR_ALPACA_LIVE)",
+            file=sys.stderr,
+        )
+        return 2
+    c = cfg()
+    now = datetime.now(UTC)
+    day = now.astimezone(ZoneInfo("America/New_York")).date()
+    s = get_calendar().session(day)
+    if s.open_at is None or s.close_at is None or now >= s.close_at:
+        print(json.dumps({"session_date": day.isoformat(), "status": "no_regular_session_left"}))
+        return 0
+    end = s.close_at
+    if a.until:
+        hh, mm = (int(x) for x in a.until.split(":"))
+        end = min(end, et_to_utc(day, time(hh, mm)))
+    start = s.open_at - timedelta(minutes=int(c["start_before_open_min"]))
+    targets = [x.strip().upper() for x in (a.targets or ",".join(c["targets"])).split(",") if x.strip()]
+    out = repo_root() / Path(str(c["out_dir"]))
+    watch = MoveWatch(targets, lambda: datetime.now(UTC), notifier=get_notifier(), out_dir=out)
+
+    async def go() -> None:
+        wait = (start - datetime.now(UTC)).total_seconds()
+        if wait > 0:
+            await asyncio.sleep(wait)
+        await run_session(
+            watch, AlpacaIexStream(status_symbols=watch.targets), end, lambda: datetime.now(UTC),
+            float(load("market_move_rules")["scan_every_s"]),
+        )  # fmt: skip
+
+    asyncio.run(go())
+    print(
+        json.dumps({"session_date": day.isoformat(), "symbols": watch.symbols, "hits": watch.hits}, indent=2)
+    )
     return 0
 
 
