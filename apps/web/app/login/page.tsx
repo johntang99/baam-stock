@@ -26,7 +26,7 @@ export default function Login() {
   return (
     <main style={{ maxWidth: 360 }}>
       <h1>
-        Sign in <span className="zh" lang="zh-CN">登录</span>
+        Sign in
       </h1>
       <form onSubmit={submit} className="panel">
         <label>

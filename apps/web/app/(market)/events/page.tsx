@@ -13,7 +13,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Searc
   return (
     <main>
       <h1>
-        Events <span className="zh" lang="zh-CN">事件</span>
+        Events
       </h1>
       {!r.ok ? (
         <Failed error={r.error} retry="/events" />

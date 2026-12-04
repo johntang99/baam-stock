@@ -94,7 +94,7 @@ export default async function Reasoning({ params, searchParams }: { params: Prom
     <main>
       <h1>
         {s.ticker} <small className="muted">
-          ② Analysis & reasoning <span className="zh" lang="zh-CN">分析与推理</span>
+          ② Analysis & reasoning
         </small>
       </h1>
       <StepBar ticker={s.ticker} active="reasoning" d={d} />

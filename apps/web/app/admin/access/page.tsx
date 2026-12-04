@@ -24,7 +24,7 @@ export default async function Access({ searchParams }: { searchParams: SearchPar
   const reviewer = ROLE_RANK[viewer.role] >= ROLE_RANK.reviewer;
   return (
     <main>
-      <h1>Visibility &amp; accounts <span className="zh" lang="zh-CN">可见层级与账号</span></h1>
+      <h1>Visibility &amp; accounts</h1>
       <AdminNav current="/admin/access" />
       <p className="muted">
         Internal team use only. Research staff (researcher and above) always see everything; everyday accounts (viewer) see by tier: v1 evidence, explanations, scenarios and expected move;

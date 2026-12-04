@@ -66,7 +66,7 @@ export default async function Models({ searchParams }: { searchParams: SearchPar
   const b = ms.find((m) => m.model_version_id === first(sp.b)) ?? ms.find((m) => m !== a && m.target_id === a?.target_id && ["shadow", "candidate", "pending_approval"].includes(m.status));
   return (
     <main>
-      <h1>Parameter diff <span className="zh" lang="zh-CN">参数对比</span></h1>
+      <h1>Parameter diff</h1>
       <AdminNav current="/admin/models" />
       {ms.length === 0 ? (
         <Empty>No registered models yet.</Empty>

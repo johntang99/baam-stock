@@ -24,7 +24,7 @@ export default async function Audit({ searchParams }: { searchParams: SearchPara
   const last = runs[0];
   return (
     <main>
-      <h1>Audit &amp; compliance <span className="zh" lang="zh-CN">审计与合规</span></h1>
+      <h1>Audit &amp; compliance</h1>
       <AdminNav current="/admin/audit" />
       <h2>Compliance checks</h2>
       {!last ? (

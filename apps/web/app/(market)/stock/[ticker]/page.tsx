@@ -87,7 +87,7 @@ export default async function Stock({ params, searchParams }: { params: Promise<
       <div className="pagehead">
         <div>
           <h1>
-            {s.ticker} <small className="muted">{s.legal_name}</small> <span className="zh" lang="zh-CN">股票详情</span>
+            {s.ticker} <small className="muted">{s.legal_name}</small>
           </h1>
           <div className="muted small">
             <code>{s.security_id}</code>

@@ -15,7 +15,7 @@ export default async function RunOps({ searchParams }: { searchParams: SearchPar
   return (
     <main>
       <h1>
-        One-click run <span className="zh" lang="zh-CN">一键运行</span>
+        One-click run
       </h1>
       {!secs.ok ? (
         <Failed error={secs.error} retry="/ops/run" />

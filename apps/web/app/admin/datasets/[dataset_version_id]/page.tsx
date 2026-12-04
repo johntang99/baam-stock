@@ -36,7 +36,7 @@ export default async function DatasetCompare({ params, searchParams }: { params:
   ];
   return (
     <main>
-      <h1>Dataset diff <span className="zh" lang="zh-CN">数据快照对比</span></h1>
+      <h1>Dataset diff</h1>
       <AdminNav current="/admin/datasets" />
       <p>
         {b ? b.dataset_version_id : "—"} → <strong>{d.dataset_version_id}</strong>

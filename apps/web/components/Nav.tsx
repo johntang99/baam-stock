@@ -11,34 +11,34 @@ export function Nav({ viewer, synthetic }: { viewer: Viewer | null; synthetic: b
       </Link>
       <nav>
         <Link href="/">
-          Monitor <span className="zh" lang="zh-CN">监控</span>
+          Monitor
         </Link>
         <Link href="/predictions">
-          Predictions <span className="zh" lang="zh-CN">预测</span>
+          Predictions
         </Link>
         <Link href="/events">
-          Events <span className="zh" lang="zh-CN">事件</span>
+          Events
         </Link>
         <Link href="/replay">
-          Replay <span className="zh" lang="zh-CN">回放</span>
+          Replay
         </Link>
         <Link href="/ops/run">
-          Run <span className="zh" lang="zh-CN">运行</span>
+          Run
         </Link>
         <Link href="/ops/onboarding">
-          Onboarding <span className="zh" lang="zh-CN">接入</span>
+          Onboarding
         </Link>
         <Link href="/ops/sources">
-          Sources <span className="zh" lang="zh-CN">数据源</span>
+          Sources
         </Link>
         <Link href="/ops/jobs">
-          Jobs & alerts <span className="zh" lang="zh-CN">任务与告警</span>
+          Jobs & alerts
         </Link>
         <Link href="/ops/milestones">
-          Milestone review <span className="zh" lang="zh-CN">里程碑审核</span>
+          Milestone review
         </Link>
         <Link href="/admin">
-          Research admin <span className="zh" lang="zh-CN">研发后台</span>
+          Research admin
         </Link>
       </nav>
       <span className="who">

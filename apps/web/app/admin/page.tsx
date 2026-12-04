@@ -17,7 +17,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Search
   const r = await attempt(async () => ({ ap: await db.approvals(), runs: await db.trainingRuns(5), evs: await db.evaluations() }));
   return (
     <main>
-      <h1>Research admin <span className="zh" lang="zh-CN">研发后台</span></h1>
+      <h1>Research admin</h1>
       <AdminNav current="/admin" />
       {!r.ok ? (
         <Failed error={r.error} retry="/admin" />

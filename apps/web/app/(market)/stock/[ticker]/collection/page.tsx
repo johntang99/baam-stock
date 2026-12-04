@@ -42,7 +42,7 @@ export default async function Collection({ params, searchParams }: { params: Pro
     <>
       <h1>
         {s.ticker} <small className="muted">
-          ① Collection <span className="zh" lang="zh-CN">信息采集</span>
+          ① Collection
         </small>
       </h1>
       <StepBar ticker={s.ticker} active="collection" d={d} />

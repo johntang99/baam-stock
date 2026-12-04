@@ -97,7 +97,7 @@ export default async function ReplayPrediction({ params, searchParams }: { param
       <div className="pagehead">
         <div>
           <h1>
-            {ticker} · {label(TARGET_LABEL, p.target_row_id)} <span className="zh" lang="zh-CN">预测回放</span>
+            {ticker} · {label(TARGET_LABEL, p.target_row_id)}
           </h1>
           <div className="muted small">
             <code>{p.prediction_id}</code> · only data available at publication; the outcome is revealed at step {LAST}

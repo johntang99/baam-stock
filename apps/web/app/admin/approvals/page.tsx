@@ -26,7 +26,7 @@ export default async function Approvals({ searchParams }: { searchParams: Search
   const { pending, submittable, deployments, events } = r.data;
   return (
     <main>
-      <h1>Approvals &amp; rollback <span className="zh" lang="zh-CN">审批与回滚</span></h1>
+      <h1>Approvals &amp; rollback</h1>
       <AdminNav current="/admin/approvals" />
       <h2>Pending approval</h2>
       {pending.length === 0 ? (

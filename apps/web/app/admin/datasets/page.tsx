@@ -16,7 +16,7 @@ export default async function Datasets({ searchParams }: { searchParams: SearchP
   const r = await attempt(() => db.datasets());
   return (
     <main>
-      <h1>Dataset snapshots <span className="zh" lang="zh-CN">数据快照</span></h1>
+      <h1>Dataset snapshots</h1>
       <AdminNav current="/admin/datasets" />
       {!r.ok ? (
         <Failed error={r.error} retry="/admin/datasets" />

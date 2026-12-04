@@ -33,7 +33,7 @@ export default async function ReplayIndex({ searchParams }: { searchParams: Sear
       <div className="pagehead">
         <div>
           <h1>
-            Replay <span className="zh" lang="zh-CN">预测回放</span>
+            Replay
           </h1>
           <div className="muted small">Step through a locked forecast using only the data available when it was published; the outcome is revealed last.</div>
         </div>

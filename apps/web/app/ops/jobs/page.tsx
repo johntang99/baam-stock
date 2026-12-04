@@ -22,7 +22,7 @@ export default async function Jobs({ searchParams }: { searchParams: SearchParam
   return (
     <main>
       <h1>
-        Jobs & alerts <span className="zh" lang="zh-CN">任务与告警</span>
+        Jobs & alerts
       </h1>
       <h2>
         Alerts <small className="muted">{showAll ? <Link href="/ops/jobs">Open only</Link> : <Link href="/ops/jobs?alerts=all">Show all</Link>}</small>

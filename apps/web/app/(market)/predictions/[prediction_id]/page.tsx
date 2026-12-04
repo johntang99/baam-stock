@@ -71,8 +71,7 @@ export default async function PredictionPage({
         <div>
           <h1>
             {isStock ? `${ticker} · ` : ""}
-            {TARGET_LABEL[p.target_row_id] ?? (t ? `${label(TRACK_LABEL, t.track)} · ${label(TARGET_LABEL, t.target_id)}` : p.target_row_id)}{" "}
-            <span className="zh" lang="zh-CN">预测详情</span>
+            {TARGET_LABEL[p.target_row_id] ?? (t ? `${label(TRACK_LABEL, t.track)} · ${label(TARGET_LABEL, t.target_id)}` : p.target_row_id)}
           </h1>
           <div className="muted small">
             <code>{p.prediction_id}</code> · published {etDateTime(p.published_at ?? null)}

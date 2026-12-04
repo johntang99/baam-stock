@@ -21,7 +21,7 @@ export default async function Shadow({ searchParams }: { searchParams: SearchPar
   const candidates = r.data.models.filter((m) => m.status === "candidate" && !["class_frequency", "har_vol"].includes(m.model_family));
   return (
     <main>
-      <h1>Shadow tests <span className="zh" lang="zh-CN">影子测试</span></h1>
+      <h1>Shadow tests</h1>
       <AdminNav current="/admin/shadow" />
       <p className="muted">Shadow forecasts are published alongside live ones at the same time and window, visible to researchers only and excluded from the main score; they count toward scoring only after the window ends and settles.</p>
       {r.data.rows.length === 0 ? (

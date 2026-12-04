@@ -18,7 +18,7 @@ export default async function Onboarding({ searchParams }: { searchParams: Searc
   return (
     <main>
       <h1>
-        New company onboarding <span className="zh" lang="zh-CN">新公司接入</span>
+        New company onboarding
       </h1>
       <NewOnboarding />
       <h2>Onboarding requests</h2>

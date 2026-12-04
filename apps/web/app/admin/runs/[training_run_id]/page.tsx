@@ -26,7 +26,7 @@ export default async function Run({ params, searchParams }: { params: Promise<{ 
   const rows = metrics.filter((m) => m.group_key === group).sort((a, b) => ORDER.indexOf(a.subset) - ORDER.indexOf(b.subset));
   return (
     <main>
-      <h1>Training run {run.training_run_id} <span className="zh" lang="zh-CN">训练任务</span></h1>
+      <h1>Training run {run.training_run_id}</h1>
       <AdminNav current="/admin/runs" />
       <p data-testid="run-status">
         Status <span className={`badge ${run.status === "completed" ? "ok" : run.status === "failed" ? "bad" : ""}`}>{run.status}</span> · stage {run.stage ?? "—"} · dataset{" "}

@@ -18,7 +18,7 @@ export default async function Evaluations({ searchParams }: { searchParams: Sear
   const r = await attempt(() => db.evaluations(first(sp.candidate)));
   return (
     <main>
-      <h1>Validation overview <span className="zh" lang="zh-CN">验证总览</span></h1>
+      <h1>Validation overview</h1>
       <AdminNav current="/admin/evaluations" />
       {!r.ok ? (
         <Failed error={r.error} retry="/admin/evaluations" />

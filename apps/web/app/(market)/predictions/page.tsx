@@ -24,7 +24,7 @@ export default async function Predictions({ searchParams }: { searchParams: Sear
   return (
     <main>
       <h1>
-        Predictions <span className="zh" lang="zh-CN">预测</span>
+        Predictions
       </h1>
       <p className="row" data-testid="horizon-tabs">
         {(["short", "mid"] as const).map((h) =>

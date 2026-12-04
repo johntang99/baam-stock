@@ -26,7 +26,7 @@ export default async function Supplement({ params, searchParams }: { params: Pro
       <h1>
         {ticker}{" "}
         <small className="muted">
-          Continue analysis · before vs after supplement <span className="zh" lang="zh-CN">继续分析</span>
+          Continue analysis · before vs after supplement
         </small>
       </h1>
       <p className="muted">

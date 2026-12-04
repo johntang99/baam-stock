@@ -15,7 +15,7 @@ export default async function Sources({ searchParams }: { searchParams: SearchPa
   return (
     <main>
       <h1>
-        Data source health <span className="zh" lang="zh-CN">数据源健康</span>
+        Data source health
       </h1>
       <p className="muted">Checked every minute. No success for 5 minutes → down with a warning alert; 15 minutes → critical; alerts close automatically on recovery (AC-36).</p>
       {!r.ok ? (

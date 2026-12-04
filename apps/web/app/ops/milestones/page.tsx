@@ -22,7 +22,7 @@ export default async function Milestones({ searchParams }: { searchParams: Searc
   return (
     <main>
       <h1>
-        Milestone candidate review <span className="zh" lang="zh-CN">里程碑候选审核</span> <small className="muted">{all ? <Link href="/ops/milestones">Pending only</Link> : <Link href="/ops/milestones?all=1">Show all</Link>}</small>
+        Milestone candidate review <small className="muted">{all ? <Link href="/ops/milestones">Pending only</Link> : <Link href="/ops/milestones?all=1">Show all</Link>}</small>
       </h1>
       <p className="muted">Orders, judgments and verdicts from court dockets are only candidates; they become event milestones once a reviewer confirms them.{canReview ? "" : " (Reviewing requires the reviewer role.)"}</p>
       {!r.ok ? (

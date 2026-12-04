@@ -30,7 +30,7 @@ export default async function SignalsPage({ searchParams }: { searchParams: Sear
   const rows = r.data ?? [];
   return (
     <main>
-      <h1>Trade signals <span className="zh" lang="zh-CN">买卖信号</span></h1>
+      <h1>Trade signals</h1>
       <AdminNav current="/admin/signals" />
       <p className="banner warn" data-testid="signals-note">
         Signals and paper trading inside the research system: no orders are ever sent. Paper trading is off by default and turned on by a person; an approved signal can only be used for Phase 7 "alerts" (7a). Real orders live in the separate trading service and are off by default.

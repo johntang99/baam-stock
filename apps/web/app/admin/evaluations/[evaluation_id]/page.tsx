@@ -45,7 +45,7 @@ export default async function Evaluation({ params, searchParams }: { params: Pro
   const wide = m.interval_width_vs_har as { over_pct?: number; too_wide?: boolean } | undefined;
   return (
     <main>
-      <h1>Validation overview <span className="zh" lang="zh-CN">验证总览</span></h1>
+      <h1>Validation overview</h1>
       <AdminNav current="/admin/evaluations" />
       <p>
         Candidate <strong>{e.candidate_model_version_id}</strong> vs comparator <strong>{e.comparator_model_version_id}</strong> · {e.target_id} · sample {e.eval_subset} ·{" "}

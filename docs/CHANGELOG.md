@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## Menu and page headings in English only — 2026-12-04
+- The small Chinese labels after each top-menu item (监控, 预测, …) and after the page headings (33 pages: market, stock steps, replay, ops, research admin, sign-in) are removed, with their `.zh` style.
+
 ## Migration 0022: English alert for a manual onboarding block — 2026-12-03 (OQ-91)
 - `block_onboarding` (from 0008) is redefined with the same signature, checks and writes. Its alert now reads "<TICKER> onboarding blocked: <reason>", the same wording as the worker's automatic block. No table, column, enum or contract change; existing alerts keep their text.
 - Test: `test_manual_block_alert_is_english` (test_onboarding.py).

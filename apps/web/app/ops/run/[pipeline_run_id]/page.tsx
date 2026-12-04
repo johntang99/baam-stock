@@ -29,7 +29,7 @@ export default async function RunPage({
         <Link href="/ops/run">← Run history</Link>
       </p>
       <h1>
-        Run <span className="zh" lang="zh-CN">运行</span> <small className="muted">{pipeline_run_id}</small>
+        Run <small className="muted">{pipeline_run_id}</small>
       </h1>
       <p className="muted">Securities {r.data.run.security_ids.join(", ")} · targets {r.data.run.target_ids.join(", ")}</p>
       <RunProgress initial={r.data} realtime={!isFixture() && url && key ? { url, key } : null} />

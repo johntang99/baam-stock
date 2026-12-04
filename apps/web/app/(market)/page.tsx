@@ -60,7 +60,7 @@ export default async function Monitor({ searchParams }: { searchParams: SearchPa
       <div className="pagehead">
         <div>
           <h1>
-            Monitor <span className="zh" lang="zh-CN">监控</span>
+            Monitor
           </h1>
           <div className="muted small">
             AI semiconductors · peer basket <code>semis_peer_v1</code> (equal weight, target excluded) · SOXX for reference only

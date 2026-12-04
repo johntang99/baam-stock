@@ -18,7 +18,7 @@ export default async function Runs({ searchParams }: { searchParams: SearchParam
   const r = await attempt(async () => ({ runs: await db.trainingRuns(100), ds: await db.datasets() }));
   return (
     <main>
-      <h1>Training runs <span className="zh" lang="zh-CN">训练任务</span></h1>
+      <h1>Training runs</h1>
       <AdminNav current="/admin/runs" />
       {!r.ok ? (
         <Failed error={r.error} retry="/admin/runs" />

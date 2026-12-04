@@ -87,7 +87,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
       <div className="pagehead">
         <div style={{ minWidth: 0 }}>
           <h1 style={{ overflowWrap: "anywhere" }}>
-            {e.identity_key} <span className="zh" lang="zh-CN">事件详情</span>
+            {e.identity_key}
           </h1>
           <div className="row">
             <span className={`badge ${progCls}`}>{progTxt}</span>

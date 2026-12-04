@@ -80,7 +80,7 @@ export default async function Fva({ searchParams }: { searchParams: SearchParams
   if (!r.data)
     return (
       <main>
-        <h1>Forecast vs actual <span className="zh" lang="zh-CN">预测对照</span></h1>
+        <h1>Forecast vs actual</h1>
         <AdminNav current="/admin/fva" />
         <Empty>No report yet.</Empty>
       </main>
@@ -94,7 +94,7 @@ export default async function Fva({ searchParams }: { searchParams: SearchParams
   const latest = drift[0];
   return (
     <main>
-      <h1>Forecast vs actual <span className="zh" lang="zh-CN">预测对照</span></h1>
+      <h1>Forecast vs actual</h1>
       <AdminNav current="/admin/fva" />
       <p className="row" data-testid="fva-target">
         {(["regular_60m", "regular_60m_move"] as const).map((t) =>
