@@ -120,3 +120,7 @@ Update the code: `sudo -u baam git -C /home/baam/baam-stock pull && sudo -u baam
   restarted, `sr daily 2026-12-04` queued horizon_publish for AAPL / AMZN / TSLA; today's already-queued
   fundamentals_sync and bars_daily jobs (queued 08:00 with the old lists) had their payload lists widened to the new
   config lists while still `queued`.
+- 2026-12-04 (user's go; OQ-94): SPCX seed rows synced (`on conflict do nothing`), 121 Alpaca bars from the 2026-06-12
+  listing and 4 SEC facts loaded from the Mac; server at 0dbfd00, filing calendar re-synced (20 tickers), worker
+  restarted, `sr daily 2026-12-04` queued horizon_publish for SPCX; today's queued fundamentals_sync / bars_daily
+  payloads widened with SPCX while still `queued`.
