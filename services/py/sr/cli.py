@@ -73,6 +73,10 @@ def main(argv: list[str] | None = None) -> int:
     ds.add_argument("--as-of", default=None)
     rr = sub.add_parser("report", help="line-by-line verification report of one prediction (Markdown)")
     rr.add_argument("--prediction", required=True)
+    nw = sub.add_parser(
+        "news", help="ingest Alpaca's free news for the covered tickers (OQ-96; off unless switched on)"
+    )
+    nw.add_argument("--since", default=None, help="UTC ISO start (default: last stored item - overlap)")
     lv = sub.add_parser("live", help="md-ingest + move scanner over the synthetic feed (DP 2.01-2.03)")
     lv.add_argument("--symbols", default="NVDA,AMD,AVGO,MU")
     lv.add_argument(
@@ -264,6 +268,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_replay(a)
     if a.cmd == "report":
         return cmd_report(a)
+    if a.cmd == "news":
+        return cmd_news(a)
     if a.cmd == "live":
         return cmd_live(a)
     if a.cmd == "worker":
@@ -583,6 +589,48 @@ def cmd_live(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_news(a: argparse.Namespace) -> int:
+    """OQ-96: one poll of Alpaca's free news -> evidence ingest (dedupe on content; edits become corrections)."""
+    from datetime import UTC, datetime, timedelta
+
+    from sr.config import load
+    from sr.db import connect
+    from sr.evidence.ingest import ingest
+    from sr.evidence.sources.alpaca_news import AlpacaNewsSource, cfg, enabled
+
+    if not enabled():
+        print("Alpaca news is off (live_evidence.yaml alpaca_news.enabled / SR_ALPACA_NEWS)", file=sys.stderr)
+        return 2
+    src = AlpacaNewsSource()
+    conn = connect(autocommit=True)
+    try:
+        if a.since:
+            since = datetime.fromisoformat(a.since.replace("Z", "+00:00"))
+        else:
+            row = conn.execute(
+                """select max(v.source_published_at) as t from source_document_versions v
+                    join source_documents d using (doc_id) where d.source_id = %s""",
+                (src.source_id,),
+            ).fetchone()
+            now = datetime.now(UTC)
+            last = row["t"] if row else None
+            since = (
+                last - timedelta(seconds=float(load("live_evidence")["overlap_s"]))
+                if last
+                else now - timedelta(minutes=int(cfg()["first_lookback_min"]))
+            )
+        docs = src.poll(since)
+        done = datetime.now(UTC)
+        res = [ingest(conn, d, done) for d in docs]
+    finally:
+        conn.close()
+    counts: dict[str, int] = {}
+    for r in res:
+        counts[r.status] = counts.get(r.status, 0) + 1
+    print(json.dumps({"since": since.isoformat(), "fetched": len(docs), **counts}))
+    return 0
+
+
 def _live_alpaca(a: argparse.Namespace) -> int:
     """OQ-95: watch today's regular session on the free IEX stream; alerts through the ops notifier."""
     import asyncio
@@ -619,6 +667,14 @@ def _live_alpaca(a: argparse.Namespace) -> int:
     targets = [x.strip().upper() for x in (a.targets or ",".join(c["targets"])).split(",") if x.strip()]
     out = repo_root() / Path(str(c["out_dir"]))
     watch = MoveWatch(targets, lambda: datetime.now(UTC), notifier=get_notifier(), out_dir=out)
+    from sr.evidence.sources import alpaca_news
+
+    if alpaca_news.enabled():  # OQ-96: alert mails list the ticker's recent headlines
+        nc = alpaca_news.cfg()
+        news = alpaca_news.AlpacaNewsSource()
+        watch.headlines = lambda tk, at: news.headlines(tk, at, int(nc["alert_lookback_min"]))[
+            : int(nc["alert_max_headlines"])
+        ]
 
     async def go() -> None:
         wait = (start - datetime.now(UTC)).total_seconds()

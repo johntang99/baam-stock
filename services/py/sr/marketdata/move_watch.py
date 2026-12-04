@@ -62,6 +62,9 @@ class MoveWatch:
     out_dir: Path | None = None
     hits: list[dict[str, Any]] = field(default_factory=list)
     notified: int = 0
+    headlines: Callable[[str, datetime], list[dict[str, Any]]] | None = (
+        None  # OQ-96: recent news for the mail
+    )
 
     def __post_init__(self) -> None:
         self.targets = [t.upper() for t in self.targets]
@@ -117,16 +120,31 @@ class MoveWatch:
             "quote_rule_version": self.rules.version,
             "synthetic": False,
         }
+        msg = (
+            f"{ticker} {move:+.2f}{unit} {kind} at {at_et} (IEX mid {mid}); rule {rule_id}. "
+            "IEX-only quotes from the free feed: an alert to look, not a signal."
+        )
+        if self.headlines is not None:
+            try:
+                hs = self.headlines(ticker, t)
+            except Exception as e:  # noqa: BLE001 (news is a courtesy: never block the alert)
+                log.warning("headlines for %s failed: %s", ticker, e)
+                hs = None
+            if hs is not None:
+                hit["headlines"] = hs
+                lines = [
+                    f"- {pd.Timestamp(h['created_at']).tz_convert(ET).strftime('%m-%d %H:%M ET')} {h['headline']}"
+                    for h in hs
+                ]
+                msg += "\nRecent headlines (Alpaca free news):\n" + (
+                    "\n".join(lines) or "- none in the last 3 h"
+                )
         self.hits.append(hit)
         if self.out_dir is not None:
             d = self.out_dir / "moves"
             d.mkdir(parents=True, exist_ok=True)
             with (d / f"{day.isoformat()}.jsonl").open("a") as f:
                 f.write(json.dumps(hit) + "\n")
-        msg = (
-            f"{ticker} {move:+.2f}{unit} {kind} at {at_et} (IEX mid {mid}); rule {rule_id}. "
-            "IEX-only quotes from the free feed: an alert to look, not a signal."
-        )
         log.warning(msg)
         if self.notifier is not None and self.notified < int(cfg()["max_notifications_per_day"]):
             self.notifier.send(Alert(new_id("alert"), "warning", "market_move", ticker, msg))

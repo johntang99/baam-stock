@@ -13,6 +13,7 @@ insert into data_sources (source_id, kind, provider, license_scope, verification
   ('src_user_submission', 'user_submission', 'user_submission', 'licensed_internal', 'proposed', 's', 'DP 2.27 user-submitted links / text (D-47); not trusted by default, verified per submission'),
   ('src_sec_companyfacts', 'filing', 'sec_edgar_xbrl', 'public', 'proposed', 'day', 'contract-1.0 / DP 5.03: XBRL companyfacts (filing date only, point in time)'),
   ('src_alpaca', 'market_data', 'alpaca', 'licensed_internal', 'proposed', 'day', 'OQ-88: Alpaca free-plan SIP daily bars (raw closes = official closes on the 2025-11..2026-11 check); internal use only; keys ALPACA_PAPER_KEY_ID / ALPACA_PAPER_SECRET_KEY'),
+  ('src_alpaca_news', 'news', 'alpaca_news', 'licensed_internal', 'proposed', 's', 'OQ-96: Alpaca free news API (fiscal.ai headlines + summaries, history from 2026-04-29); internal use only; received_at = first fetch; not the D-15 licensed wire'),
   ('src_cboe', 'market_data', 'cboe', 'public', 'proposed', 'day', 'OQ-89: Cboe VIX daily history (free public file); sec_vix daily bars, available from the next session open (backfill) or the fetch time');
 
 insert into companies (company_id, legal_name, cik, sector, industry, fiscal_calendar, row_version) values

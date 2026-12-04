@@ -13,3 +13,13 @@ failure_backoff_s:           # after a failed poll: base x 2^(consecutive failur
 licensed_news:
   source_id: src_news_licensed
   enabled: false             # D-15: no news licence yet. Never enable without the licence (CLAUDE.md)
+alpaca_news:                 # OQ-96: Alpaca's free news API (fiscal.ai headlines + summaries); not the D-15 licensed wire
+  source_id: src_alpaca_news
+  enabled: false             # default off; the server sets the env switch below
+  enabled_env: SR_ALPACA_NEWS
+  symbols: [NVDA, AMD, AVGO, MU, TSM, MRVL, AAPL, AMZN, TSLA, SPCX]   # items tagged with any of these are kept
+  page_limit: 50
+  max_pages: 20
+  first_lookback_min: 1440   # `sr news` with nothing stored yet: start this far back
+  alert_lookback_min: 180    # move alerts list this source's headlines from the last 3 hours
+  alert_max_headlines: 3

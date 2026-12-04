@@ -1,0 +1,10 @@
+# Every 2 minutes, around the clock (news before the open matters as much as during it).
+[Unit]
+Description=Poll Alpaca's free news every 2 minutes
+
+[Timer]
+OnCalendar=*:0/2
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

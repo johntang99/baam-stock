@@ -56,6 +56,7 @@ uv run sr audience <mdl>; uv run sr back-office [--as-of …]; uv run sr complia
 uv run sr databento estimate|fetch|build|load-daily|splits …   # D-13 Databento（estimate 免费；fetch 花钱，须 --max-usd 与 --yes 且经用户批准；实时默认关闭）
 uv run python scripts/archive_overnight.py [--date D] [--provider fixture]   # 23/5 夜盘与延长时段存档（前一交易日 21:00→20:00 ET；不依赖数据库）
 uv run sr live --provider alpaca_iex [--targets NVDA,MU] [--until HH:MM]   # 盘中异动提醒（Alpaca 免费 IEX 实时流，仅提醒；SR_ALPACA_LIVE=1 才开启，OQ-95）
+uv run sr news [--since ISO]                   # Alpaca 免费新闻入证据库（覆盖股票；SR_ALPACA_NEWS=1 才开启，OQ-96；服务器每 2 分钟一次）
 uv run python scripts/drill.py                 # 运维演练（合成数据、临时库；需 TEST_DATABASE_URL），记录写入 docs/runbooks/drills/
 ```
 

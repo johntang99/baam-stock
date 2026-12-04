@@ -1,0 +1,14 @@
+# One poll of Alpaca's free news for the covered tickers -> evidence ingest (OQ-96). Dedupe makes overlap harmless;
+# received_at = this fetch. Off unless /home/baam/baam.env sets SR_ALPACA_NEWS=1.
+[Unit]
+Description=baam-stock news poll (sr news)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=baam
+WorkingDirectory=/home/baam/baam-stock
+EnvironmentFile=/home/baam/baam.env
+ExecStart=/home/baam/.local/bin/uv run --frozen sr news
+TimeoutStartSec=300

@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## Free Alpaca news as evidence + headlines in move alerts — 2026-12-04 (OQ-96)
+- `sr/evidence/sources/alpaca_news.py`: Alpaca's free news API (fiscal.ai headlines + summaries, real time, history from 2026-04-29) → evidence ingest for items tagged NVDA, AMD, AVGO, MU, TSM, MRVL, AAPL, AMZN, TSLA or SPCX (`subject_company_ids`). `received_at` = this system's first fetch; vendor `created_at` is `source_published_at` (s); a vendor edit becomes a correction version. No analyzer for `news` (the analyze job logs a skip; no LLM call).
+- `sr news` (one poll since the last stored item − overlap); systemd `baam-news.service` / `.timer` every 2 minutes. Data source `src_alpaca_news` (kind news, licensed_internal) in the seed. The licensed newswire of D-15 stays undecided.
+- Move-alert mails list the ticker's headlines from the last 3 hours (never one after the alert time); a news failure never blocks an alert.
+- Off by default (`live_evidence.yaml alpaca_news.enabled: false`; env `SR_ALPACA_NEWS=1`). Tests: covered-ticker filter, paging, first-fetch stamp, off by default, no headline after the alert time, dedupe and corrections on Postgres (synthetic 虚构).
+
 ## Intraday move alerts on the free Alpaca IEX stream — 2026-12-04 (OQ-95)
 - `sr live --provider alpaca_iex`: Alpaca's free real-time IEX websocket (quotes + halt status) → the existing md-ingest 1-second layer → `MoveScanner` (move_rules-0.1: ≥ 3 % in 15 min, ≥ 2 pp vs the peer basket) for NVDA, AMD, AVGO, MU, TSM, MRVL, AAPL, AMZN, TSLA, SPCX and their basket peers (20 quote symbols + 10 status = the free plan's 30).
 - Alert only: hits go to the ops notifier (capped 30 per day) and `data/live_iex/moves/<date>.jsonl`; no database row, snapshot, forecast or order. IEX quotes are qualified with the alert-only profile qr-iex-alert-0.1 (spread ≤ 150 bp, age ≤ 120 s); a failing quote's mid never counts. qr-0.1 and D-05 are unchanged.
