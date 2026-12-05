@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## Daily horizons: calibration experiment, Platt for new models, live scorecard — 2026-12-05 (OQ-98)
+- `scripts/horizon_calibration_experiment.py` (research only, nothing registered): calibration method × training pool × C on one pooled dataset per target, chosen on validation, reported on the 2-year holdout. Real-data result: no variant beats class_frequency; the best blend weight toward the model is 0; the live isotonic setup is significantly worse at close_1d, and pooled + Platt removes the identical-probability steps and 1 % extremes.
+- `config/horizon.yaml model.calibration: platt` for horizon models trained from now on (existing artifacts keep their calibrator; `isotonic` still selectable, anything else refuses).
+- `sr horizon scorecard`: settled horizon forecasts per target × model (primary and shadow) and per security, Brier next to the run's class_frequency baseline, paired difference with a session-block CI from 30 settled; shadow vs primary pairs. Read only.
+- `horizon_settle` refreshes `forecast_accuracy_rollups`; rollups now include close_1d / close_5d / close_20d (BSS vs class_frequency from 30 settled, counts before).
+- Tests: calibrator follows the config, scorecard and rollups after a synthetic (虚构) settlement.
+
 ## Headlines on the stock page — contract-1.7 — 2026-12-04 (OQ-97)
 - Contract-1.7 (migration 0024, user-approved): `source_document_versions.title` (the title as received; may be filled once while empty, never changed; every other column stays append-only) and the view `stock_headlines` (security_invoker: newest version of each `kind = news` document × the securities of its subject companies).
 - Ingest stores `title` for every source; `sr news --backfill-titles` fills rows ingested before the column from their stored text.

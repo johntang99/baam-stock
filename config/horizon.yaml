@@ -75,6 +75,9 @@ model:
   family: market_logit
   C: 0.5
   max_iter: 2000
+  calibration: platt               # OQ-98: per-class sigmoid. isotonic (models before 2026-12-05) turned ~900 calibration
+                                   # rows into a few steps (stocks shared identical probabilities, 1 % floors) and scored
+                                   # worse; changing this only affects models trained after it (artifacts keep theirs)
   interval_quantiles: {p10: 0.10, p50: 0.50, p90: 0.90}
 dataset:
   label_version: lbl-h-0.1

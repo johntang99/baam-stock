@@ -15,6 +15,7 @@ from sr.calendar import get_calendar
 from sr.calendar.calendar import ET
 from sr.config import load
 from sr.eval.compare import Comparison
+from sr.eval.rollups import refresh_rollups
 from sr.evidence.sources.transport import ArchiveTransport
 from sr.horizon import labels as lb
 from sr.horizon.bars import SyntheticDailyBars, ingest_bars, load_bars, with_index
@@ -23,6 +24,7 @@ from sr.horizon.evaluate import apply_horizon_gate, evaluate, thin
 from sr.horizon.features import publish_at, row_features
 from sr.horizon.forecast import publish_session
 from sr.horizon.fundamentals import CompanyFactsSource, fundamental_features, ingest_fundamentals, load_pit
+from sr.horizon.scorecard import scorecard
 from sr.horizon.settle import settle
 from sr.horizon.train import train
 from sr.jobs.scheduler import enqueue_horizon
@@ -312,6 +314,40 @@ def test_ac68_dataset_train_evaluate_publish_settle(conn, loaded, tmp_path) -> N
         (s.row["end_quote_id"],),
     ).fetchone()
     assert q == {"pt": "official_close", "adjustment_basis": "raw_official_close"}
+    # OQ-98: the scorecard puts the forecast next to its run's class_frequency baseline; rollups take horizon rows
+    card = scorecard(conn, SETTLE_AT)
+    (m,) = [x for x in card["models"] if x["target_id"] == "close_5d"]
+    assert m["role"] == "primary" and m["n"] == 1 and m["verdict"] == "too few" and m["ci95"] is None
+    assert m["brier"] == pytest.approx(float(s.row["brier"]), abs=1e-4) and m["brier_baseline"] is not None
+    assert scorecard(conn, SETTLE_AT - timedelta(days=2))["models"] == []  # not settled yet as of then
+    assert refresh_rollups(conn, SETTLE_AT) > 0
+    r = conn.execute(
+        """select n_settled, brier from forecast_accuracy_rollups where security_id = %s and target_id = 'close_5d'
+              and group_key = 'all' and "window" = 'since_live'""",
+        (NVDA,),
+    ).fetchone()
+    assert r["n_settled"] == 1 and r["brier"] is None  # counts only below 30 settled
+
+
+def test_horizon_calibration_method_follows_config(conn, loaded, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """OQ-98: new horizon models use the configured calibrator (platt); isotonic stays available; others refuse."""
+    ds = build_dataset(conn, [NVDA], "close_5d", START, END, AS_OF, out_dir=tmp_path)
+
+    def method(seed: int) -> str:
+        t = train(conn, ds.dataset_version_id, seed=seed, out_dir=tmp_path)
+        path = conn.execute("select coefficients_path from model_versions where model_version_id = %s",
+                            (t.model_version_id,)).fetchone()["coefficients_path"]  # fmt: skip
+        return str(json.loads(open(path).read())["calibrator"]["method"])
+
+    assert load("horizon")["model"]["calibration"] == "platt" and method(1) == "platt"
+    monkeypatch.setitem(load("horizon")["model"], "calibration", "isotonic")
+    monkeypatch.setitem(
+        load("train")["calibration"], "isotonic_min_rows", 0
+    )  # one security: few calibration rows
+    assert method(2) == "isotonic"
+    monkeypatch.setitem(load("horizon")["model"], "calibration", "magic")
+    with pytest.raises(ValueError, match="isotonic or platt"):
+        train(conn, ds.dataset_version_id, seed=3, out_dir=tmp_path)
 
 
 def test_shadow_and_submission_need_three_months(conn, loaded, tmp_path) -> None:  # type: ignore[no-untyped-def]

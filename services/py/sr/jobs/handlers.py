@@ -456,6 +456,10 @@ def make_handlers(ctx: LiveContext) -> dict[str, Callable[[Conn, Job, datetime],
         ).fetchall()
         res = [settle_h(conn, r["prediction_id"], now).status for r in rows]
         ctx.log.append({"job": "horizon_settle", "n": len(res), "settled": res.count("settled")})
+        if "settled" in res:  # OQ-98: accuracy rollups (counts; BSS vs class_frequency from 30 settled)
+            from sr.eval.rollups import refresh_rollups
+
+            refresh_rollups(conn, now)
 
     def bars_daily(conn: Conn, job: Job, now: datetime) -> None:
         """OQ-88: append the session's daily bars from Alpaca's free SIP bars (with cash dividends) and the VIX from

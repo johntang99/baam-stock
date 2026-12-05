@@ -195,6 +195,7 @@ def main(argv: list[str] | None = None) -> int:
             "dividends",
             "vix",
             "bars",
+            "scorecard",
         ],
     )
     hz.add_argument("--target", default="close_5d", choices=["close_1d", "close_5d", "close_20d"])
@@ -1067,6 +1068,10 @@ def cmd_horizon(a: argparse.Namespace) -> int:
 
             day = date.fromisoformat(a.date) if a.date else at.date()
             out = {s: publish_session(conn, s, day).prediction_ids for s in a.securities.split(",")}
+        elif a.action == "scorecard":  # OQ-98: settled forecasts vs the class_frequency baseline (read only)
+            from sr.horizon.scorecard import scorecard
+
+            out = scorecard(conn, at)
         else:
             from sr.horizon.settle import HORIZON_ROWS, settle
 

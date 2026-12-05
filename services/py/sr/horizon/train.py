@@ -122,11 +122,12 @@ def train(
                          "C": float(mc["C"])}  # fmt: skip
     cal = kept[kept["split"] == "calibration"]
     raw = model.raw_proba(design(cal, feats)) if len(cal) else np.zeros((0, 3))
+    method = str(mc.get("calibration", "isotonic"))  # OQ-98: platt for models trained from 2026-12-05
+    if method not in ("isotonic", "platt"):
+        raise ValueError(f"horizon.yaml model.calibration must be isotonic or platt, not {method!r}")
+    iso_min = int(load("train")["calibration"]["isotonic_min_rows"]) if method == "isotonic" else 2**62
     model.calibrator = Calibrator.fit(
-        raw,
-        _y(cal),
-        int(load("train")["calibration"]["isotonic_min_rows"]),
-        float(load("train")["calibration"].get("prob_floor", 0.0)),
+        raw, _y(cal), iso_min, float(load("train")["calibration"].get("prob_floor", 0.0))
     )
     freq = {k: float((tr["label"] == k).mean()) for k in CLASSES}
     interval = None

@@ -127,9 +127,12 @@ def refresh_rollups(conn: Conn, as_of: datetime) -> int:
         hp = r["hyperparams"] or {}
         if "class_frequency" in hp:
             freq_of[r["model_version_id"]] = {c: float(hp["class_frequency"][c]) for c in CLASSES}
+    from sr.horizon.settle import HORIZON_ROWS
+
+    target_of = TARGET_OF | HORIZON_ROWS  # OQ-98: the daily horizons roll up too
     by_key: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     for r in rows:
-        by_key[(r["security_id"], TARGET_OF[r["target_row_id"]])].append(r)
+        by_key[(r["security_id"], target_of[r["target_row_id"]])].append(r)
     n = 0
     for (sec, target), group in by_key.items():
         sessions = sorted({r["session_date"] for r in group})
