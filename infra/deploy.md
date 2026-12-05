@@ -124,3 +124,10 @@ Update the code: `sudo -u baam git -C /home/baam/baam-stock pull && sudo -u baam
   listing and 4 SEC facts loaded from the Mac; server at 0dbfd00, filing calendar re-synced (20 tickers), worker
   restarted, `sr daily 2026-12-04` queued horizon_publish for SPCX; today's queued fundamentals_sync / bars_daily
   payloads widened with SPCX while still `queued`.
+- 2026-12-04 (user's go; OQ-95, OQ-96): `baam-live.timer` (Mon–Fri 09:00 ET, IEX move alerts by email) and
+  `baam-news.timer` (every 2 min, Alpaca free news → evidence) installed and enabled; `SR_ALPACA_LIVE=1` and
+  `SR_ALPACA_NEWS=1` in baam.env; data source row `src_alpaca_news` inserted on the remote database; first poll 19 items.
+- 2026-12-04 (user's go; OQ-97): migration 0024 (`source_document_versions.title`, view `stock_headlines`) applied to
+  the remote database and recorded in `supabase_migrations.schema_migrations` (backup
+  `data/backups/remote_pre_0024_20261205_0257.dump` of the two document tables); server at a069728;
+  `sr news --backfill-titles` filled 21 titles.
