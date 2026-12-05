@@ -131,3 +131,13 @@ Update the code: `sudo -u baam git -C /home/baam/baam-stock pull && sudo -u baam
   the remote database and recorded in `supabase_migrations.schema_migrations` (backup
   `data/backups/remote_pre_0024_20261205_0257.dump` of the two document tables); server at a069728;
   `sr news --backfill-titles` filled 21 titles.
+
+### Shadow models: pooled 8-stock Platt (OQ-98) — done 2026-12-05 (user's go)
+Server pulled to 904442d. Datasets on the remote data (8 published securities, 2018-05-01 → 2026-12-04, `--filings`):
+close_1d `ds_01M93FMFXQPCG65WWFJDYNTH5A`, close_5d `ds_01M93FZT47MK4JDGV1G3ND4VHK`, close_20d `ds_01M93GAZXT4GDGBP25F5BHTMAW`.
+hz-0.2 models trained with Platt calibration and moved to `shadow` at once (`sr model shadow`, actor `baam_researcher`,
+run by Claude at the user's request): close_1d `mdl_01M93GBPN50AWQ81FDXFJQ758V` (holdout BSS +0.0005 [−0.0021, 0.0030]),
+close_5d `mdl_01M93GBYJBK5SP270HHX2C6Z0D` (−0.0221 [−0.0376, −0.0082]), close_20d `mdl_01M93GC63T6VQF484ZTH22CPMK`
+(+0.0117 [−0.0156, 0.0387]). The isotonic models stay primary; from the next 16:30 run each forecast gets a shadow
+twin, compared by `sr horizon scorecard` (`shadow_vs_primary`).
+
