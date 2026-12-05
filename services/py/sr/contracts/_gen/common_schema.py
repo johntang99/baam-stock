@@ -17,8 +17,8 @@ class Common(RootModel[Any]):
     )
 
 
-class SchemaVersion(RootModel[Literal["contract-1.6"]]):
-    root: Literal["contract-1.6"]
+class SchemaVersion(RootModel[Literal["contract-1.7"]]):
+    root: Literal["contract-1.7"]
 
 
 class Timestamp(RootModel[AwareDatetime]):

@@ -167,6 +167,20 @@ export type OnboardingAction =
   | { kind: "waive"; item: string; reason: string }
   | { kind: "approve_profile"; profile: Record<string, unknown>; target_tier?: OnboardingTier | null };
 
+// contract-1.7 (OQ-97): one row of the stock_headlines view (news headline x security, newest version)
+export interface Headline {
+  security_id: string;
+  doc_id: string;
+  doc_version_id: string;
+  source_id: string;
+  title: string;
+  canonical_url: string | null;
+  source_published_at: string | null;
+  source_published_precision: string | null;
+  received_at: string;
+  available_at: string;
+}
+
 export type DataErrorKind = "timeout" | "failure" | "forbidden" | "invalid" | "not_found" | "unauthenticated";
 
 // DP 2.20: a docket milestone candidate with its docket entry (AC-47)
@@ -194,6 +208,7 @@ export interface DataSource extends AdminSource, BackOfficeSource {
   fvaRow(predictionId: string): Promise<ForecastVsActual | null>; // one forecast's locked path and actual path (replay)
   dailyBars(securityIds: string[], from: string): Promise<DailyBars[]>; // every version since `from` (forecast detail chart)
   benchmark(benchmarkVersionId: string): Promise<BenchmarkVersions | null>;
+  headlines(securityId: string, limit: number): Promise<Headline[]>; // contract-1.7: newest first (researcher+ via RLS)
   collection(securityId: string, q: CollectionQuery, runId?: string): Promise<CollectionView | null>; // DP 2.26
   reasoning(snapshotId: string): Promise<ReasoningView | null>; // DP 2.26
   submissions(securityId: string): Promise<UserSubmissions[]>; // DP 2.29: own (viewer) / all (researcher+)

@@ -41,6 +41,7 @@ import { snapshotExpired } from "../validity.ts";
 import type { Validity } from "../validity.ts";
 import { DataError, HORIZON_ROWS } from "./types.ts";
 import type {
+  Headline,
   CandidateDecision,
   DataSource,
   EventFilter,
@@ -162,6 +163,13 @@ export function supabaseSource(db: SupabaseClient): DataSource {
         out.push(...page);
         if (page.length < 1000) return out;
       }
+    },
+    async headlines(securityId: string, limit: number) {
+      const cols = "security_id, doc_id, doc_version_id, source_id, title, canonical_url, source_published_at, source_published_precision, received_at, available_at";
+      return rows<Headline>(
+        await db.from("stock_headlines").select(cols).eq("security_id", securityId)
+          .order("source_published_at", { ascending: false, nullsFirst: false }).limit(limit),
+      );
     },
     async benchmark(benchmarkVersionId: string) {
       return one<BenchmarkVersions>(await db.from("benchmark_versions").select("*").eq("benchmark_version_id", benchmarkVersionId));

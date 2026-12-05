@@ -140,3 +140,38 @@ def test_ingest_dedupes_and_records_edits_as_corrections(conn, doc_storage, on: 
             using (doc_id) where d.external_ref = 'alpaca_news:2' order by v.version"""
     ).fetchall()
     assert [r["received_at"] for r in row] == [NOW, later]  # visible from the fetch, not the vendor time
+
+
+@pytest.mark.usefixtures("doc_storage")
+def test_titles_view_and_fill_once_guard(conn, doc_storage, on: None) -> None:  # type: ignore[no-untyped-def]
+    """contract-1.7 (OQ-97): ingest stores the headline; stock_headlines serves the newest version per security;
+    an empty title can be filled once (backfill), a set title never changes."""
+    import psycopg
+
+    from sr.evidence.sources.alpaca_news import backfill_titles
+
+    src = AlpacaNewsSource(http=FakeHttp(ITEMS), clock=lambda: NOW)
+    for d in src.poll(NOW - timedelta(hours=2)):
+        ingest(conn, d, NOW, doc_storage)
+    rows = conn.execute(
+        "select security_id, title from stock_headlines order by source_published_at, security_id"
+    ).fetchall()
+    assert [(r["security_id"], r["title"]) for r in rows] == [
+        ("sec_amd", "Chip names slide (synthetic)"),
+        ("sec_nvda", "Chip names slide (synthetic)"),
+        ("sec_mu", "Micron price target (synthetic)"),
+        ("sec_nvda", "Later NVDA item (synthetic)"),
+    ]
+    # a row from before the column: title null -> backfilled from the stored text, once
+    dv = conn.execute(
+        "select doc_version_id from source_document_versions where title = 'Later NVDA item (synthetic)'"
+    ).fetchone()["doc_version_id"]
+    conn.execute("alter table source_document_versions disable trigger source_document_versions_guard")
+    conn.execute("update source_document_versions set title = null where doc_version_id = %s", (dv,))
+    conn.execute("alter table source_document_versions enable trigger source_document_versions_guard")
+    assert backfill_titles(conn, doc_storage) == 1
+    assert backfill_titles(conn, doc_storage) == 0
+    t = conn.execute("select title from source_document_versions where doc_version_id = %s", (dv,)).fetchone()
+    assert t["title"] == "Later NVDA item (synthetic)"
+    with pytest.raises(psycopg.errors.RaiseException, match="already set"):
+        conn.execute("update source_document_versions set title = 'changed' where doc_version_id = %s", (dv,))

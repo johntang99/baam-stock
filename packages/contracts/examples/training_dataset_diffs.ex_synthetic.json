@@ -1,5 +1,5 @@
 {
-  "schema_version": "contract-1.6",
+  "schema_version": "contract-1.7",
   "diff_id": "dsd_synthetic_0001",
   "base_dataset_version_id": "ds_regular_60m_20261129_v1",
   "dataset_version_id": "ds_regular_60m_20261206_v1",

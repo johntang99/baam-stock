@@ -1,5 +1,5 @@
 /* AUTO-GENERATED from packages/contracts/schemas by scripts/gen-ts.mjs. Do not edit. */
-export type SchemaVersion = "contract-1.6"
+export type SchemaVersion = "contract-1.7"
 
 export type Audience = ("internal" | "selected_v1" | "selected_v2" | "selected_v3")
 /**
@@ -1481,6 +1481,10 @@ arrival_mode: ("live" | "archived" | "simulated")
 simulated_available_at?: (Timestamp | null)
 is_correction_of?: (string | null)
 visibility: Visibility
+/**
+ * contract-1.7: headline / document title as received (OQ-97); filled once if it was empty, never changed
+ */
+title?: (string | null)
 }
 
 export interface SourceDocuments {
@@ -1825,4 +1829,4 @@ received_at: Timestamp
 available_at: Timestamp
 }
 
-export const SCHEMA_VERSION = "contract-1.6" as const;
+export const SCHEMA_VERSION = "contract-1.7" as const;

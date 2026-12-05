@@ -116,8 +116,8 @@ def ingest(
         conn.execute(
             """insert into source_document_versions (doc_version_id, doc_id, version, content_hash, storage_path, locator,
                  source_published_at, source_published_precision, missing_reason, received_at, available_at,
-                 arrival_mode, simulated_available_at, is_correction_of, visibility)
-               values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                 arrival_mode, simulated_available_at, is_correction_of, visibility, title)
+               values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
             (
                 dv_id,
                 doc_id,
@@ -134,6 +134,7 @@ def ingest(
                 raw.simulated_available_at,
                 prev["doc_version_id"] if prev else None,
                 sr_.visibility,
+                raw.title.strip() or None,  # contract-1.7 (OQ-97)
             ),
         )
         job_id = None

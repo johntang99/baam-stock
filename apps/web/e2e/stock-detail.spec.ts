@@ -29,3 +29,16 @@ test("ticker switcher moves to another stock", async ({ page }) => {
   await expect(page).toHaveURL(/\/stock\/AMD$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("AMD");
 });
+
+test("@mobile recent headlines: newest first, linked, nothing received after the clock (contract-1.7)", async ({ page }) => {
+  await page.goto("/stock/NVDA");
+  const card = page.getByTestId("headlines-card");
+  await card.scrollIntoViewIfNeeded();
+  const rows = card.locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("Synthetic Co order lifts chip names (synthetic)");
+  await expect(card.getByRole("link", { name: "Analyst adjusts price target (synthetic)" })).toHaveAttribute("href", "https://news.synthetic.test/2");
+  await expect(card).not.toContainText("Later headline after the fixture clock");
+  await expect(card).not.toContainText("AMD product update");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+});

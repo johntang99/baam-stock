@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## Headlines on the stock page — contract-1.7 — 2026-12-04 (OQ-97)
+- Contract-1.7 (migration 0024, user-approved): `source_document_versions.title` (the title as received; may be filled once while empty, never changed; every other column stays append-only) and the view `stock_headlines` (security_invoker: newest version of each `kind = news` document × the securities of its subject companies).
+- Ingest stores `title` for every source; `sr news --backfill-titles` fills rows ingested before the column from their stored text.
+- Stock page: "Recent headlines" card (newest 10, published / received in ET, linked to the article; researcher access via RLS). Fixture: synthetic headlines, one after the fixture clock (never shown).
+- Tests: title stored, view rows per security, fill-once guard, e2e card (synthetic 虚构).
+
 ## Free Alpaca news as evidence + headlines in move alerts — 2026-12-04 (OQ-96)
 - `sr/evidence/sources/alpaca_news.py`: Alpaca's free news API (fiscal.ai headlines + summaries, real time, history from 2026-04-29) → evidence ingest for items tagged NVDA, AMD, AVGO, MU, TSM, MRVL, AAPL, AMZN, TSLA or SPCX (`subject_company_ids`). `received_at` = this system's first fetch; vendor `created_at` is `source_published_at` (s); a vendor edit becomes a correction version. No analyzer for `news` (the analyze job logs a skip; no LLM call).
 - `sr news` (one poll since the last stored item − overlap); systemd `baam-news.service` / `.timer` every 2 minutes. Data source `src_alpaca_news` (kind news, licensed_internal) in the seed. The licensed newswire of D-15 stays undecided.

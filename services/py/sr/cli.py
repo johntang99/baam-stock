@@ -77,6 +77,11 @@ def main(argv: list[str] | None = None) -> int:
         "news", help="ingest Alpaca's free news for the covered tickers (OQ-96; off unless switched on)"
     )
     nw.add_argument("--since", default=None, help="UTC ISO start (default: last stored item - overlap)")
+    nw.add_argument(
+        "--backfill-titles",
+        action="store_true",
+        help="fill empty titles of stored news versions from their stored text (contract-1.7, once per row)",
+    )
     lv = sub.add_parser("live", help="md-ingest + move scanner over the synthetic feed (DP 2.01-2.03)")
     lv.add_argument("--symbols", default="NVDA,AMD,AVGO,MU")
     lv.add_argument(
@@ -598,6 +603,15 @@ def cmd_news(a: argparse.Namespace) -> int:
     from sr.evidence.ingest import ingest
     from sr.evidence.sources.alpaca_news import AlpacaNewsSource, cfg, enabled
 
+    if a.backfill_titles:
+        from sr.evidence.sources.alpaca_news import backfill_titles
+
+        conn = connect(autocommit=True)
+        try:
+            print(json.dumps({"titles_filled": backfill_titles(conn)}))
+        finally:
+            conn.close()
+        return 0
     if not enabled():
         print("Alpaca news is off (live_evidence.yaml alpaca_news.enabled / SR_ALPACA_NEWS)", file=sys.stderr)
         return 2

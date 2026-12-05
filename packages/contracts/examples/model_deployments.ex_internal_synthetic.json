@@ -1,5 +1,5 @@
 {
-  "schema_version": "contract-1.6",
+  "schema_version": "contract-1.7",
   "deployment_id": "dep_synthetic_0001",
   "target_id": "regular_60m",
   "scope": {

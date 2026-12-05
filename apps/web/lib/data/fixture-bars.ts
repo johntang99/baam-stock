@@ -2,6 +2,8 @@
 // Deterministic random walks; one dividend (AVGO) so the total-return path is exercised.
 import type { BenchmarkVersions, DailyBars } from "contracts";
 
+import type { Headline } from "./types.ts";
+
 const UNIVERSE = ["nvda", "amd", "avgo", "mu", "qcom", "txn", "intc", "adi", "mrvl", "amat", "lrcx", "klac"];
 const REFERENCE = ["soxx"]; // D-08 reference ETF (stock page sector chart), not a basket member
 const HOLIDAYS = new Set(["2026-09-07", "2026-11-26"]);
@@ -79,4 +81,26 @@ export function fixtureBenchmark(id: string): BenchmarkVersions | null {
     sync_tolerance_ms: 2000,
     defined_at: "2026-11-26T00:00:00Z",
   };
+}
+
+// SYNTHETIC news headlines (虚构) for the stock page card (contract-1.7, OQ-97); one arrives after the fixture clock.
+export function fixtureHeadlines(): Headline[] {
+  const h = (n: number, sec: string, title: string, published: string, received: string): Headline => ({
+    security_id: sec,
+    doc_id: `doc_news_synthetic_${n}`,
+    doc_version_id: `docv_news_synthetic_${n}_v1`,
+    source_id: "src_alpaca_news",
+    title,
+    canonical_url: `https://news.synthetic.test/${n}`,
+    source_published_at: published,
+    source_published_precision: "s",
+    received_at: received,
+    available_at: received,
+  });
+  return [
+    h(4, "sec_nvda", "Later headline after the fixture clock (synthetic)", "2026-12-01T15:40:00.000Z", "2026-12-01T15:41:00.000Z"),
+    h(3, "sec_nvda", "Synthetic Co order lifts chip names (synthetic)", "2026-12-01T14:55:00.000Z", "2026-12-01T14:56:10.000Z"),
+    h(2, "sec_nvda", "Analyst adjusts price target (synthetic)", "2026-12-01T12:01:00.000Z", "2026-12-01T12:02:00.000Z"),
+    h(1, "sec_amd", "AMD product update (synthetic)", "2026-12-01T13:30:00.000Z", "2026-12-01T13:31:00.000Z"),
+  ];
 }

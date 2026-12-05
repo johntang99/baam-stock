@@ -130,3 +130,26 @@ class AlpacaNewsSource:
         got = [n for n in self.items([ticker.upper()], start, t) if _utc(str(n["created_at"])) <= t]
         got.sort(key=lambda n: str(n["created_at"]), reverse=True)
         return [{"created_at": n["created_at"], "headline": n.get("headline", "")} for n in got]
+
+
+def backfill_titles(conn: Any, storage: Any = None) -> int:
+    """contract-1.7: rows of news sources ingested before the `title` column get the first line of their stored
+    text (the headline). The guard allows this once per row (title null -> set). Returns rows filled."""
+    from sr.evidence.storage import LocalDocStorage
+
+    st = storage or LocalDocStorage()
+    rows = conn.execute(
+        """select v.doc_version_id, v.storage_path from source_document_versions v
+            join source_documents d using (doc_id) join data_sources ds on ds.source_id = d.source_id
+           where ds.kind = 'news' and v.title is null and v.storage_path is not null"""
+    ).fetchall()
+    n = 0
+    for r in rows:
+        head = st.get(r["storage_path"]).decode("utf-8", "replace").split("\n", 1)[0].strip()[:500]
+        if head:
+            conn.execute(
+                "update source_document_versions set title = %s where doc_version_id = %s and title is null",
+                (head, r["doc_version_id"]),
+            )
+            n += 1
+    return n

@@ -62,12 +62,13 @@ export default async function Stock({ params, searchParams }: { params: Promise<
   if (!sr.ok) return <Failed error={sr.error} retry={`/stock/${ticker}`} />;
   const s = sr.data;
   if (!s) notFound();
-  const [pr, er, fr, secs, sec] = await Promise.all([
+  const [pr, er, fr, secs, sec, hr] = await Promise.all([
     attempt(() => db.predictions({ security_id: s.security_id, limit: 50 })),
     attempt(() => db.events({ security_id: s.security_id })),
     attempt(() => db.forecastVsActual(s.security_id)),
     db.listSecurities().catch(() => [] as SecuritySummary[]),
     attempt(() => sector(db, s)),
+    attempt(() => db.headlines(s.security_id, 10)),
   ]);
   const sn = s.snapshot;
   const vs = pr.ok ? await db.validity(pr.data.map((p) => p.prediction_id)).catch(() => ({}) as Record<string, never>) : {};
@@ -299,6 +300,48 @@ export default async function Stock({ params, searchParams }: { params: Promise<
 
       <h2>Forecast vs actual</h2>
       {!fr.ok ? <Failed error={fr.error} retry={`/stock/${ticker}`} /> : <ForecastVsActualCard view={fr.data ?? { rows: [], rollups: [] }} now={new Date().toISOString()} />}
+
+      <section className="card" data-testid="headlines-card">
+        <div className="mrow">
+          <h2>Recent headlines</h2>
+          <span className="chip">Alpaca free news · headlines only, not analysed</span>
+        </div>
+        {!hr.ok ? (
+          <Failed error={hr.error} retry={`/stock/${s.ticker}`} />
+        ) : hr.data.length === 0 ? (
+          <p className="muted">No headlines tagged {s.ticker} yet (researcher access needed).</p>
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Published</th>
+                  <th>Headline</th>
+                  <th>Received</th>
+                </tr>
+              </thead>
+              <tbody>
+                {hr.data.map((h) => (
+                  <tr key={h.doc_version_id} data-testid={`headline-${h.doc_id}`}>
+                    <td>{etDateTime(h.source_published_at)}</td>
+                    <td>
+                      {h.canonical_url ? (
+                        <a href={h.canonical_url} target="_blank" rel="noopener noreferrer">
+                          {h.title}
+                        </a>
+                      ) : (
+                        h.title
+                      )}
+                    </td>
+                    <td className="muted small">{etDateTime(h.received_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="small muted">A headline near a move does not prove it caused the move.</p>
+      </section>
 
       {steps.canSeeCollection && (
         <section className="card" data-testid="evidence-card">

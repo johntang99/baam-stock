@@ -109,6 +109,17 @@
     },
     "visibility": {
       "$ref": "common.schema.json#/$defs/visibility"
+    },
+    "title": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "contract-1.7: headline / document title as received (OQ-97); filled once if it was empty, never changed"
     }
   },
   "required": [

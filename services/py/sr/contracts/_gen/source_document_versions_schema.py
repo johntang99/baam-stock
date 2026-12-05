@@ -35,3 +35,7 @@ class SourceDocumentVersions(BaseModel):
     simulated_available_at: common_schema.Timestamp | None = None
     is_correction_of: str | None = None
     visibility: common_schema.Visibility
+    title: str | None = Field(
+        None,
+        description="contract-1.7: headline / document title as received (OQ-97); filled once if it was empty, never changed",
+    )
