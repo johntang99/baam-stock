@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## Databento live declined; data-vendor emails — 2026-12-05 (OQ-85)
+- Databento live (Plus plan $1,500 + Nasdaq Basic licence ~$1,680 = ~$3,180/month, DSA + service order) declined by the user; Databento stays pay-as-you-go for history (no Standard plan). `databento.live.enabled` stays false.
+- Live candidate stays Alpaca SIP (Algo Trader Plus $99/month): approved pending Alpaca's written confirmation of internal company use. Earnings estimates (EODHD preferred, FMP alternative): quote requests sent. Nothing bought yet.
+- Docs only: CLAUDE.md, OQ-78 / OQ-79 / OQ-85, `infra/deploy.md`, `config/marketdata.yaml` comment.
+
 ## Daily horizons: calibration experiment, Platt for new models, live scorecard — 2026-12-05 (OQ-98)
 - `scripts/horizon_calibration_experiment.py` (research only, nothing registered): calibration method × training pool × C on one pooled dataset per target, chosen on validation, reported on the 2-year holdout. Real-data result: no variant beats class_frequency; the best blend weight toward the model is 0; the live isotonic setup is significantly worse at close_1d, and pooled + Platt removes the identical-probability steps and 1 % extremes.
 - `config/horizon.yaml model.calibration: platt` for horizon models trained from now on (existing artifacts keep their calibrator; `isotonic` still selectable, anything else refuses).

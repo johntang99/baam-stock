@@ -24,7 +24,7 @@ databento:
   daily_ohlcv: {dataset: EQUS.SUMMARY, schema: ohlcv-1d}  # consolidated; equals the official close (2024-07 →)
   stat_types: {open: 1, close: 11}                        # Databento StatType OPENING_PRICE / CLOSE_PRICE
   live:
-    enabled: false        # needs the Databento live licence (professional-use terms to be confirmed); a person turns it on
+    enabled: false        # Databento live declined 2026-12-05 (Plus + Nasdaq Basic ~$3,180/month, OQ-85); stays off
   fetch:
     default_max_usd: 2.0  # a fetch refuses when the free estimate is above --max-usd
   # Splits. Databento's equity datasets carry no corporate actions, so a close-to-close jump near a whole ratio is

@@ -51,8 +51,8 @@ public). Set up on 2026-12-01:
 - `infra/systemd/baam-worker.service` installed **disabled**. Smoke check passed: Supabase reachable at 0018,
   `sr worker --once` drains an empty queue, the notifier resolves to email.
 - Still to do before enabling: real-data models registered in the remote database, daily bars loaded, the Databento
-  cache (or a daily update job) on the server, and the slot / live units. The live feed stays off until the Databento
-  live licence is confirmed. Real orders stay off (CLAUDE.md 交易执行).
+  cache (or a daily update job) on the server, and the slot / live units. Databento live was declined (2026-12-05, ~$3,180/month;
+  OQ-85); its live switch stays off and the live candidate is Alpaca SIP. Real orders stay off (CLAUDE.md 交易执行).
 
 ### Daily shadow line (OQ-88, contract-1.4) — rollout steps, each confirmed by the user first
 
