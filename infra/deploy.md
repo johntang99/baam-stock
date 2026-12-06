@@ -151,3 +151,14 @@ twin, compared by `sr horizon scorecard` (`shadow_vs_primary`).
 - Primary models unchanged (isotonic hz-0.2); the OQ-98 Platt shadows stay. Smoke test: NVDA 2026-12-04 published
   inside a transaction and rolled back — every target got an mv-0.1 interval with its sigma-h reference.
 - First shadow intervals with the 16:30 run of Mon 2026-12-07; `sr horizon scorecard` → `intervals`.
+
+## 2016 history, mv-0.1 shadows on it, weekly report (OQ-101, OQ-105) — done 2026-12-05/06
+- Production: Alpaca 2016-01-04 → 2018-04-30 daily bars for 23 symbols (written 2026-12-05 by a mis-targeted local
+  run, checked and kept at the user's choice, OQ-105); Cboe VIX backfilled from 2016-01-04 (586 sessions).
+- Server at 2bea188. 2016-based pooled datasets ds_01M94R9N7J6YP9YMZ8WCGNJB6R (1d), ds_01M94RQ42FAHRM97T2VAHECZMP (5d),
+  ds_01M94S4F57CMPQTXP5TNEQZAZA (20d); `--move-model` shadows mdl_01M94S8FWGZZW47CPKKZ0WTD0P (1d; a candidate for about
+  a minute before `sr model shadow`, no forecast ran meanwhile), mdl_01M94SDBYW4482YEYQ796J1JG1 (5d),
+  mdl_01M94SKP914E7RHCK8EWVKWM23 (20d). Each target: primary (isotonic, unchanged) + 3 shadows (OQ-98 Platt, OQ-100
+  mv-0.1 on 2018+, mv-0.1 on 2016+). Rolled-back smoke publish for NVDA 2026-12-04: all shadows publish, mv-0.1 intervals.
+- `baam-worker` restarted (it had run since 2026-12-04 14:10 UTC, before the OQ-98/100 code); `baam-weekly.timer`
+  installed and enabled (Mon 08:30 ET); one test mail sent. `sr daily` now also runs the freshness check.
