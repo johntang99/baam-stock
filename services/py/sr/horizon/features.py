@@ -78,6 +78,68 @@ def earnings_features(
     return pd.DataFrame(rows, index=sessions)
 
 
+def releases_known(
+    times: pd.DataFrame, security_id: str, as_of: pd.Timestamp, min_gap_days: int
+) -> list[pd.Timestamp]:
+    """The security's earnings releases known by `as_of`, one per quarter: a release within `min_gap_days` of the
+    previous one (an amended or second 2.02 filing, e.g. TSLA) is dropped."""
+    if not len(times):
+        return []
+    e = times[(times["security_id"] == security_id) & (times["category"].astype(str) == "earnings")]
+    k = pd.to_datetime(e["known_at"], utc=True)
+    out: list[pd.Timestamp] = []
+    for t in sorted(k[k <= as_of]):
+        if not out or (t - out[-1]).days >= min_gap_days:
+            out.append(t)
+    return out
+
+
+def expected_release(known: list[pd.Timestamp], as_of: pd.Timestamp) -> pd.Timestamp | None:
+    """Point-in-time guess of the NEXT release from releases known by `as_of` (OQ-99): the same quarter a year
+    earlier + 364 days (companies keep their weekday and cadence) when 4 are known, else the latest + 91 days.
+    Never earlier than `as_of` + 1 day; None with no release known."""
+    if not known:
+        return None
+    guess = known[-4] + pd.Timedelta(days=364) if len(known) >= 4 else known[-1] + pd.Timedelta(days=91)
+    if guess - known[-1] < pd.Timedelta(days=45):  # the year-ago anchor points at the release already out
+        guess = known[-1] + pd.Timedelta(days=91)
+    return max(guess, as_of + pd.Timedelta(days=1))
+
+
+def expected_earnings_features(
+    sessions: pd.Index, security_id: str, times: pd.DataFrame, horizon_sessions: int
+) -> pd.DataFrame:
+    """Per origin session D (16:30 forecast) and a k-session window (D+1 close -> D+1+k close, so reactions on the
+    sessions D+2 .. D+1+k move it): whether the NEXT own earnings release, as expected from releases known by D's
+    publish time (expected_release), falls in that window (OQ-99).
+      f_earn_exp_in_window  1 if [expected - tol, expected + tol + 1 day] meets (D+1 session date, D+1+k date]
+      f_earn_exp_days       calendar days from D to the expected release (capped at `cap_days`; cap when unknown)
+    `times`: (security_id, known_at, category) as for earnings_features. Uses nothing known after the publish time."""
+    from sr.horizon.labels import _next_open
+
+    fs = load("horizon")["expected_earnings"]
+    tol, gap, cap = int(fs["tolerance_days"]), int(fs["min_gap_days"]), float(fs["cap_days"])
+    rows = []
+    for d in sessions:
+        pub = pd.Timestamp(publish_at(d))
+        known = releases_known(times, security_id, pub, gap)
+        if known:
+            assert_not_after(pd.Series(known), pub.to_pydatetime(), "earnings known_at")
+        exp = expected_release(known, pub)
+        flag, days = 0.0, cap
+        if exp is not None:
+            start = _next_open(d).session_date
+            end = start
+            for _ in range(horizon_sessions):
+                end = _next_open(end).session_date
+            lo = (exp - pd.Timedelta(days=tol)).date()
+            hi = (exp + pd.Timedelta(days=tol + 1)).date()
+            flag = float(lo <= end and hi > start)
+            days = float(min(max((exp.date() - d).days, 0), cap))
+        rows.append({"f_earn_exp_in_window": flag, "f_earn_exp_days": days})
+    return pd.DataFrame(rows, index=sessions)
+
+
 def vix_features(sessions: pd.Index, vix: pd.DataFrame, feature_set: str = "hz-0.3") -> pd.DataFrame:
     """Per origin session D (16:30 forecast): the VIX from sessions STRICTLY BEFORE D that were available by D's publish
     time (OQ-89). `vix`: sec_vix daily bars (session_date, close, available_at). f_vix_level = the latest such close;

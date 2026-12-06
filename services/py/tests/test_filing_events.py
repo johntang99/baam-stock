@@ -166,3 +166,32 @@ def test_batch3_peers_come_from_the_megacap_basket() -> None:
     assert {"AAPL", "AMZN", "TSLA", "MSFT", "GOOGL", "META", "SPCX", "TSM", "MRVL"} <= set(default_tickers())
     # OQ-94: SPCX is outside the list, so its peers are all seven
     assert peer_basket_of("sec_spcx") == "megacap_peer_v1" and len(peers_of("sec_spcx")) == 7
+
+
+# ---------------------------------------------------------------- expected earnings window (OQ-99)
+def test_expected_earnings_window_uses_only_releases_known_by_the_forecast() -> None:
+    """Synthetic (虚构) release dates. The next release is guessed from releases known at D 16:30 ET."""
+    from sr.horizon.features import expected_earnings_features, expected_release, releases_known
+
+    rows = [("NVDA", d, "earnings") for d in ("2025-11-19 16:20", "2026-02-25 16:20", "2026-05-20 16:20",
+                                             "2026-08-26 16:20", "2026-08-27 08:00")]  # last = same quarter  # fmt: skip
+    times = event_times_from_calendar(_cal(rows))
+    fri, oct30 = date(2026, 11, 13), date(2026, 10, 30)
+    known = releases_known(times, "sec_nvda", ts("2026-11-13 16:30"), 20)
+    assert len(known) == 4  # the 08-27 re-filing is dropped
+    assert expected_release(known, ts("2026-11-13 16:30")).date() == date(2026, 11, 18)  # 2025-11-19 + 364 d
+    assert expected_release(known[:2], ts("2026-03-01 16:30")).date() == date(
+        2026, 5, 27
+    )  # fewer than 4: + 91 d
+    f5 = expected_earnings_features(pd.Index([fri, oct30]), "sec_nvda", times, 5)
+    assert f5.loc[fri, "f_earn_exp_in_window"] == 1 and f5.loc[fri, "f_earn_exp_days"] == 5
+    assert f5.loc[oct30, "f_earn_exp_in_window"] == 0  # window 11-02 -> 11-09 ends before 11-14
+    # negative: a release known only AFTER Fri 16:30 (17:00 ET) changes nothing for Friday's forecast
+    later = event_times_from_calendar(_cal([*rows, ("NVDA", "2026-11-13 17:00", "earnings")]))
+    assert releases_known(later, "sec_nvda", ts("2026-11-13 16:30"), 20) == known
+    pd.testing.assert_frame_equal(
+        expected_earnings_features(pd.Index([fri]), "sec_nvda", later, 5), f5.loc[[fri]]
+    )
+    # no release known: no flag, capped distance
+    none = expected_earnings_features(pd.Index([fri]), "sec_amd", times, 5)
+    assert none.loc[fri, "f_earn_exp_in_window"] == 0 and none.loc[fri, "f_earn_exp_days"] == 120

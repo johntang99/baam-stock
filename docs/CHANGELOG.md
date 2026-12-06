@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## Daily horizons: move-size experiment and expected earnings window — 2026-12-05 (OQ-99)
+- `sr/horizon/features.py`: `releases_known`, `expected_release`, `expected_earnings_features` — point-in-time guess of the next own earnings release (year-ago quarter + 364 d) and whether it falls in the forecast window; config `horizon.yaml expected_earnings`. Research input only (no feature set, no production change).
+- `scripts/horizon_movesize_experiment.py` (research only, nothing registered): move-size quantile forecasts (static, live sigma-h, log-variance with VIX and earnings) and direction by earnings window, on the holdout. Real data: the live move-size method beats the naive baseline at 1d and 5d; the earnings / VIX model adds 0.4–3 %; direction is not worse in earnings windows, so no abstain rule.
+- Test: expected earnings window uses only releases known by the 16:30 forecast (synthetic 虚构), including the negative case of a release known after it.
+
 ## Databento live declined; data-vendor emails — 2026-12-05 (OQ-85)
 - Databento live (Plus plan $1,500 + Nasdaq Basic licence ~$1,680 = ~$3,180/month, DSA + service order) declined by the user; Databento stays pay-as-you-go for history (no Standard plan). `databento.live.enabled` stays false.
 - Live candidate stays Alpaca SIP (Algo Trader Plus $99/month): approved pending Alpaca's written confirmation of internal company use. Earnings estimates (EODHD preferred, FMP alternative): quote requests sent. Nothing bought yet.

@@ -67,6 +67,10 @@ feature_sets:
     peer_sessions: 5
     vix_change_sessions: 5         # vix_chg_5d = the latest VIX close minus the close this many sessions earlier
     vix_max_stale_sessions: 3      # a VIX older than this many sessions before D counts as missing
+expected_earnings:                 # OQ-99: next own release expected from releases KNOWN by the forecast (point in time)
+  tolerance_days: 4                # the window counts as an earnings window if [expected - 4 d, expected + 5 d] meets it
+  min_gap_days: 20                 # a second earnings filing within 20 days of the previous is the same quarter (TSLA)
+  cap_days: 120
 fundamentals:
   metrics: {revenue: [Revenues, RevenueFromContractWithCustomerExcludingAssessedTax, SalesRevenueNet], gross_profit: [GrossProfit]}
   forms: [10-Q, 10-K]
