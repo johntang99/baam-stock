@@ -76,3 +76,10 @@ cboe_vix:                     # OQ-89: Cboe's free VIX daily history (sec_vix da
   close_lag_min: 15           # the VIX settles at 16:15 ET (13:15 on early-close days): official time = close + 15 min
   lookback_days: 15           # a routine update re-reads this many days
   backfill_from: 2018-05-01   # the start of the equity daily history
+finra:                       # OQ-102: Reg SHO daily short-sale volume (free public files; research input, no DB table)
+  base_url: https://cdn.finra.org/equity/regsho/daily
+  facilities: [FNSQ, FNQC, FNYX, FNRA, FORF]   # summed = the consolidated CNMS file (which only starts 2018-08)
+  available_time_et: "18:00"   # FINRA posts after the close: a 16:30 forecast on D uses D-1 and earlier
+  cache: data/finra/short_volume.parquet
+  user_agent: baam-research/1.0
+  workers: 4

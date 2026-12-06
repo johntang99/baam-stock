@@ -1,0 +1,13 @@
+# Weekly shadow report (OQ-101): data freshness + horizon scorecard (direction, intervals, shadow vs primary) mailed
+# through the ops notifier (OPS_NOTIFY_CHANNEL=email on the server). Read only apart from the mail.
+[Unit]
+Description=baam-stock weekly shadow report (sr weekly-report --send)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=baam
+WorkingDirectory=/home/baam/baam-stock
+EnvironmentFile=/home/baam/baam.env
+ExecStart=/home/baam/.local/bin/uv run --frozen sr weekly-report --send

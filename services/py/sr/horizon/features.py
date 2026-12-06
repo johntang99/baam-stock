@@ -140,6 +140,41 @@ def expected_earnings_features(
     return pd.DataFrame(rows, index=sessions)
 
 
+def short_volume_features(sessions: pd.Index, symbol: str, finra: pd.DataFrame) -> pd.DataFrame:
+    """Per origin session D (16:30 forecast): FINRA off-exchange short-volume ratio (short / total) from rows
+    AVAILABLE by D's publish time (OQ-102; the file for D itself is posted after 16:30, so the latest is D-1).
+      f_short_ratio_5d   mean ratio of the latest 5 available sessions
+      f_short_ratio_z    (that mean - mean of the 60 sessions before them) / their std (NaN with < 40 sessions)
+    `finra`: sr.marketdata.providers.finra cache rows (session_date, symbol, short_volume, total_volume, available_at)."""
+    f = finra[finra["symbol"] == symbol].sort_values("session_date")
+    avail = pd.to_datetime(f["available_at"], utc=True).dt.as_unit("ns").astype("int64").to_numpy()
+    tot = f["total_volume"].astype(float).to_numpy()
+    ratio = np.where(
+        tot > 0, f["short_volume"].astype(float).to_numpy() / np.where(tot > 0, tot, 1.0), np.nan
+    )
+    rows = []
+    for d in sessions:
+        pub = pd.Timestamp(publish_at(d))
+        j = int(
+            np.searchsorted(avail, pub.value, side="right")
+        )  # rows available by the forecast (sorted by date)
+        while j > 0 and avail[j - 1] > pub.value:
+            j -= 1
+        lvl = z = float("nan")
+        if j >= 5:
+            assert_not_after(
+                pd.Series([pd.Timestamp(avail[j - 1], tz="UTC")]), pub.to_pydatetime(), "finra available_at"
+            )
+            recent = ratio[j - 5 : j]
+            lvl = float(np.nanmean(recent))
+            base = ratio[max(0, j - 65) : j - 5]
+            base = base[np.isfinite(base)]
+            if len(base) >= 40 and float(np.std(base)) > 0:
+                z = (lvl - float(np.mean(base))) / float(np.std(base))
+        rows.append({"f_short_ratio_5d": lvl, "f_short_ratio_z": z})
+    return pd.DataFrame(rows, index=sessions)
+
+
 def vix_features(sessions: pd.Index, vix: pd.DataFrame, feature_set: str = "hz-0.3") -> pd.DataFrame:
     """Per origin session D (16:30 forecast): the VIX from sessions STRICTLY BEFORE D that were available by D's publish
     time (OQ-89). `vix`: sec_vix daily bars (session_date, close, available_at). f_vix_level = the latest such close;

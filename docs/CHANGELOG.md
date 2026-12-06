@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## Weekly report, freshness alerts, FINRA short volume, news and large-move tests, 2016 history — 2026-12-05 (OQ-101…105)
+- `sr/ops/weekly.py`: daily-data freshness (bars, VIX, 16:30 forecasts; `source_down` alerts opened / resolved, run by `sr daily`) and `sr weekly-report [--send]` (freshness, direction, intervals, shadow vs primary); systemd `baam-weekly.service` / `.timer` (Mon 08:30 ET). Config `ops.yaml freshness`, `weekly`.
+- `sr/marketdata/providers/finra.py` + `sr finra sync`: FINRA Reg SHO daily short volume (facility files summed; research cache `data/finra/short_volume.parquet`); `short_volume_features` (point in time: a file counts from 18:00 ET). `scripts/finra_short_experiment.py`: no gain → not used.
+- `scripts/news_attention_experiment.py`: news activity (Alpaca free history from 2026-04-29) adds nothing to the move-size model yet.
+- `scripts/horizon_movesize_experiment.py` part D: large-move probability; evidence too weak → no new target (contract unchanged).
+- 2016-01-04 → 2018-04-30 daily bars from Alpaca (production and local) and VIX from 2016 (local); the move-size model gains at 20 sessions.
+- Tests: freshness (incl. a bar not yet available), weekly report text and send, FINRA facility sum / skip / cache / posting time, short features use only files posted before the forecast (synthetic 虚构).
+
 ## Daily horizons: mv-0.1 move-size model in shadow — 2026-12-05 (OQ-100)
 - `sr/horizon/move.py`: log-variance move-size model (sigma-h, 20-day volatilities, VIX, expected earnings window, earnings timing); `sr horizon train --move-model` fits it into the artifact (config `horizon.yaml move_model`).
 - Forecasts of such a model carry an interval from mv-0.1 (every target) with the sigma-h interval stored beside it as `reference`; no interval when an input is missing. sigma-h-0.1 still sets the flat threshold; the primary forecasts are unchanged.

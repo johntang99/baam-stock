@@ -1,0 +1,10 @@
+# Monday morning (New York time), after the weekend: the past week's forecasts and settlements.
+[Unit]
+Description=Mail the weekly shadow report each Monday
+
+[Timer]
+OnCalendar=Mon 08:30 America/New_York
+Persistent=true
+
+[Install]
+WantedBy=timers.target

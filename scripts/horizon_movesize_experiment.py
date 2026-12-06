@@ -189,6 +189,36 @@ def part_b(tr: pd.DataFrame, cal: pd.DataFrame, hold: pd.DataFrame) -> dict[str,
     return out
 
 
+def part_d(tr: pd.DataFrame, hold: pd.DataFrame) -> dict[str, Any]:
+    """Large relative move: P(|y| > m x sigma_hat) by a logistic regression on the move-model inputs, against the
+    train-split frequency (Brier, BSS, month-block CI on the paired difference)."""
+    from sklearn.linear_model import LogisticRegression
+
+    out: dict[str, Any] = {}
+    for m in (1.5, 2.0):
+        yt = (tr["relative_pp"].astype(float).abs() > m * tr["sigma_hat_pp"].astype(float)).to_numpy(
+            dtype=int
+        )
+        yh = (hold["relative_pp"].astype(float).abs() > m * hold["sigma_hat_pp"].astype(float)).to_numpy(
+            dtype=int
+        )
+        xt, xh = vol_design(tr, True)[:, 1:], vol_design(hold, True)[:, 1:]
+        ok = np.isfinite(xt).all(axis=1)
+        clf = LogisticRegression(C=1.0, max_iter=2000).fit(xt[ok], yt[ok])
+        p = clf.predict_proba(xh)[:, 1]
+        base = float(yt[ok].mean())
+        d = (p - yh) ** 2 - (base - yh) ** 2
+        months = [str(x)[:7] for x in hold["session_date"]]
+        ew = hold["f_earn_exp_in_window"].astype(bool).to_numpy()
+        out[f"m{m}"] = {"base_rate_train": round(base, 4), "rate_holdout": round(float(yh.mean()), 4),
+                        "brier": round(float(((p - yh) ** 2).mean()), 5), "brier_base": round(float(((base - yh) ** 2).mean()), 5),
+                        "bss": round(float(1 - ((p - yh) ** 2).sum() / ((base - yh) ** 2).sum()), 4),
+                        "rate_in_earn_window": round(float(yh[ew].mean()), 4) if ew.any() else None,
+                        "mean_p_in_earn_window": round(float(p[ew].mean()), 4) if ew.any() else None,
+                        "coef": [round(float(c), 3) for c in clf.coef_[0]]} | ci(d, months)  # fmt: skip
+    return out
+
+
 def run(conn: Any, ds: str, times: pd.DataFrame) -> dict[str, Any]:
     row, frame = load_dataset(conn, ds)
     target = str(row["target_id"])
@@ -211,6 +241,7 @@ def run(conn: Any, ds: str, times: pd.DataFrame) -> dict[str, Any]:
                                       "recall": round(float(flag[act].mean()), 3) if act.any() else None},
         "move_size": part_a(tr, cal, val, hold),
         "direction_by_earnings_window": part_b(tr, cal, hold),
+        "large_move": part_d(tr, hold),
     }  # fmt: skip
     return out
 

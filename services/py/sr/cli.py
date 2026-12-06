@@ -38,6 +38,15 @@ def main(argv: list[str] | None = None) -> int:
         "daily", help="OQ-88: queue the day's daily-shadow jobs (bars, filings, fundamentals, horizon)"
     )
     dy.add_argument("date", nargs="?", default=None, help="session date (default: today in New York)")
+    fn = sub.add_parser("finra", help="OQ-102: FINRA daily short-volume files -> local research cache (free)")
+    fn.add_argument("action", choices=["sync"])
+    fn.add_argument("--from", dest="start", default="2016-01-04")
+    fn.add_argument("--to", dest="end", default=None)
+    wr = sub.add_parser(
+        "weekly-report", help="OQ-101: freshness + horizon scorecard as text; --send mails it"
+    )
+    wr.add_argument("--send", action="store_true", help="send through the ops notifier (email on the server)")
+    wr.add_argument("--as-of", default=None)
     r = sub.add_parser("run", help="one pipeline run: collect -> ... -> schedule settlement (DP 1.16)")
     r.add_argument("--security", required=True, help="comma-separated security ids, e.g. sec_nvda")
     r.add_argument("--targets", default="regular_60m,regular_60m_move")
@@ -320,13 +329,49 @@ def main(argv: list[str] | None = None) -> int:
             if a.date
             else _dt.now(_UTC).astimezone(ZoneInfo("America/New_York")).date()
         )
+        from sr.ops.notify import get_notifier
+        from sr.ops.weekly import check_freshness
+
         conn = connect(autocommit=True)
         try:
             made = enqueue_daily(conn, day)
+            stale = (
+                []
+                if a.date
+                else [r["ref"] for r in check_freshness(conn, _dt.now(_UTC), get_notifier()) if not r["ok"]]
+            )
         finally:
             conn.close()
         print(json.dumps({"session_date": day.isoformat(), "queued": sum(1 for _, m in made if m),
-                          "existing": sum(1 for _, m in made if not m)}))  # fmt: skip
+                          "existing": sum(1 for _, m in made if not m), "stale": stale}))  # fmt: skip
+        return 0
+    if a.cmd == "finra":
+        from datetime import UTC as _UTC
+        from datetime import datetime as _dt
+
+        from sr.marketdata.providers.finra import sync
+
+        end = date.fromisoformat(a.end) if a.end else _dt.now(_UTC).date()
+        print(json.dumps(sync(date.fromisoformat(a.start), end)))
+        return 0
+    if a.cmd == "weekly-report":
+        from datetime import UTC as _UTC
+        from datetime import datetime as _dt
+
+        from sr.db import connect
+        from sr.ops.notify import get_notifier
+        from sr.ops.weekly import send_weekly, weekly_report
+
+        at = _dt.fromisoformat(a.as_of) if a.as_of else _dt.now(_UTC)
+        conn = connect(autocommit=True)
+        try:
+            if a.send:
+                ok = send_weekly(conn, at, get_notifier())
+                print(json.dumps({"sent": ok}))
+                return 0 if ok else 1
+            print(weekly_report(conn, at))
+        finally:
+            conn.close()
         return 0
     if a.cmd == "schedule" and a.enqueue:
         from sr.db import connect

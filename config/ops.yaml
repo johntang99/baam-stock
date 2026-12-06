@@ -19,3 +19,10 @@ notify:
     api_key_env: RESEND_API_KEY
     from_env: RESEND_FROM
     to_env: OPS_ALERT_EMAIL_TO
+freshness:                        # OQ-101: daily data and the 16:30 forecasts, checked by `sr daily` (08:00 ET) and in the weekly report
+  settle_after_close_min: 60      # a session counts as "should be stored" from its close + this
+  bars_max_lag_sessions: 0        # Alpaca daily bars: the last closed session must be there (bars_daily retries until it is)
+  vix_max_lag_sessions: 1         # Cboe posts the VIX file after the close; one session behind is normal
+  forecast_max_lag_sessions: 0    # horizon.enabled: every forecast security has a primary 16:30 forecast for the last session
+weekly:                           # OQ-101: `sr weekly-report [--send]`, Monday 08:30 ET timer (infra/systemd/baam-weekly.*)
+  lookback_days: 7
