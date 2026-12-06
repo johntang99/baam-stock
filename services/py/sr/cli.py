@@ -208,6 +208,11 @@ def main(argv: list[str] | None = None) -> int:
     hz.add_argument("--date", default=None, help="publish: session date")
     hz.add_argument("--as-of", default=None)
     hz.add_argument(
+        "--move-model",
+        action="store_true",
+        help="train: also fit the mv-0.1 move-size model (OQ-100; shadow only)",
+    )
+    hz.add_argument(
         "--filings", action="store_true", help="dataset: add hz-0.2 earnings columns from the filing calendar"
     )
     hz.add_argument(
@@ -1042,7 +1047,7 @@ def cmd_horizon(a: argparse.Namespace) -> int:
         elif a.action == "train":
             from sr.horizon.train import train
 
-            t = train(conn, a.dataset, feature_set=a.features)
+            t = train(conn, a.dataset, feature_set=a.features, move_model=a.move_model)
             out = {
                 "training_run_id": t.training_run_id,
                 "model_version_id": t.model_version_id,

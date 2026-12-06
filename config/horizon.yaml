@@ -83,6 +83,11 @@ model:
                                    # rows into a few steps (stocks shared identical probabilities, 1 % floors) and scored
                                    # worse; changing this only affects models trained after it (artifacts keep theirs)
   interval_quantiles: {p10: 0.10, p50: 0.50, p90: 0.90}
+move_model:                        # mv-0.1 (OQ-100): only with `sr horizon train --move-model`; shadow models only
+  version: mv-0.1
+  vol_floor_pp: 0.001              # floor before the log of a 20-day volatility
+  eps_share: 0.01                  # c in log(y^2 + c) = 1 % of the median y^2 of the train split
+  min_train_rows: 500
 dataset:
   label_version: lbl-h-0.1
   holdout_sessions: 504            # >= 2 years (roadmap §0A.3)

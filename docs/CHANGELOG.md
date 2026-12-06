@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## Daily horizons: mv-0.1 move-size model in shadow — 2026-12-05 (OQ-100)
+- `sr/horizon/move.py`: log-variance move-size model (sigma-h, 20-day volatilities, VIX, expected earnings window, earnings timing); `sr horizon train --move-model` fits it into the artifact (config `horizon.yaml move_model`).
+- Forecasts of such a model carry an interval from mv-0.1 (every target) with the sigma-h interval stored beside it as `reference`; no interval when an input is missing. sigma-h-0.1 still sets the flat threshold; the primary forecasts are unchanged.
+- Training metrics: holdout pinball loss and coverage for `interval:mv-0.1` and `interval:sigma_h`. `sr horizon scorecard` gains `intervals` (pinball, coverage, move model vs its sigma-h reference with a CI from 30 settled).
+- Test: synthetic (虚构) train → shadow → publish → settle → scorecard; missing filing calendar refuses; a missing input gives no interval.
+
 ## Daily horizons: move-size experiment and expected earnings window — 2026-12-05 (OQ-99)
 - `sr/horizon/features.py`: `releases_known`, `expected_release`, `expected_earnings_features` — point-in-time guess of the next own earnings release (year-ago quarter + 364 d) and whether it falls in the forecast window; config `horizon.yaml expected_earnings`. Research input only (no feature set, no production change).
 - `scripts/horizon_movesize_experiment.py` (research only, nothing registered): move-size quantile forecasts (static, live sigma-h, log-variance with VIX and earnings) and direction by earnings window, on the holdout. Real data: the live move-size method beats the naive baseline at 1d and 5d; the earnings / VIX model adds 0.4–3 %; direction is not worse in earnings windows, so no abstain rule.

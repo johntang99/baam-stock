@@ -27,7 +27,7 @@ from sr.forecast.publish import publish
 from sr.forecast.run import security_is_public, tier
 from sr.horizon import labels as lb
 from sr.horizon.bars import load_bars, with_index
-from sr.horizon.features import bar_features, publish_at, row_features
+from sr.horizon.features import bar_features, expected_earnings_features, publish_at, row_features
 from sr.horizon.fundamentals import load_pit
 from sr.horizon.train import load_model
 from sr.ids import new_id
@@ -138,7 +138,18 @@ def _one(conn: Conn, mid: str, target: str, tcfg: dict[str, Any], security_id: s
         pr[top] = round(pr[top] + 1.0 - sum(pr.values()), 6)
         p |= {"probabilities": pr, "predicted_class": top}
         mult = art.get("interval_multipliers")
-        if tcfg["interval"] and mult:
+        mm = art.get("move_model")
+        if mm:  # mv-0.1 shadow models (OQ-100): interval from the move model, sigma-h interval kept as the reference
+            from sr.horizon import move
+
+            have = all(col in x.columns for col in move.NEEDS)
+            q = move.quantiles(mm, x, np.asarray([sig.sigma_hat_pp]))[0] if have else None
+            ref = None if not mult else {"method": "sigma_h_multipliers",
+                                         "quantiles": {k: round(float(v) * sig.sigma_hat_pp, 6) for k, v in mult.items()}}  # fmt: skip
+            p["interval"] = None if q is None else {"quantiles": q, "unit": "relative_pp", "validated": False,
+                                                    "method": mm["version"], "reference": ref}  # fmt: skip
+            p["locked"]["move_model_version"] = mm["version"]
+        elif tcfg["interval"] and mult:
             p["interval"] = {"unit": "relative_pp", "method": "sigma_h_multipliers",
                              "quantiles": {q: round(float(v) * sig.sigma_hat_pp, 6) for q, v in mult.items()}}  # fmt: skip
     run = {
@@ -201,11 +212,11 @@ def publish_session(
     )
     ready = len(idx) and d in idx.index and security_id in idx.columns and all(x in idx.columns for x in w)
     x = None
+    times: pd.DataFrame | None = None
     if ready:
         vix = load_bars(conn, ["sec_vix"], d - timedelta(days=60), d, pub)
-        f = bar_features(
-            idx, dr, security_id, w, _calendar_times(security_id, pub), vix if len(vix) else None
-        )
+        times = _calendar_times(security_id, pub)
+        f = bar_features(idx, dr, security_id, w, times, vix if len(vix) else None)
         rec: dict[str, Any] = {str(k): v for k, v in f.loc[d].to_dict().items()}
         x = pd.DataFrame([rec | row_features(security_id, pub, facts, ev)])
     public = security_is_public(conn, security_id)
@@ -221,12 +232,30 @@ def publish_session(
             hist = lb.realised(idx, security_id, w, k)
             hist = hist[pd.to_datetime(hist["end_at"], utc=True) <= pub]
             sig = lb.sigma_h(hist[["end_at", "relative_pp"]], pub, k)
+        xk = x
+        if x is not None and times is not None:  # the expected earnings window depends on the horizon (OQ-99)
+            e = expected_earnings_features(pd.Index([d]), security_id, times, k)
+            xk = x.assign(**{col: float(e.iloc[0][col]) for col in e.columns})
         prim = primary_model(conn, target)
         live_pid: str | None = None
         for mid in ([prim] if prim else []) + [m for m in shadow_models(conn, target) if m != prim]:
             is_shadow = mid != prim
             run, pred = _one(
-                conn, mid, target, tcfg, security_id, d, pub, win, sig, x, bv, snap, aslice, public, is_shadow
+                conn,
+                mid,
+                target,
+                tcfg,
+                security_id,
+                d,
+                pub,
+                win,
+                sig,
+                xk,
+                bv,
+                snap,
+                aslice,
+                public,
+                is_shadow,
             )
             if is_shadow:
                 pred["shadow_of_prediction_id"] = (

@@ -387,3 +387,90 @@ def test_ac67_off_by_default_and_never_turned_on_by_itself(conn, monkeypatch) ->
     assert len(out) == 2 and {j["t"] for j in jobs} == {"horizon_publish", "horizon_settle"}
     close = get_calendar().session(date(2026, 12, 2)).close_at
     assert min(j["run_after"] for j in jobs) == close + timedelta(minutes=30)
+
+
+# ---------------------------------------------------------------- mv-0.1 move-size shadow model (OQ-100)
+def _quarterly_calendar(path) -> pd.DataFrame:  # type: ignore[no-untyped-def]
+    """SYNTHETIC (虚构) NVDA earnings releases: the Wednesday nearest each quarter's day 50, 16:20 ET."""
+    rows, d = [], date(2015, 2, 18)
+    while d < date(2026, 12, 31):
+        rows.append({"security_id": NVDA, "ticker": "NVDA", "accession": f"syn-{d}", "form": "8-K", "items": "2.02",
+                     "accepted_at": pd.Timestamp(f"{d} 16:20", tz=ET).tz_convert("UTC"),
+                     "known_at": pd.Timestamp(f"{d} 16:20", tz=ET).tz_convert("UTC"), "category": "earnings"})  # fmt: skip
+        d += timedelta(days=91)
+    f = pd.DataFrame(rows)
+    f.to_parquet(path)
+    return f
+
+
+def test_move_model_shadow_interval_next_to_the_sigma_h_reference(
+    conn, loaded, tmp_path, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    from sr.evidence import filings
+    from sr.evidence.filings import event_times_from_calendar
+    from sr.horizon import move
+
+    cal_path = tmp_path / "filing_calendar.parquet"
+    times = event_times_from_calendar(_quarterly_calendar(cal_path))
+    vix = SyntheticDailyBars(["sec_vix"], START, END, seed=11)
+    ingest_bars(conn, vix.bars(["sec_vix"], START, END), vix.source_id)
+    ds = build_dataset(conn, [NVDA], "close_5d", START, END, AS_OF, out_dir=tmp_path, earnings_times=times)
+    live = train(conn, ds.dataset_version_id, out_dir=tmp_path, feature_set="hz-0.2")
+    monkeypatch.setattr(filings, "calendar_path", lambda: tmp_path / "missing.parquet")
+    with pytest.raises(FileNotFoundError, match="filing calendar"):
+        train(conn, ds.dataset_version_id, out_dir=tmp_path, feature_set="hz-0.2", move_model=True)
+    monkeypatch.setattr(filings, "calendar_path", lambda: cal_path)
+    t = train(conn, ds.dataset_version_id, out_dir=tmp_path, feature_set="hz-0.2", move_model=True)
+    assert t.model_version_id != live.model_version_id  # the move model is part of the config hash
+    groups = {(m.subset, m.group_key, m.metric) for m in t.metrics}
+    assert ("holdout", "interval:mv-0.1", "pinball_loss") in groups and (
+        "holdout",
+        "interval:sigma_h",
+        "interval_coverage",
+    ) in groups
+    path = conn.execute("select coefficients_path from model_versions where model_version_id = %s",
+                        (t.model_version_id,)).fetchone()["coefficients_path"]  # fmt: skip
+    mm = json.loads(open(path).read())["move_model"]
+    assert (
+        mm["version"] == "mv-0.1"
+        and len(mm["beta"]) == 1 + len(move.INPUTS)
+        and mm["multipliers"]["p10"] < 0 < mm["multipliers"]["p90"]
+    )
+    deploy.enter_shadow(conn, t.model_version_id, "u_res")
+    pub = publish_session(conn, NVDA, PUB_DAY, targets=["close_5d"])
+    (prim,) = conn.execute(
+        "select * from predictions where prediction_id = any(%s)", (pub.prediction_ids,)
+    ).fetchall()
+    (sh,) = conn.execute(
+        "select * from predictions where prediction_id = any(%s)", (pub.shadow_prediction_ids,)
+    ).fetchall()
+    assert (
+        "method" not in prim["interval"] or prim["interval"]["method"] == "sigma_h_multipliers"
+    )  # primary unchanged
+    iv = sh["interval"]
+    assert (
+        iv["method"] == "mv-0.1"
+        and iv["validated"] is False
+        and sh["locked"]["move_model_version"] == "mv-0.1"
+    )
+    assert iv["quantiles"]["p10"] < iv["quantiles"]["p50"] < iv["quantiles"]["p90"]
+    ref = iv["reference"]["quantiles"]
+    assert ref["p90"] == pytest.approx(
+        prim["interval"]["quantiles"]["p90"], rel=0.05
+    )  # same sigma-h, similar multipliers
+    assert (
+        sh["probabilities"] == prim["probabilities"]
+    )  # same direction model (same dataset, seed, calibrator)
+    for pid in (prim["prediction_id"], sh["prediction_id"]):
+        settle(conn, pid, SETTLE_AT)
+    rows = {r["role"]: r for r in scorecard(conn, SETTLE_AT)["intervals"] if r["target_id"] == "close_5d"}
+    assert (
+        rows["shadow"]["method"] == "mv-0.1"
+        and rows["shadow"]["verdict"] == "too few"
+        and "diff_vs_sigma_h" in rows["shadow"]
+    )
+    assert rows["primary"]["n"] == 1 and "diff_vs_sigma_h" not in rows["primary"]
+    # a missing input (stale VIX) gives no interval, never an imputed one
+    x = pd.DataFrame([{"f_rel_vol_20d": 1.0, "f_own_vol_20d": 2.0, "f_vix_level": float("nan"),
+                       "f_earn_exp_in_window": 0.0, "f_earn_tonight": 0.0, "f_earn_sessions_since": 30.0}])  # fmt: skip
+    assert move.quantiles(mm, x, np.asarray([1.5])) == [None]

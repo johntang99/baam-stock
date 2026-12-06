@@ -27,7 +27,8 @@ def _rows(conn: Conn, as_of: datetime) -> list[dict[str, Any]]:
     return [dict(r) for r in conn.execute(
         """select p.prediction_id, p.security_id, p.target_row_id, p.is_primary, p.shadow_of_prediction_id,
                   p.probabilities, p.published_at, p.locked->>'model_version_id' model_version_id,
-                  bm.hyperparams->'class_frequency' class_frequency, s.outcome_class, s.hit, s.brier
+                  bm.hyperparams->'class_frequency' class_frequency, s.outcome_class, s.hit, s.brier,
+                  p.interval, s.relative_return_pp
              from predictions p join prediction_runs r using (run_id)
              join prediction_settlements s on s.prediction_id = p.prediction_id and s.is_reporting_version
              left join model_versions bm on bm.model_version_id = r.baseline_model_version_id
@@ -35,6 +36,12 @@ def _rows(conn: Conn, as_of: datetime) -> list[dict[str, Any]]:
               and s.outcome_class is not null and p.probabilities is not null""",
         (list(HORIZON_ROWS), as_of),
     ).fetchall()]  # fmt: skip
+
+
+def _ci(d: np.ndarray, keys: list[Any], seed: int) -> tuple[float, float]:
+    """95 % CI of the mean of d, origin-session block bootstrap."""
+    _, lo, hi = index_bootstrap(len(d), keys, lambda ix: float(d[ix].mean()), seed, 2000, 0.95)
+    return lo, hi
 
 
 def _summary(rows: list[dict[str, Any]], min_n: int, seed: int) -> dict[str, Any]:
@@ -59,9 +66,46 @@ def _summary(rows: list[dict[str, Any]], min_n: int, seed: int) -> dict[str, Any
     out |= {"brier_baseline": round(float(b.mean()), 4), "diff_vs_baseline": round(float(d.mean()), 4)}
     if len(rows) >= min_n:
         keys = [r["published_at"].date() for r in rows]
-        _, lo, hi = index_bootstrap(len(rows), keys, lambda ix: float(d[ix].mean()), seed, 2000, 0.95)
+        lo, hi = _ci(d, keys, seed)
         out["ci95"] = [round(lo, 4), round(hi, 4)]
         out["verdict"] = "better" if hi < 0 else "worse" if lo > 0 else "no difference"
+    return out
+
+
+def _pinball(y: float, q: dict[str, Any]) -> float:
+    lv = load("horizon")["model"]["interval_quantiles"]
+    return float(
+        np.mean([max(lv[k] * (y - float(v)), (lv[k] - 1) * (y - float(v))) for k, v in q.items() if k in lv])
+    )
+
+
+def _intervals(rows: list[dict[str, Any]], min_n: int, seed: int) -> list[dict[str, Any]]:
+    """OQ-100: per target x model, the interval's mean pinball loss (p10 / p50 / p90) and p10-p90 coverage; for
+    move-model intervals also the paired difference vs the sigma-h reference stored with the same forecast."""
+    by: dict[tuple[str, str, bool], list[dict[str, Any]]] = defaultdict(list)
+    for r in rows:
+        if r["interval"] and r["relative_return_pp"] is not None:
+            by[(HORIZON_ROWS[r["target_row_id"]], r["model_version_id"], bool(r["is_primary"]))].append(r)
+    out = []
+    for (target, mid, prim), g in sorted(by.items()):
+        y = [float(r["relative_return_pp"]) for r in g]
+        q = [r["interval"]["quantiles"] for r in g]
+        loss = np.asarray([_pinball(v, qq) for v, qq in zip(y, q, strict=True)])
+        cov = np.mean([float(qq["p10"]) <= v <= float(qq["p90"]) for v, qq in zip(y, q, strict=True)])
+        e: dict[str, Any] = {"target_id": target, "model_version_id": mid, "role": "primary" if prim else "shadow",
+                             "method": g[0]["interval"].get("method", "sigma_h_multipliers"), "n": len(g),
+                             "pinball_loss": round(float(loss.mean()), 4), "coverage_p10_p90": round(float(cov), 4)}  # fmt: skip
+        refs = [r["interval"].get("reference") for r in g]
+        if all(refs):
+            d = loss - np.asarray([_pinball(v, rr["quantiles"]) for v, rr in zip(y, refs, strict=True)])
+            e |= {"diff_vs_sigma_h": round(float(d.mean()), 4), "ci95": None,
+                  "verdict": "too few" if len(g) < min_n else None}  # fmt: skip
+            if len(g) >= min_n:
+                keys = [r["published_at"].date() for r in g]
+                lo, hi = _ci(d, keys, seed)
+                e |= {"ci95": [round(lo, 4), round(hi, 4)],
+                      "verdict": "better" if hi < 0 else "worse" if lo > 0 else "no difference"}  # fmt: skip
+        out.append(e)
     return out
 
 
@@ -96,6 +140,7 @@ def scorecard(conn: Conn, as_of: datetime, seed: int = 20261205) -> dict[str, An
             {"target_id": k[0], "security_id": k[1]} | _summary(v, min_n, seed)
             for k, v in sorted(by_sec.items())
         ],
+        "intervals": _intervals(rows, min_n, seed),
         "shadow_vs_primary": [
             {
                 "target_id": k[0],

@@ -80,24 +80,33 @@ def train(
     out_dir: Path | None = None,
     now: datetime | None = None,
     feature_set: str | None = None,
+    move_model: bool = False,
 ) -> HorizonTraining:
-    """`feature_set`: None / hz-0.1 (default) or hz-0.2 (+ earnings timing; the dataset must carry its columns)."""
+    """`feature_set`: None / hz-0.1 (default) or hz-0.2 (+ earnings timing; the dataset must carry its columns).
+    `move_model`: also fit the mv-0.1 move-size model (sr.horizon.move; OQ-100) into the artifact — the forecast
+    then sets the interval from it (every target) and keeps the sigma-h interval as the reference."""
     c = load("horizon")
     mc = c["model"]
     ds_row, frame = load_dataset(conn, dataset_version_id)
     target = str(ds_row["target_id"])
     tcfg = next(t for t in c["targets"] if t["target_id"] == target)
-    hashed = {
-        "horizon": c["version"],
-        "model": mc,
-        "features": c["features"],
-        "dataset": dataset_version_id,
-        "seed": seed,
-        "calibration": load("train")["calibration"],  # the calibrator settings shape the model too (OQ-83)
-    } | (
-        {"feature_set": feature_set, "feature_sets": c["feature_sets"]}
-        if feature_set not in (None, c["features"]["feature_set_version"])
-        else {}
+    hashed = (
+        {
+            "horizon": c["version"],
+            "model": mc,
+            "features": c["features"],
+            "dataset": dataset_version_id,
+            "seed": seed,
+            "calibration": load("train")[
+                "calibration"
+            ],  # the calibrator settings shape the model too (OQ-83)
+        }
+        | (
+            {"feature_set": feature_set, "feature_sets": c["feature_sets"]}
+            if feature_set not in (None, c["features"]["feature_set_version"])
+            else {}
+        )
+        | ({"move_model": c["move_model"]} if move_model else {})
     )
     config_hash = hashlib.sha256(json.dumps(hashed, sort_keys=True, default=str).encode()).hexdigest()
     key = f"hz|{dataset_version_id}|{config_hash}"
@@ -134,6 +143,23 @@ def train(
     if tcfg["interval"] and len(cal):
         z = (cal["relative_pp"].astype(float) / cal["sigma_hat_pp"].astype(float)).to_numpy()
         interval = {q: round(float(np.quantile(z, lvl)), 6) for q, lvl in mc["interval_quantiles"].items()}
+    move = None
+    if move_model:
+        from sr.evidence.filings import calendar_path, event_times_from_calendar
+        from sr.horizon import move as mv
+        from sr.horizon.labels import sessions_of
+
+        if not calendar_path().exists():
+            raise FileNotFoundError(f"{calendar_path()} missing: the move model needs the filing calendar")
+        times = event_times_from_calendar(pd.read_parquet(calendar_path()))
+        kept = mv.add_training_inputs(conn, kept, sessions_of(target), times, now or datetime.now(UTC))
+        tr, cal = kept[kept["split"] == "train"], kept[kept["split"] == "calibration"]
+        move = mv.fit(tr, cal, mc["interval_quantiles"])
+        if interval is None and len(cal):  # the sigma-h reference interval for every target (1d too)
+            z = (cal["relative_pp"].astype(float) / cal["sigma_hat_pp"].astype(float)).to_numpy()
+            interval = {
+                q: round(float(np.quantile(z, lvl)), 6) for q, lvl in mc["interval_quantiles"].items()
+            }
     metrics: list[Metric] = []
     for subset in ("validation", "holdout"):
         part = kept[(kept["split"] == subset) & kept["primary"].astype(bool)]
@@ -143,11 +169,13 @@ def train(
         for name, ref, e, lo, hi in scores(p, _y(part), freq, [month(d) for d in part["session_date"]], seed):
             metrics.append(Metric(subset, "all", name, float(e), ref, float(lo), float(hi), len(part)))
         metrics.append(Metric(subset, "all", "n_effective", float(len(part)), None, None, None, len(part)))
+        if move is not None and interval is not None:
+            metrics += _interval_metrics(subset, part, move, interval, seed)
     run_id, mdl_id, base_id = new_id("tr"), new_id("mdl"), new_id("mdl")
     d = (out_dir or repo_root() / load("train")["output_dir"]) / run_id
     d.mkdir(parents=True, exist_ok=True)
     art = {"model_version_id": mdl_id, "target_id": target, "dataset_version_id": dataset_version_id, "training_run_id": run_id,
-           "horizon": c["version"], "references": {"class_frequency": freq}, "interval_multipliers": interval} | model.to_dict()  # fmt: skip
+           "horizon": c["version"], "references": {"class_frequency": freq}, "interval_multipliers": interval} | ({"move_model": move} if move else {}) | model.to_dict()  # fmt: skip
     path = d / "horizon_logit.json"
     path.write_text(json.dumps(art, indent=2, sort_keys=True) + "\n")
     sha = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -166,7 +194,7 @@ def train(
     )
     cal_version = f"cal_{model.calibrator.method}_{run_id}"
     register_models(conn, run_id, target, paths, [
-        {"model_version_id": mdl_id, "model_family": "market_logit", "features": feats, "hyperparams": model.hyperparams | {"interval_multipliers": interval},
+        {"model_version_id": mdl_id, "model_family": "market_logit", "features": feats, "hyperparams": model.hyperparams | {"interval_multipliers": interval} | ({"move_model": move["version"]} if move else {}),
          "calibration_version": cal_version, "coefficients_path": str(path), "artifact_sha256": sha},
         {"model_version_id": base_id, "model_family": "class_frequency", "features": [], "hyperparams": {"class_frequency": freq},
          "calibration_version": "none", "coefficients_path": str(path), "artifact_sha256": sha},
@@ -181,6 +209,44 @@ def train(
              m.denominator, t),
         )  # fmt: skip
     return HorizonTraining(run_id, mdl_id, base_id, metrics)
+
+
+def _interval_metrics(
+    subset: str, part: pd.DataFrame, move: dict[str, Any], ref: dict[str, float], seed: int
+) -> list[Metric]:
+    """Mean pinball loss (p10 / p50 / p90) and p10-p90 coverage of the move model (group interval:mv-0.1) and of the
+    sigma-h reference (group interval:sigma_h), month-block CIs, rows where the move model has every input."""
+    from sr.horizon import move as mv
+
+    b = load("gates/horizon-0.1")["bootstrap"]
+    s = mv.scale(move, part, part["sigma_hat_pp"])
+    ok = np.isfinite(s)
+    y = part["relative_pp"].astype(float).to_numpy()[ok]
+    blocks = [month(d) for d in part["session_date"].to_numpy()[ok]]
+    out: list[Metric] = []
+    lvls = load("horizon")["model"]["interval_quantiles"]
+    for group, sc, mult in (("interval:" + move["version"], s[ok], move["multipliers"]),
+                            ("interval:sigma_h", part["sigma_hat_pp"].astype(float).to_numpy()[ok], ref)):  # fmt: skip
+        loss = np.mean(
+            [np.maximum(lvls[q] * (y - m * sc), (lvls[q] - 1) * (y - m * sc)) for q, m in mult.items()],
+            axis=0,
+        )
+        cov = ((y >= mult["p10"] * sc) & (y <= mult["p90"] * sc)).astype(float)
+        for name, v in (("pinball_loss", loss), ("interval_coverage", cov)):
+
+            def mean_of(ix: np.ndarray, v: np.ndarray = v) -> float:
+                return float(v[ix].mean())
+
+            e, lo, hi = index_bootstrap(
+                len(v),
+                blocks,
+                mean_of,
+                seed,
+                int(b["n_resamples"]),
+                float(b["ci"]),
+            )
+            out.append(Metric(subset, group, name, float(e), None, float(lo), float(hi), int(ok.sum())))
+    return out
 
 
 def load_model(conn: Conn, model_version_id: str) -> tuple[Any, dict[str, Any]]:
