@@ -4,7 +4,7 @@
 - `sr/ops/weekly.py`: daily-data freshness (bars, VIX, 16:30 forecasts; `source_down` alerts opened / resolved, run by `sr daily`) and `sr weekly-report [--send]` (freshness, direction, intervals, shadow vs primary); systemd `baam-weekly.service` / `.timer` (Mon 08:30 ET). Config `ops.yaml freshness`, `weekly`.
 - `sr/marketdata/providers/finra.py` + `sr finra sync`: FINRA Reg SHO daily short volume (facility files summed; research cache `data/finra/short_volume.parquet`); `short_volume_features` (point in time: a file counts from 18:00 ET). `scripts/finra_short_experiment.py`: no gain → not used.
 - `scripts/news_attention_experiment.py`: news activity (Alpaca free history from 2026-04-29) adds nothing to the move-size model yet.
-- `scripts/horizon_movesize_experiment.py` part D: large-move probability; evidence too weak → no new target (contract unchanged).
+- `scripts/horizon_movesize_experiment.py` part D: large-move probability; evidence too weak → no new target (contract unchanged). User (2026-12-06): revisit after the shadow period.
 - 2016-01-04 → 2018-04-30 daily bars from Alpaca (production and local) and VIX from 2016 (local); the move-size model gains at 20 sessions.
 - Tests: freshness (incl. a bar not yet available), weekly report text and send, FINRA facility sum / skip / cache / posting time, short features use only files posted before the forecast (synthetic 虚构).
 
