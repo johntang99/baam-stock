@@ -141,3 +141,13 @@ close_5d `mdl_01M93GBYJBK5SP270HHX2C6Z0D` (−0.0221 [−0.0376, −0.0082]), cl
 (+0.0117 [−0.0156, 0.0387]). The isotonic models stay primary; from the next 16:30 run each forecast gets a shadow
 twin, compared by `sr horizon scorecard` (`shadow_vs_primary`).
 
+
+## Shadow models: mv-0.1 move-size intervals (OQ-100) — done 2026-12-05
+- Server at 217cdfa. `sr horizon train --features hz-0.2 --move-model` on the pooled 8-stock datasets of OQ-98, each
+  moved to shadow at once (`sr model shadow … --actor baam_researcher --role researcher`):
+  close_1d mdl_01M94CR6CWBPTH5SA32VEEY8T0, close_5d mdl_01M94CVNQ67FEN77XZD0GGKJWZ, close_20d mdl_01M94D115EVZMBPSD4ZJBQ394H.
+- Holdout pinball loss mv-0.1 vs sigma-h reference: 1d 0.6063 / 0.6086, 5d 1.4363 / 1.4438, 20d 3.0013 / 3.0799;
+  p10–p90 coverage 79 % / 76 % / 82 % (sigma-h 79 % / 81 % / 85 %).
+- Primary models unchanged (isotonic hz-0.2); the OQ-98 Platt shadows stay. Smoke test: NVDA 2026-12-04 published
+  inside a transaction and rolled back — every target got an mv-0.1 interval with its sigma-h reference.
+- First shadow intervals with the 16:30 run of Mon 2026-12-07; `sr horizon scorecard` → `intervals`.
