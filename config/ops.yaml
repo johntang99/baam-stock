@@ -24,5 +24,8 @@ freshness:                        # OQ-101: daily data and the 16:30 forecasts, 
   bars_max_lag_sessions: 0        # Alpaca daily bars: the last closed session must be there (bars_daily retries until it is)
   vix_max_lag_sessions: 1         # Cboe posts the VIX file after the close; one session behind is normal
   forecast_max_lag_sessions: 0    # horizon.enabled: every forecast security has a primary 16:30 forecast for the last session
+backup:                           # OQ-107: nightly pg_dump on the server (scripts/backup_db.sh, infra/systemd/baam-backup.*)
+  dir_env: SR_BACKUP_DIR          # where the finished dumps are; unset (laptop, CI) = no backup check
+  max_age_hours: 30               # the freshness check (sr daily, 08:00 ET) alerts when the newest finished dump is older
 weekly:                           # OQ-101: `sr weekly-report [--send]`, Monday 08:30 ET timer (infra/systemd/baam-weekly.*)
   lookback_days: 7

@@ -162,3 +162,10 @@ twin, compared by `sr horizon scorecard` (`shadow_vs_primary`).
   mv-0.1 on 2018+, mv-0.1 on 2016+). Rolled-back smoke publish for NVDA 2026-12-04: all shadows publish, mv-0.1 intervals.
 - `baam-worker` restarted (it had run since 2026-12-04 14:10 UTC, before the OQ-98/100 code); `baam-weekly.timer`
   installed and enabled (Mon 08:30 ET); one test mail sent. `sr daily` now also runs the freshness check.
+
+## Nightly database backup (OQ-107) — server rollout pending
+1. root: PostgreSQL's apt repository and `postgresql-client-17` (`apt install postgresql-common && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y && apt install postgresql-client-17`); the binaries land in `/usr/lib/postgresql/17/bin` (the default `pg_dump` 16 refuses the 17.12 server).
+2. baam: `mkdir -p ~/backup/db && chmod 700 ~/backup/db`, add `SR_BACKUP_DIR=/home/baam/backup/db` to `~/baam.env`, `git pull`, run `systemctl start baam-backup.service` once and check the dump.
+3. root: copy `infra/systemd/baam-backup.*` to `/etc/systemd/system/`, `systemctl daemon-reload && systemctl enable --now baam-backup.timer`; restart `baam-worker` (new code).
+First backup and restore drill were taken from the Mac on 2026-12-07 (`data/backups/baam-stock-20261207T075701Z.dump`, drill record in `docs/runbooks/drills/`).
+

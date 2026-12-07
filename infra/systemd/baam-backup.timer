@@ -1,0 +1,11 @@
+# Nightly, outside market hours and before the 08:00 ET jobs.
+[Unit]
+Description=Back up the production database each night
+
+[Timer]
+OnCalendar=*-*-* 02:15 America/New_York
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

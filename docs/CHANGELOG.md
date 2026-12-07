@@ -2,6 +2,12 @@
 
 
 
+
+## Nightly production database backup and restore drill — 2026-12-07 (OQ-107)
+- `scripts/backup_db.sh`: `PG_BIN` (pg_dump 17 for the 17.12 production server), `BACKUP_KEEP_DAYS`, the dump is renamed from `.partial` only after `pg_restore --list` passes, portable SHA-256.
+- `infra/systemd/baam-backup.service` / `.timer` (02:15 ET nightly). `sr/ops/weekly.py backup_freshness`: the 08:00 ET freshness check opens `source_down` ref `backup:db` when the newest finished dump in `$SR_BACKUP_DIR` is older than `ops.yaml backup.max_age_hours` (30); the weekly mail lists the latest dump.
+- First restore drill on a real backup (`docs/runbooks/drills/2026-12-07-backup-restore.md`): every table matched production; runbook notes for restoring into plain Postgres.
+- Tests: finished dumps only, a dump stamped after the check time is never counted, the alert opens and resolves.
 ## Stock page: expected-move card (mv-0.1 shadow ranges) — 2026-12-07 (OQ-106)
 - `apps/web/components/MoveRangeCard.tsx`, `lib/moverange.ts`, `DataSource.moveRanges`: per daily horizon the newest move model's latest shadow range (p10–p90, p50) vs the peer basket, the sigma-h reference range, and settled outcomes inside / outside; researcher+ only, labelled research shadow, separate from the forecast-vs-actual card. No contract change.
 - Tests: `lib/moverange.test.ts` (newest model per target, coverage on settled rows, nothing published after now) and `e2e/moverange.spec.ts` (synthetic 虚构 NVDA rows; hidden from viewers; empty state).

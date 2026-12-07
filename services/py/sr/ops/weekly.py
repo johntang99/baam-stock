@@ -3,13 +3,16 @@
 freshness(): for the last closed session (close + `settle_after_close_min`), the daily bars of every bar symbol, the VIX
 and — when horizon.enabled — a primary 16:30 forecast per forecast security and target. A lag above the configured
 sessions opens a `source_down` alert (ref `daily_bars:<security>`, `daily_bars:sec_vix`, `horizon_forecast:<target>`);
-a fresh one resolves it. weekly_report(): that check plus the horizon scorecard (direction vs class_frequency, the
+a fresh one resolves it. With $SR_BACKUP_DIR set (the server), the newest finished database dump older than
+`backup.max_age_hours` opens `source_down` ref `backup:db` (OQ-107). weekly_report(): that check plus the horizon scorecard (direction vs class_frequency, the
 interval comparison of OQ-100, shadow vs primary) and the week's forecast and settlement counts, as plain text.
 """
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+import os
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from sr.calendar import get_calendar
@@ -67,16 +70,39 @@ def freshness(conn: Conn, now: datetime) -> list[dict[str, Any]]:
     return out
 
 
+def backup_freshness(now: datetime) -> dict[str, Any] | None:
+    """The newest finished database dump in $SR_BACKUP_DIR (OQ-107): a `baam-stock-*.dump` with its `.sha256` beside it,
+    written no later than `now` (a file stamped after `now` is never counted). None when the directory is not configured."""
+    b = load("ops")["backup"]
+    d = os.environ.get(str(b["dir_env"]), "")
+    if not d:
+        return None
+    t = ensure_utc(now, "now").to_pydatetime()
+    done = [(datetime.fromtimestamp(p.stat().st_mtime, UTC), p.name) for p in Path(d).glob("baam-stock-*.dump")
+            if p.with_name(p.name + ".sha256").exists()]  # fmt: skip
+    seen = [x for x in done if x[0] <= t]
+    latest = max(seen) if seen else None
+    age = None if latest is None else round((t - latest[0]).total_seconds() / 3600, 1)
+    return {"ref": "backup:db", "latest": None if latest is None else latest[1], "age_hours": age,
+            "lag_sessions": None, "ok": age is not None and age <= float(b["max_age_hours"])}  # fmt: skip
+
+
 def check_freshness(conn: Conn, now: datetime, notifier: Notifier | None = None) -> list[dict[str, Any]]:
     """freshness() plus alerts: open `source_down` (warning) for every stale item, resolve the fresh ones."""
     res = freshness(conn, now)
+    bk = backup_freshness(now)
+    if bk is not None:
+        res.append(bk)
     for r in res:
         if r["ok"]:
             resolve_alerts(conn, "source_down", r["ref"], now)
         else:
             extra = f" ({', '.join(r['late'])})" if r.get("late") else ""
-            open_alert(conn, "source_down", r["ref"], "warning",
-                       f"{r['ref']} latest {r['latest']}, {r['lag_sessions']} session(s) behind{extra}", now, notifier)  # fmt: skip
+            behind = (
+                f"{r['age_hours']} h old" if "age_hours" in r else f"{r['lag_sessions']} session(s) behind"
+            )
+            open_alert(conn, "source_down", r["ref"], "warning", f"{r['ref']} latest {r['latest']}, {behind}{extra}",
+                       now, notifier)  # fmt: skip
     return res
 
 
@@ -90,6 +116,9 @@ def weekly_report(conn: Conn, now: datetime) -> str:
     t = ensure_utc(now, "now").to_pydatetime()
     days = int(load("ops")["weekly"]["lookback_days"])
     fresh = freshness(conn, t)
+    bk = backup_freshness(t)
+    if bk is not None:
+        fresh.append(bk)
     card = scorecard(conn, t)
     cnt = conn.execute(
         """select count(*) filter (where p.is_primary) prim, count(*) filter (where not p.is_primary) shadow,
@@ -104,8 +133,11 @@ def weekly_report(conn: Conn, now: datetime) -> str:
              f"Last {days} days: {cnt['prim']} primary and {cnt['shadow']} shadow 16:30 forecasts; {cnt['settled']} of them settled.", "",
              "DATA FRESHNESS (last closed session " + str(last_closed_session(t)) + ")"]  # fmt: skip
     stale = [r for r in fresh if not r["ok"]]
-    lines += [f"  STALE {r['ref']}: latest {_fmt(r['latest'])}, {_fmt(r['lag_sessions'])} behind {r.get('late', '')}"
+    lines += [f"  STALE {r['ref']}: latest {_fmt(r['latest'])}, "
+              + (f"{_fmt(r['age_hours'])} h old" if "age_hours" in r else f"{_fmt(r['lag_sessions'])} behind {r.get('late', '')}")
               for r in stale] or ["  all fresh"]  # fmt: skip
+    if bk is not None and bk["ok"]:
+        lines.append(f"  database backup: {bk['latest']} ({bk['age_hours']} h old)")
     lines += [
         "",
         "DIRECTION vs class_frequency baseline (Brier, lower is better; diff < 0 = better than baseline)",

@@ -69,3 +69,58 @@ def test_weekly_report_text_and_send(conn) -> None:  # type: ignore[no-untyped-d
         and note.sent[0].kind == "weekly_report"
         and note.sent[0].severity == "info"
     )
+
+
+def _dump(d, name: str, at: datetime, finished: bool = True) -> None:  # type: ignore[no-untyped-def]
+    import os
+
+    p = d / name
+    p.write_bytes(b"synthetic dump")  # 虚构: not a real archive
+    if finished:
+        (d / (name + ".sha256")).write_text("x  " + name + "\n")
+    os.utime(p, (at.timestamp(), at.timestamp()))
+
+
+def test_backup_freshness_counts_finished_dumps_known_by_now(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from sr.ops.weekly import backup_freshness
+
+    now = datetime(2026, 12, 8, 13, 0, tzinfo=UTC)
+    monkeypatch.delenv("SR_BACKUP_DIR", raising=False)
+    assert backup_freshness(now) is None  # laptop / CI: no check
+    monkeypatch.setenv("SR_BACKUP_DIR", str(tmp_path))
+    r = backup_freshness(now)
+    assert r is not None and not r["ok"] and r["latest"] is None  # configured but empty: alert
+    _dump(tmp_path, "baam-stock-20261206T071500Z.dump", now - timedelta(hours=54))
+    _dump(
+        tmp_path, "baam-stock-20261208T071500Z.dump", now - timedelta(hours=6), finished=False
+    )  # no checksum yet
+    r = backup_freshness(now)
+    assert (
+        r is not None
+        and not r["ok"]
+        and r["latest"] == "baam-stock-20261206T071500Z.dump"
+        and r["age_hours"] == 54.0
+    )
+    _dump(tmp_path, "baam-stock-20261207T071500Z.dump", now - timedelta(hours=30))
+    r = backup_freshness(now)
+    assert r is not None and r["ok"] and r["latest"] == "baam-stock-20261207T071500Z.dump"
+    # negative: a dump stamped after `now` is never counted
+    _dump(tmp_path, "baam-stock-20261209T071500Z.dump", now + timedelta(hours=18))
+    assert backup_freshness(now)["latest"] == "baam-stock-20261207T071500Z.dump"  # type: ignore[index]
+
+
+def test_stale_backup_opens_and_resolves_an_alert(conn, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    now = datetime(2026, 12, 8, 13, 0, tzinfo=UTC)
+    monkeypatch.setenv("SR_BACKUP_DIR", str(tmp_path))
+    _dump(tmp_path, "baam-stock-20261206T071500Z.dump", now - timedelta(hours=54))
+    note = LogNotifier()
+    r = _ref(check_freshness(conn, now, note), "backup:db")
+    assert not r["ok"] and any(a.ref == "backup:db" and "54.0 h old" in a.message for a in note.sent)
+    _dump(tmp_path, "baam-stock-20261208T071500Z.dump", now - timedelta(hours=6))
+    assert _ref(check_freshness(conn, now, note), "backup:db")["ok"]
+    assert (
+        conn.execute(
+            "select count(*) n from alerts where kind = 'source_down' and ref = 'backup:db' and resolved_at is null"
+        ).fetchone()["n"]
+        == 0
+    )

@@ -1,0 +1,18 @@
+# Nightly production database backup (OQ-107): pg_dump -Fc of the Supabase database (read only) into SR_BACKUP_DIR,
+# checked with pg_restore --list and a SHA-256 file, kept BACKUP_KEEP_DAYS days. pg_dump must be >= the server's major
+# version (17): PG_BIN points at the postgresql-client-17 binaries. A missed or failed night shows up in the 08:00 ET
+# freshness check (source_down ref backup:db) once the newest dump is older than ops.yaml backup.max_age_hours.
+[Unit]
+Description=baam-stock nightly database backup (scripts/backup_db.sh)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=baam
+WorkingDirectory=/home/baam/baam-stock
+EnvironmentFile=/home/baam/baam.env
+Environment=PG_BIN=/usr/lib/postgresql/17/bin
+Environment=BACKUP_KEEP_DAYS=30
+UMask=0077
+ExecStart=/bin/bash -c 'exec scripts/backup_db.sh "$DIRECT_URL" "$SR_BACKUP_DIR"'
