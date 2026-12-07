@@ -1,5 +1,8 @@
 # CHANGELOG
 
+
+## Local research database rebuild script — 2026-12-06
+- `scripts/realdata_rebuild.sh`: rebuilds the local `realdata` research database from free sources (Databento files on disk, Alpaca daily bars and dividends, Cboe VIX, SEC fundamentals, filing calendar on disk) and the pooled 2016 datasets; refuses any host but 127.0.0.1 / localhost and reads only the Alpaca keys and the SEC User-Agent from `.env.local`. The local cluster now lives outside the session scratchpad.
 ## Weekly report, freshness alerts, FINRA short volume, news and large-move tests, 2016 history — 2026-12-05 (OQ-101…105)
 - `sr/ops/weekly.py`: daily-data freshness (bars, VIX, 16:30 forecasts; `source_down` alerts opened / resolved, run by `sr daily`) and `sr weekly-report [--send]` (freshness, direction, intervals, shadow vs primary); systemd `baam-weekly.service` / `.timer` (Mon 08:30 ET). Config `ops.yaml freshness`, `weekly`.
 - `sr/marketdata/providers/finra.py` + `sr finra sync`: FINRA Reg SHO daily short volume (facility files summed; research cache `data/finra/short_volume.parquet`); `short_volume_features` (point in time: a file counts from 18:00 ET). `scripts/finra_short_experiment.py`: no gain → not used.
