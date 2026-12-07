@@ -21,7 +21,7 @@ import type {
 import { caseFixture, reviewFixture } from "./fixture-dockets.ts";
 import { dealFixture } from "./fixture-events.ts";
 import { fvaFixture, replayFvaRows } from "./fixture-fva.ts";
-import { fixtureBenchmark, fixtureDailyBars, fixtureHeadlines } from "./fixture-bars.ts";
+import { fixtureBenchmark, fixtureDailyBars, fixtureHeadlines, fixtureMoveRanges } from "./fixture-bars.ts";
 import { collectionFixture, reasoningFixture } from "./fixture-collection.ts";
 import { afterAnalysis, afterPredictions, createSubmission, terminalAt, viewSubmission } from "./fixture-submissions.ts";
 import type { SubRecord } from "./fixture-submissions.ts";
@@ -322,6 +322,10 @@ export function fixtureSource(now: () => number = Date.now, clock: string = FIXT
     async headlines(securityId: string, limit: number) {
       // never a headline received after the fixture clock
       return fixtureHeadlines().filter((h) => h.security_id === securityId && Date.parse(h.received_at) <= at).slice(0, limit);
+    },
+    async moveRanges(securityId: string, limit: number) {
+      // shadow rows are researcher+ (RLS on the real source); never one published after the fixture clock
+      return fixtureMoveRanges().filter((r) => securityId === "sec_nvda" && Date.parse(r.published_at ?? "") <= at).slice(0, limit);
     },
     async benchmark(benchmarkVersionId: string) {
       return fixtureBenchmark(benchmarkVersionId);

@@ -3,6 +3,7 @@
 import type { BenchmarkVersions, DailyBars } from "contracts";
 
 import type { Headline } from "./types.ts";
+import type { MoveRangeRow } from "../moverange.ts";
 
 const UNIVERSE = ["nvda", "amd", "avgo", "mu", "qcom", "txn", "intc", "adi", "mrvl", "amat", "lrcx", "klac"];
 const REFERENCE = ["soxx"]; // D-08 reference ETF (stock page sector chart), not a basket member
@@ -102,5 +103,33 @@ export function fixtureHeadlines(): Headline[] {
     h(3, "sec_nvda", "Synthetic Co order lifts chip names (synthetic)", "2026-12-01T14:55:00.000Z", "2026-12-01T14:56:10.000Z"),
     h(2, "sec_nvda", "Analyst adjusts price target (synthetic)", "2026-12-01T12:01:00.000Z", "2026-12-01T12:02:00.000Z"),
     h(1, "sec_amd", "AMD product update (synthetic)", "2026-12-01T13:30:00.000Z", "2026-12-01T13:31:00.000Z"),
+  ];
+}
+
+// SYNTHETIC expected-move rows (虚构) for the stock page card (OQ-106): NVDA mv-0.1 shadow ranges from two move models
+// (the newer ULID is shown; ULIDs sort by time), a few settled, and one forecast published after the fixture clock.
+export function fixtureMoveRanges(): MoveRangeRow[] {
+  const r = (id: string, t: string, m: string, pub: string, q: [number, number, number], actual: number | null): MoveRangeRow => ({
+    prediction_id: `pred_synthetic_mv_${id}`,
+    target_row_id: `tgt_${t}_v1`,
+    model_version_id: m,
+    published_at: pub,
+    target_end_at: null,
+    quantiles: { p10: q[0], p50: q[1], p90: q[2] },
+    reference: { p10: q[0] * 1.1, p50: 0, p90: q[2] * 1.1 },
+    actual_pp: actual,
+  });
+  const NEW = "mdl_01M94S8FSYNTHETICMV2016";
+  const OLD = "mdl_01M94CR6SYNTHETICMV2018";
+  return [
+    r("1d_future", "close_1d", NEW, "2026-12-01T21:30:00.000Z", [-9, 0, 9], null),
+    r("1d_1130", "close_1d", NEW, "2026-11-30T21:30:00.000Z", [-2.1, 0.05, 2.3], null),
+    r("1d_1127", "close_1d", NEW, "2026-11-27T18:30:00.000Z", [-1.9, 0.04, 2.0], 0.8),
+    r("1d_1124", "close_1d", NEW, "2026-11-24T21:30:00.000Z", [-2.0, 0.03, 2.2], -2.6),
+    r("1d_1125", "close_1d", NEW, "2026-11-25T21:30:00.000Z", [-2.2, 0.06, 2.4], 1.1),
+    r("1d_old", "close_1d", OLD, "2026-11-30T21:30:00.000Z", [-2.5, 0, 2.5], null),
+    r("5d_1130", "close_5d", NEW, "2026-11-30T21:30:00.000Z", [-4.6, 0.2, 5.1], null),
+    r("5d_1120", "close_5d", NEW, "2026-11-20T21:30:00.000Z", [-4.4, 0.1, 4.9], 3.2),
+    r("20d_1130", "close_20d", NEW, "2026-11-30T21:30:00.000Z", [-9.8, 0.5, 11.2], null),
   ];
 }

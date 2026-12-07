@@ -36,6 +36,7 @@ import { supabaseBackOffice } from "./backoffice-supabase.ts";
 import { dispositions, decodeCursor, mask, PAGE_SIZE, window } from "../collection.ts";
 import type { CollectionQuery } from "../collection.ts";
 import type { SubmissionInput } from "../submissions.ts";
+import { toMoveRow } from "../moverange.ts";
 
 import { snapshotExpired } from "../validity.ts";
 import type { Validity } from "../validity.ts";
@@ -170,6 +171,21 @@ export function supabaseSource(db: SupabaseClient): DataSource {
         await db.from("stock_headlines").select(cols).eq("security_id", securityId)
           .order("source_published_at", { ascending: false, nullsFirst: false }).limit(limit),
       );
+    },
+    async moveRanges(securityId: string, limit: number) {
+      // shadow forecasts whose interval comes from the move model (OQ-100); internal_shadow rows are researcher+ (RLS)
+      const preds = rows<Pick<Predictions, "prediction_id" | "target_row_id" | "published_at" | "target_end_at" | "interval" | "locked">>(
+        await db.from("predictions").select("prediction_id, target_row_id, published_at, target_end_at, interval, locked")
+          .eq("security_id", securityId).eq("is_primary", false).in("target_row_id", HORIZON_ROWS)
+          .eq("interval->>method", "mv-0.1").order("published_at", { ascending: false }).limit(limit),
+      );
+      const ids = preds.map((p) => p.prediction_id);
+      const sts = ids.length
+        ? rows<Pick<PredictionSettlements, "prediction_id" | "relative_return_pp">>(
+            await db.from("prediction_settlements").select("prediction_id, relative_return_pp").in("prediction_id", ids).eq("is_reporting_version", true),
+          )
+        : [];
+      return preds.map((p) => toMoveRow(p, sts.find((x) => x.prediction_id === p.prediction_id)?.relative_return_pp ?? null));
     },
     async benchmark(benchmarkVersionId: string) {
       return one<BenchmarkVersions>(await db.from("benchmark_versions").select("*").eq("benchmark_version_id", benchmarkVersionId));

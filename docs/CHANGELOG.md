@@ -1,6 +1,10 @@
 # CHANGELOG
 
 
+
+## Stock page: expected-move card (mv-0.1 shadow ranges) — 2026-12-07 (OQ-106)
+- `apps/web/components/MoveRangeCard.tsx`, `lib/moverange.ts`, `DataSource.moveRanges`: per daily horizon the newest move model's latest shadow range (p10–p90, p50) vs the peer basket, the sigma-h reference range, and settled outcomes inside / outside; researcher+ only, labelled research shadow, separate from the forecast-vs-actual card. No contract change.
+- Tests: `lib/moverange.test.ts` (newest model per target, coverage on settled rows, nothing published after now) and `e2e/moverange.spec.ts` (synthetic 虚构 NVDA rows; hidden from viewers; empty state).
 ## Local research database rebuild script — 2026-12-06
 - `scripts/realdata_rebuild.sh`: rebuilds the local `realdata` research database from free sources (Databento files on disk, Alpaca daily bars and dividends, Cboe VIX, SEC fundamentals, filing calendar on disk) and the pooled 2016 datasets; refuses any host but 127.0.0.1 / localhost and reads only the Alpaca keys and the SEC User-Agent from `.env.local`. The local cluster now lives outside the session scratchpad.
 ## Weekly report, freshness alerts, FINRA short volume, news and large-move tests, 2016 history — 2026-12-05 (OQ-101…105)

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { ForecastVsActualCard } from "@/components/ForecastVsActualCard";
+import { MoveRangeCard } from "@/components/MoveRangeCard";
 import { QualityBadge } from "@/components/QualityBadge";
 import { RunButton } from "@/components/RunButton";
 import { SectorChart } from "@/components/SectorChart";
@@ -11,8 +12,9 @@ import { ValuationRow } from "@/components/ValuationRow";
 import { DisplayState, ExpiredBadge, rowClass } from "@/components/Validity";
 import { CHANNEL_LABEL } from "@/lib/collection";
 import type { DataSource, SecuritySummary } from "@/lib/data/types";
-import { HORIZON_ROWS } from "@/lib/data/types";
+import { HORIZON_ROWS, ROLE_RANK } from "@/lib/data/types";
 import { CLASS_LABEL, etDateTime, label, pct, pp, STATUS_LABEL, TARGET_LABEL } from "@/lib/format";
+import { moveTargets } from "@/lib/moverange";
 import { pageContext, type SearchParams } from "@/lib/page";
 import { sectorView } from "@/lib/relative";
 import { stepData } from "@/lib/steps";
@@ -62,13 +64,15 @@ export default async function Stock({ params, searchParams }: { params: Promise<
   if (!sr.ok) return <Failed error={sr.error} retry={`/stock/${ticker}`} />;
   const s = sr.data;
   if (!s) notFound();
-  const [pr, er, fr, secs, sec, hr] = await Promise.all([
+  const researcher = ROLE_RANK[viewer.role] >= ROLE_RANK.researcher; // shadow ranges are internal_shadow (researcher+)
+  const [pr, er, fr, secs, sec, hr, mr] = await Promise.all([
     attempt(() => db.predictions({ security_id: s.security_id, limit: 50 })),
     attempt(() => db.events({ security_id: s.security_id })),
     attempt(() => db.forecastVsActual(s.security_id)),
     db.listSecurities().catch(() => [] as SecuritySummary[]),
     attempt(() => sector(db, s)),
     attempt(() => db.headlines(s.security_id, 10)),
+    attempt(() => (researcher ? db.moveRanges(s.security_id, 200) : Promise.resolve([]))),
   ]);
   const sn = s.snapshot;
   const vs = pr.ok ? await db.validity(pr.data.map((p) => p.prediction_id)).catch(() => ({}) as Record<string, never>) : {};
@@ -300,6 +304,9 @@ export default async function Stock({ params, searchParams }: { params: Promise<
 
       <h2>Forecast vs actual</h2>
       {!fr.ok ? <Failed error={fr.error} retry={`/stock/${ticker}`} /> : <ForecastVsActualCard view={fr.data ?? { rows: [], rollups: [] }} now={new Date().toISOString()} />}
+
+      {researcher &&
+        (!mr.ok ? <Failed error={mr.error} retry={`/stock/${s.ticker}`} /> : <MoveRangeCard targets={moveTargets(mr.data, HORIZON_ROWS, Date.now())} />)}
 
       <section className="card" data-testid="headlines-card">
         <div className="mrow">
