@@ -9,6 +9,7 @@ const TABS = [
   ["/admin/shadow", "Shadow tests"],
   ["/admin/approvals", "Approvals & rollback"],
   ["/admin/fva", "Forecast vs actual"],
+  ["/admin/accuracy", "Daily accuracy"],
   ["/admin/access", "Visibility & accounts"],
   ["/admin/audit", "Audit & compliance"],
   ["/admin/signals", "Trade signals"],

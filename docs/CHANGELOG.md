@@ -3,6 +3,13 @@
 
 
 
+## Daily forecast accuracy page — 2026-12-08 (OQ-109)
+- `apps/web/app/admin/accuracy/page.tsx` (Research admin → Daily accuracy): main model share right and Brier vs guessing, running totals per horizon (`components/AccuracyTrend.tsx`), every model version incl. shadows, main model by stock, move-range coverage, settled forecasts and what settles next; read live from the database, researcher+ only.
+- `lib/accuracy.ts` (pure scoring, as-of filter), `lib/accuracy-rows.ts`, `DataSource.accuracyRows` (Supabase: paged past the 1,000-row cap, settlements in id chunks; fixture: `lib/data/fixture-accuracy.ts`, synthetic).
+- Tests: `lib/accuracy.test.ts` (incl. the negative as-of test), `e2e/accuracy.spec.ts` (desktop + mobile; closed to viewers).
+- `scripts/accuracy_export.py`: read-only JSON export of the same rows (used by the interim claude.ai page).
+- `scripts/options_pilot.py`: pricing and download 8 requests at a time, retries on Databento 5xx, `.partial` files, type fixes.
+- OQ-108 resolved: NVDA options 2016–2025 (~$23) show no gain from implied volatility on basket-relative move ranges; no 8-stock purchase.
 ## Nightly production database backup and restore drill — 2026-12-07 (OQ-107)
 - `scripts/backup_db.sh`: `PG_BIN` (pg_dump 17 for the 17.12 production server), `BACKUP_KEEP_DAYS`, the dump is renamed from `.partial` only after `pg_restore --list` passes, portable SHA-256.
 - `infra/systemd/baam-backup.service` / `.timer` (02:15 ET nightly). `sr/ops/weekly.py backup_freshness`: the 08:00 ET freshness check opens `source_down` ref `backup:db` when the newest finished dump in `$SR_BACKUP_DIR` is older than `ops.yaml backup.max_age_hours` (30); the weekly mail lists the latest dump.

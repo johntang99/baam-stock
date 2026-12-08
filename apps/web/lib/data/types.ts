@@ -34,6 +34,7 @@ import type { AdminSource } from "./admin-types.ts";
 import type { BackOfficeSource } from "./backoffice-types.ts";
 import type { SubmissionInput } from "../submissions.ts";
 import type { MoveRangeRow } from "../moverange.ts";
+import type { AccuracyRow } from "../accuracy.ts";
 
 import type { Validity } from "../validity.ts";
 
@@ -211,6 +212,7 @@ export interface DataSource extends AdminSource, BackOfficeSource {
   benchmark(benchmarkVersionId: string): Promise<BenchmarkVersions | null>;
   headlines(securityId: string, limit: number): Promise<Headline[]>; // contract-1.7: newest first (researcher+ via RLS)
   moveRanges(securityId: string, limit: number): Promise<MoveRangeRow[]>; // OQ-106: mv-0.1 shadow ranges + settled actual (researcher+ via RLS)
+  accuracyRows(): Promise<AccuracyRow[]>; // OQ-109: every published daily-horizon forecast + reporting settlement (researcher+ via RLS)
   collection(securityId: string, q: CollectionQuery, runId?: string): Promise<CollectionView | null>; // DP 2.26
   reasoning(snapshotId: string): Promise<ReasoningView | null>; // DP 2.26
   submissions(securityId: string): Promise<UserSubmissions[]>; // DP 2.29: own (viewer) / all (researcher+)

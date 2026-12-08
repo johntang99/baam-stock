@@ -37,6 +37,7 @@ import { dispositions, decodeCursor, mask, PAGE_SIZE, window } from "../collecti
 import type { CollectionQuery } from "../collection.ts";
 import type { SubmissionInput } from "../submissions.ts";
 import { toMoveRow } from "../moverange.ts";
+import { toAccuracyRow } from "../accuracy-rows.ts";
 
 import { snapshotExpired } from "../validity.ts";
 import type { Validity } from "../validity.ts";
@@ -186,6 +187,34 @@ export function supabaseSource(db: SupabaseClient): DataSource {
           )
         : [];
       return preds.map((p) => toMoveRow(p, sts.find((x) => x.prediction_id === p.prediction_id)?.relative_return_pp ?? null));
+    },
+    async accuracyRows() {
+      // every published daily-horizon forecast, main and shadow (internal_shadow rows are researcher+ via RLS), paged
+      // past PostgREST's row cap; then their reporting settlements in id chunks (OQ-109)
+      type P = Pick<Predictions, "prediction_id" | "security_id" | "target_row_id" | "is_primary" | "published_at" | "target_end_at" | "predicted_class" | "probabilities" | "interval" | "locked">;
+      const preds: P[] = [];
+      for (let from = 0; ; from += 1000) {
+        const page = rows<P>(
+          await db.from("predictions")
+            .select("prediction_id, security_id, target_row_id, is_primary, published_at, target_end_at, predicted_class, probabilities, interval, locked")
+            .in("target_row_id", HORIZON_ROWS).not("published_at", "is", null)
+            .order("published_at").order("prediction_id").range(from, from + 999),
+        );
+        preds.push(...page);
+        if (page.length < 1000) break;
+      }
+      type S = Pick<PredictionSettlements, "prediction_id" | "settled_at" | "stock_return_pct" | "benchmark_return_pct" | "relative_return_pp" | "outcome_class" | "hit" | "brier" | "invalid_reason">;
+      const sts = new Map<string, S>();
+      const ids = preds.map((p) => p.prediction_id);
+      for (let i = 0; i < ids.length; i += 200) {
+        const chunk = rows<S>(
+          await db.from("prediction_settlements")
+            .select("prediction_id, settled_at, stock_return_pct, benchmark_return_pct, relative_return_pp, outcome_class, hit, brier, invalid_reason")
+            .in("prediction_id", ids.slice(i, i + 200)).eq("is_reporting_version", true),
+        );
+        for (const s of chunk) sts.set(s.prediction_id, s);
+      }
+      return preds.map((p) => toAccuracyRow(p, sts.get(p.prediction_id) ?? null));
     },
     async benchmark(benchmarkVersionId: string) {
       return one<BenchmarkVersions>(await db.from("benchmark_versions").select("*").eq("benchmark_version_id", benchmarkVersionId));
