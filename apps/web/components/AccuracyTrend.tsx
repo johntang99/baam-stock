@@ -1,5 +1,6 @@
-// Running score of the main model by settlement day, one line per horizon (OQ-109). Server-rendered SVG: a dashed
-// reference line for guessing, direct end labels, and each point's value in a <title> plus the table below it.
+// Running score of the main model by settlement day, one line per horizon (OQ-109). Server-rendered SVG: a grey dashed
+// reference line for guessing, a thin dashed line in each horizon's colour for its class-frequency baseline on the same
+// forecasts, direct end labels, and each point's value in a <title> plus the tables below it.
 import type { TrendPoint } from "@/lib/accuracy";
 
 const COLORS = ["var(--series-1)", "var(--series-2)", "var(--series-3)"];
@@ -20,7 +21,10 @@ export function AccuracyTrend({
   const W = 520;
   const H = 200;
   const m = { t: 10, r: 46, b: 24, l: 40 };
-  const vals = series.flatMap((s) => s.points.map((p) => p[metric])).concat(reference);
+  const baseKey = metric === "hitRate" ? "baseHitRate" : "baseBrier";
+  const vals = series
+    .flatMap((s) => s.points.flatMap((p) => [p[metric], p[baseKey] ?? p[metric]]))
+    .concat(reference);
   const hi = metric === "hitRate" ? 1 : Math.max(1, Math.ceil(Math.max(...vals) * 4) / 4);
   const x = (d: string) => (days.length === 1 ? (m.l + W - m.r) / 2 : m.l + (days.indexOf(d) / (days.length - 1)) * (W - m.l - m.r));
   const y = (v: number) => H - m.b - (v / hi) * (H - m.t - m.b);
@@ -53,8 +57,20 @@ export function AccuracyTrend({
         const pts = s.points;
         const d = pts.map((p, j) => `${j ? "L" : "M"}${x(p.day).toFixed(1)},${y(p[metric]).toFixed(1)}`).join("");
         const last = pts[pts.length - 1];
+        const hasBase = pts.every((p) => p[baseKey] !== null);
+        const bd = hasBase ? pts.map((p, j) => `${j ? "L" : "M"}${x(p.day).toFixed(1)},${y(p[baseKey]!).toFixed(1)}`).join("") : "";
         return (
           <g key={s.horizon}>
+            {hasBase ? (
+              <g data-testid={`trend-${metric}-base-${s.horizon}`}>
+                <path d={bd} fill="none" stroke={COLORS[i % COLORS.length]} strokeWidth={1.5} strokeDasharray="2 3" opacity={0.8} />
+                {pts.map((p) => (
+                  <circle key={p.day} cx={x(p.day)} cy={y(p[baseKey]!)} r={6} fill="transparent">
+                    <title>{`${s.horizon} baseline · ${short(p.day)} · ${p.n} settled · ${fmt(p[baseKey]!)}`}</title>
+                  </circle>
+                ))}
+              </g>
+            ) : null}
             <path d={d} fill="none" stroke={COLORS[i % COLORS.length]} strokeWidth={2} />
             {pts.map((p) => (
               <circle key={p.day} cx={x(p.day)} cy={y(p[metric])} r={4} fill={COLORS[i % COLORS.length]} stroke="var(--card)" strokeWidth={2}>

@@ -4,6 +4,8 @@ import { attempt, Empty, Failed } from "@/components/States";
 import { denied } from "@/lib/admin-page";
 import {
   asOf,
+  baselineByHorizon,
+  type BaselineCompare,
   byModel,
   byStock,
   CHANCE_HIT,
@@ -18,6 +20,7 @@ import {
   trend,
   UNIFORM_BRIER,
   upcoming,
+  vsBaseline,
 } from "@/lib/accuracy";
 import { CLASS_LABEL, etDateTime, label, pct as signedPct, pp } from "@/lib/format";
 import { pageContext, type SearchParams } from "@/lib/page";
@@ -26,6 +29,26 @@ export const dynamic = "force-dynamic";
 
 const share = (v: number | null) => (v === null ? "—" : `${Math.round(v * 100)}%`);
 const dec = (v: number | null) => (v === null ? "—" : v.toFixed(3));
+const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(3)}`;
+
+// The verdict on model − baseline Brier: a 95 % range wholly below 0 is better, wholly above is worse (sr.horizon.scorecard)
+function VerdictBadge({ c, testid }: { c: BaselineCompare | null; testid?: string }) {
+  if (!c) return <span className="muted">no baseline</span>;
+  if (c.verdict === "too few")
+    return (
+      <span className="muted" data-testid={testid}>
+        too few ({c.n} of {c.minN})
+      </span>
+    );
+  const cls = c.verdict === "better" ? "badge ok" : c.verdict === "worse" ? "badge bad" : "badge";
+  const text = c.verdict === "better" ? "Beats baseline" : c.verdict === "worse" ? "Worse than baseline" : "No clear difference";
+  return (
+    <span className={cls} data-testid={testid}>
+      {text}
+    </span>
+  );
+}
+
 const day = (d: string) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }) : "—");
 
 // Research admin · forecast accuracy (OQ-109): every published daily forecast (main model and shadows) against what
@@ -40,6 +63,8 @@ export default async function Accuracy({ searchParams }: { searchParams: SearchP
   const now = Date.now();
   const rows = asOf(r.data, now);
   const main = score(rows.filter((x) => x.is_primary));
+  const mainBase = vsBaseline(rows.filter((x) => x.is_primary));
+  const perHorizon = baselineByHorizon(rows);
   const all = score(rows);
   const ranges = score(rows.filter((x) => !x.is_primary && x.interval_method === "mv-0.1"));
   const series = trend(rows);
@@ -59,8 +84,20 @@ export default async function Accuracy({ searchParams }: { searchParams: SearchP
             ) : (
               <>
                 The main model got <strong>{main.hits}</strong> of <strong>{main.settled}</strong> settled forecasts right (<strong>{share(main.hitRate)}</strong>
-                ), against about {share(CHANCE_HIT)} by guessing, with a Brier score of <strong>{dec(main.brier)}</strong> (a one-third guess scores{" "}
-                {UNIFORM_BRIER.toFixed(3)}; lower is better). {main.settled < 30 ? "Too few results to judge yet: a verdict needs about 30 settled forecasts per horizon." : null}
+                ) with a Brier score of <strong>{dec(main.brier)}</strong> (lower is better).{" "}
+                {mainBase ? (
+                  <>
+                    On the same {mainBase.n} forecasts, the baseline that always forecasts each outcome&apos;s historical share got{" "}
+                    <strong>{share(mainBase.baseHitRate)}</strong> right with a Brier of <strong>{dec(mainBase.baseBrier)}</strong>, so the model is{" "}
+                    <strong>{mainBase.diff < 0 ? `${Math.abs(mainBase.diff).toFixed(3)} better` : mainBase.diff > 0 ? `${mainBase.diff.toFixed(3)} worse` : "level"}</strong>{" "}
+                    on Brier. {perHorizon.some((h) => h.cmp.verdict === "too few") ? `Too few to judge yet: a verdict needs ${mainBase.minN} settled forecasts per horizon.` : null}
+                  </>
+                ) : (
+                  <>
+                    Guessing gets about {share(CHANCE_HIT)} right and a one-third guess scores {UNIFORM_BRIER.toFixed(3)}; no baseline is recorded for these
+                    forecasts.
+                  </>
+                )}
               </>
             )}
           </p>
@@ -73,12 +110,16 @@ export default async function Accuracy({ searchParams }: { searchParams: SearchP
             <div className="card" data-testid="kpi-hit">
               <h3 className="muted small">Main model · calls right</h3>
               <div className="num" style={{ fontSize: "1.8rem" }}>{share(main.hitRate)}</div>
-              <div className="muted small">Guessing ≈ {share(CHANCE_HIT)} · {main.settled} settled</div>
+              <div className="muted small">
+                Baseline {share(mainBase?.baseHitRate ?? null)} · guessing ≈ {share(CHANCE_HIT)} · {main.settled} settled
+              </div>
             </div>
             <div className="card" data-testid="kpi-brier">
               <h3 className="muted small">Main model · Brier score</h3>
               <div className="num" style={{ fontSize: "1.8rem" }}>{dec(main.brier)}</div>
-              <div className="muted small">One-third guess = {UNIFORM_BRIER.toFixed(3)} · lower is better</div>
+              <div className="muted small">
+                Baseline {dec(mainBase?.baseBrier ?? null)} · one-third guess {UNIFORM_BRIER.toFixed(3)} · lower is better
+              </div>
             </div>
             <div className="card" data-testid="kpi-count">
               <h3 className="muted small">Settled · waiting</h3>
@@ -97,18 +138,68 @@ export default async function Accuracy({ searchParams }: { searchParams: SearchP
           <section className="cards g2" style={{ marginTop: "0.8rem" }}>
             <div className="card">
               <h2>Share of calls right, running total</h2>
-              <p className="muted small">Main model, by settlement day. Dashed line: guessing.</p>
+              <p className="muted small">Main model (solid) and its baseline (thin dashed, same colour), by settlement day. Grey dashed: guessing.</p>
               <AccuracyTrend series={series} metric="hitRate" reference={CHANCE_HIT} label="Main model running share of calls right by horizon" />
             </div>
             <div className="card">
               <h2>Brier score, running average</h2>
-              <p className="muted small">Main model, by settlement day. Dashed line: one-third guess. Lower is better.</p>
+              <p className="muted small">
+                Main model (solid) and its baseline (thin dashed, same colour), by settlement day. Grey dashed: one-third guess. Lower is better.
+              </p>
               <AccuracyTrend series={series} metric="brier" reference={UNIFORM_BRIER} label="Main model running Brier score by horizon" />
             </div>
           </section>
 
+          <h2>Main model against the baseline</h2>
+          <p className="muted small">
+            The baseline always forecasts each outcome&apos;s share in the model&apos;s training data, the bar a model has to clear to be worth using. Both are
+            scored on the same settled forecasts. Difference is model minus baseline Brier (below 0 = model better); the 95% range resamples whole forecast
+            days and appears once {mainBase?.minN ?? 30} forecasts have settled.
+          </p>
+          {perHorizon.length === 0 ? (
+            <Empty>No settled forecast with a recorded baseline yet.</Empty>
+          ) : (
+            <div className="table-wrap">
+              <table data-testid="accuracy-baseline" style={{ whiteSpace: "nowrap" }}>
+                <thead>
+                  <tr>
+                    <th>Horizon</th>
+                    <th>Settled</th>
+                    <th>Right · model</th>
+                    <th>Right · baseline</th>
+                    <th>Brier · model</th>
+                    <th>Brier · baseline</th>
+                    <th>Difference</th>
+                    <th>95% range</th>
+                    <th>Verdict</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {perHorizon.map(({ horizon, cmp }) => (
+                    <tr key={horizon} data-testid={`acc-base-${horizon}`}>
+                      <td>{horizon}</td>
+                      <td className="tnum">{cmp.n}</td>
+                      <td className="tnum">{share(cmp.hitRate)}</td>
+                      <td className="tnum">{share(cmp.baseHitRate)}</td>
+                      <td className="tnum">{dec(cmp.brier)}</td>
+                      <td className="tnum">{dec(cmp.baseBrier)}</td>
+                      <td className="tnum">{signed(cmp.diff)}</td>
+                      <td className="tnum">{cmp.ci ? `${signed(cmp.ci[0])} to ${signed(cmp.ci[1])}` : "—"}</td>
+                      <td>
+                        <VerdictBadge c={cmp} testid={`acc-verdict-${horizon}`} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
           <h2>Each model</h2>
-          <p className="muted small">The main model is the one the system publishes; shadow models run beside it on the same days for comparison.</p>
+          <p className="muted small">
+            The main model is the one the system publishes; shadow models run beside it on the same days for comparison. Each is set against the baseline of
+            its own training run.
+          </p>
           <div className="table-wrap">
             <table data-testid="accuracy-models" style={{ whiteSpace: "nowrap" }}>
               <thead>
@@ -118,6 +209,8 @@ export default async function Accuracy({ searchParams }: { searchParams: SearchP
                   <th>Settled</th>
                   <th>Right</th>
                   <th>Brier</th>
+                  <th>Baseline Brier</th>
+                  <th>vs baseline</th>
                   <th>In range</th>
                   <th>Waiting</th>
                 </tr>
@@ -130,6 +223,10 @@ export default async function Accuracy({ searchParams }: { searchParams: SearchP
                     <td className="tnum">{m.settled}</td>
                     <td className="tnum">{share(m.hitRate)}</td>
                     <td className="tnum">{dec(m.brier)}</td>
+                    <td className="tnum">{dec(m.base?.baseBrier ?? null)}</td>
+                    <td>
+                      <VerdictBadge c={m.base} />
+                    </td>
                     <td className="tnum">{m.ranged ? `${share(m.coverage)} of ${m.ranged}` : "—"}</td>
                     <td className="tnum">{m.pending}</td>
                   </tr>
@@ -149,6 +246,7 @@ export default async function Accuracy({ searchParams }: { searchParams: SearchP
                   <th>Right</th>
                   <th>Share right</th>
                   <th>Brier</th>
+                  <th>Baseline Brier</th>
                   <th>Avg vs basket</th>
                   <th>Waiting</th>
                 </tr>
@@ -161,6 +259,7 @@ export default async function Accuracy({ searchParams }: { searchParams: SearchP
                     <td className="tnum">{s.hits}</td>
                     <td className="tnum">{share(s.hitRate)}</td>
                     <td className="tnum">{dec(s.brier)}</td>
+                    <td className="tnum">{dec(s.base?.baseBrier ?? null)}</td>
                     <td className="tnum">{pp(s.meanRel)}</td>
                     <td className="tnum">{s.pending}</td>
                   </tr>
@@ -259,6 +358,11 @@ export default async function Accuracy({ searchParams }: { searchParams: SearchP
             <p className="small">
               <strong>Brier score</strong>: how far the three probabilities were from what happened, from 0 (perfect) to 2. Saying one third each every time scores{" "}
               {UNIFORM_BRIER.toFixed(3)}. It rewards confidence when right and caution when unsure, so it is the better measure of improvement.
+            </p>
+            <p className="small">
+              <strong>Baseline</strong>: a forecast that ignores the day and always gives each outcome its share in the training data. Because outcomes are not
+              equally common, it usually beats a one-third guess. A model is only useful if it beats the baseline, and only proven once the 95% range of the
+              difference is wholly below 0. This is the same test as the research scorecard (sr horizon scorecard).
             </p>
             <p className="small">
               <strong>Windows</strong>: a forecast published after a day&apos;s close runs from the next close to the close 1, 5 or 20 trading days later, so it could

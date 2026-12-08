@@ -1,8 +1,27 @@
 // OQ-109 accuracy page logic. SYNTHETIC rows (虚构), not real forecasts.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { asOf, byModel, byStock, CHANCE_HIT, insideRange, modelName, recent, score, trend, UNIFORM_BRIER, upcoming, type AccuracyRow } from "./accuracy.ts";
+import {
+  asOf,
+  brierOf,
+  byModel,
+  byStock,
+  CHANCE_HIT,
+  dayBlockCI,
+  insideRange,
+  MIN_SETTLED_FOR_VERDICT,
+  modelName,
+  recent,
+  score,
+  topClass,
+  trend,
+  UNIFORM_BRIER,
+  upcoming,
+  vsBaseline,
+  type AccuracyRow,
+} from "./accuracy.ts";
 
 const base: AccuracyRow = {
   prediction_id: "pred_a",
@@ -25,6 +44,7 @@ const base: AccuracyRow = {
   hit: false,
   brier: 0.6,
   invalid_reason: null,
+  baseline_probs: { outperform: 0.35, flat: 0.3, underperform: 0.35 },
 };
 const row = (o: Partial<AccuracyRow>): AccuracyRow => ({ ...base, ...o });
 
@@ -85,4 +105,51 @@ test("models, stocks, trend, recent and upcoming", () => {
   assert.ok(Math.abs(t[0].points[1].brier - 0.6) < 1e-12);
   assert.deepEqual(recent(rows, 2).map((r) => r.prediction_id), ["m2", "m1"]);
   assert.deepEqual(upcoming(rows), [{ day: "2026-12-09", horizon: "5d", main: 1, shadow: 0 }]);
+});
+
+test("baseline: Brier and pick of the class-frequency forecast, paired with the model on the same rows", () => {
+  const p = { outperform: 0.35, flat: 0.3, underperform: 0.35 };
+  assert.ok(Math.abs(brierOf(p, "underperform") - (0.35 ** 2 + 0.3 ** 2 + 0.65 ** 2)) < 1e-12);
+  assert.ok(Math.abs(brierOf({ outperform: 1 / 3, flat: 1 / 3, underperform: 1 / 3 }, "flat") - UNIFORM_BRIER) < 1e-12);
+  assert.equal(topClass(p), "outperform"); // tie goes to the earlier class, as sr.eval.metrics.predicted_class
+  const rows = [
+    row({ prediction_id: "a", brier: 0.6 }), // actual underperform: baseline 0.635, misses (picks outperform)
+    row({ prediction_id: "b", actual: "outperform", hit: true, brier: 0.3 }), // baseline 0.635, right
+    row({ prediction_id: "c", baseline_probs: null, brier: 0.1 }), // no baseline: left out of the pairing
+    row({ prediction_id: "d", settled_at: null, actual: null, hit: null, brier: null }),
+  ];
+  const c = vsBaseline(rows)!;
+  assert.equal(c.n, 2);
+  assert.equal(c.hitRate, 0.5);
+  assert.equal(c.baseHitRate, 0.5);
+  assert.ok(Math.abs(c.brier - 0.45) < 1e-12);
+  assert.ok(Math.abs(c.baseBrier - 0.635) < 1e-12);
+  assert.ok(Math.abs(c.diff - (0.45 - 0.635)) < 1e-12);
+  assert.equal(c.ci, null);
+  assert.equal(c.verdict, "too few");
+  assert.equal(vsBaseline([row({ baseline_probs: null })]), null);
+  const t = trend(rows.filter((r) => r.prediction_id !== "c"));
+  assert.ok(Math.abs((t[0].points[0].baseBrier ?? 0) - 0.635) < 1e-12);
+  assert.equal(trend(rows)[0].points[0].baseBrier, null); // one row without a baseline: no baseline line
+});
+
+test("baseline verdict: a 95% range wholly below 0 is better, one straddling 0 is no difference", () => {
+  const days = Array.from({ length: 40 }, (_, i) => `2026-11-${String((i % 20) + 1).padStart(2, "0")}`);
+  const better = Array.from({ length: 40 }, (_, i) =>
+    row({ prediction_id: `g${i}`, published_at: `${days[i]}T21:30:00Z`, actual: "outperform", hit: true, brier: 0.3 + (i % 3) * 0.01 }),
+  );
+  const g = vsBaseline(better)!;
+  assert.equal(g.n, 40);
+  assert.ok(g.ci && g.ci[1] < 0);
+  assert.equal(g.verdict, "better");
+  const mixed = better.map((r, i) => ({ ...r, brier: i % 2 ? 0.3 : 1.0 })); // mean 0.65 vs baseline 0.635
+  assert.equal(vsBaseline(mixed)!.verdict, "no difference");
+  const [lo, hi] = dayBlockCI([1, 2, 3, 4], ["a", "b", "c", "d"]);
+  assert.ok(lo >= 1 && hi <= 4 && lo < hi);
+  assert.deepEqual(dayBlockCI([1, 2, 3, 4], ["a", "b", "c", "d"]), [lo, hi]); // fixed seed: same range every render
+});
+
+test("verdict threshold mirrors config/eval_fva.yaml min_settled_for_metrics", () => {
+  const yml = readFileSync(new URL("../../../config/eval_fva.yaml", import.meta.url), "utf8");
+  assert.equal(Number(/^min_settled_for_metrics:\s*(\d+)/m.exec(yml)?.[1]), MIN_SETTLED_FOR_VERDICT);
 });

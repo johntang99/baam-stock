@@ -9,7 +9,8 @@ type S = Pick<PredictionSettlements, "prediction_id" | "settled_at" | "stock_ret
 
 const num = (v: unknown): number | null => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
-export function toAccuracyRow(p: P, s: S | null): AccuracyRow {
+/** `baseline`: class_frequency of the forecast run's baseline model (prediction_runs → model_versions), or null. */
+export function toAccuracyRow(p: P, s: S | null, baseline: Record<string, unknown> | null = null): AccuracyRow {
   const iv = (p.interval ?? null) as { method?: string; quantiles?: Record<string, number> } | null;
   const b = iv?.quantiles ? bounds(Object.fromEntries(Object.entries(iv.quantiles).map(([k, v]) => [k, Number(v)]))) : null;
   const probs = (p.probabilities ?? null) as Record<string, number> | null;
@@ -34,5 +35,6 @@ export function toAccuracyRow(p: P, s: S | null): AccuracyRow {
     hit: s?.hit ?? null,
     brier: num(s?.brier),
     invalid_reason: s?.invalid_reason ?? null,
+    baseline_probs: baseline ? Object.fromEntries(Object.entries(baseline).map(([k, v]) => [k, Number(v)])) : null,
   };
 }

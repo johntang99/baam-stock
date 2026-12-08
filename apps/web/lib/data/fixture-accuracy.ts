@@ -7,6 +7,8 @@ const STOCKS = ["sec_nvda", "sec_amd", "sec_avgo", "sec_mu"];
 const CLASSES = ["outperform", "flat", "underperform"] as const;
 const MAIN = { "1d": "mdl_01M8SYNTHETICACCMAIN1D", "5d": "mdl_01M8SYNTHETICACCMAIN5D" } as const;
 const MOVE_1D = "mdl_01M9SYNTHETICACCMOVE1D";
+// made-up training shares of each outcome (the class_frequency baseline); the 5-day run has none, as an old run might
+const BASELINE = { outperform: 0.36, flat: 0.28, underperform: 0.36 };
 
 // [published (ET date of the 16:30 run), window end (ET date), settlement known]
 const DAYS: [string, string][] = [
@@ -51,6 +53,7 @@ function make(o: { id: string; sec: string; h: "1d" | "5d"; model: string; prima
     hit: settled ? pick === actual : null,
     brier: settled ? Math.round(brier * 1e6) / 1e6 : null,
     invalid_reason: null,
+    baseline_probs: o.h === "1d" ? BASELINE : null,
   };
 }
 

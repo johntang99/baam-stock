@@ -3,6 +3,11 @@
 
 
 
+## Accuracy page: class-frequency baseline — 2026-12-08 (OQ-110)
+- `/admin/accuracy` now sets the main model and every shadow against its run's class-frequency baseline on the same settled forecasts: takeaway sentence, KPI cards, a "Main model against the baseline" table per horizon (share right, Brier, difference, 95% day-block range, verdict once 30 settled), baseline columns in the model and stock tables, and a thin dashed baseline line per horizon on both trend charts.
+- `lib/accuracy.ts`: `brierOf`, `topClass`, `vsBaseline`, `baselineByHorizon`, `dayBlockCI` (seeded); `AccuracyRow.baseline_probs`; `DataSource.accuracyRows` reads `prediction_runs.baseline_model_version_id` → `model_versions.hyperparams.class_frequency` (no schema change).
+- Tests: baseline pairing, verdict rule, fixed-seed range, and a mirror check of `config/eval_fva.yaml min_settled_for_metrics`; e2e checks the baseline table, "too few" verdict and the baseline chart line (synthetic fixture).
+
 ## Daily forecast accuracy page — 2026-12-08 (OQ-109)
 - `apps/web/app/admin/accuracy/page.tsx` (Research admin → Daily accuracy): main model share right and Brier vs guessing, running totals per horizon (`components/AccuracyTrend.tsx`), every model version incl. shadows, main model by stock, move-range coverage, settled forecasts and what settles next; read live from the database, researcher+ only.
 - `lib/accuracy.ts` (pure scoring, as-of filter), `lib/accuracy-rows.ts`, `DataSource.accuracyRows` (Supabase: paged past the 1,000-row cap, settlements in id chunks; fixture: `lib/data/fixture-accuracy.ts`, synthetic).

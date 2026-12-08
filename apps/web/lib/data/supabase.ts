@@ -191,12 +191,12 @@ export function supabaseSource(db: SupabaseClient): DataSource {
     async accuracyRows() {
       // every published daily-horizon forecast, main and shadow (internal_shadow rows are researcher+ via RLS), paged
       // past PostgREST's row cap; then their reporting settlements in id chunks (OQ-109)
-      type P = Pick<Predictions, "prediction_id" | "security_id" | "target_row_id" | "is_primary" | "published_at" | "target_end_at" | "predicted_class" | "probabilities" | "interval" | "locked">;
+      type P = Pick<Predictions, "prediction_id" | "security_id" | "target_row_id" | "is_primary" | "published_at" | "target_end_at" | "predicted_class" | "probabilities" | "interval" | "locked" | "run_id">;
       const preds: P[] = [];
       for (let from = 0; ; from += 1000) {
         const page = rows<P>(
           await db.from("predictions")
-            .select("prediction_id, security_id, target_row_id, is_primary, published_at, target_end_at, predicted_class, probabilities, interval, locked")
+            .select("prediction_id, security_id, target_row_id, is_primary, published_at, target_end_at, predicted_class, probabilities, interval, locked, run_id")
             .in("target_row_id", HORIZON_ROWS).not("published_at", "is", null)
             .order("published_at").order("prediction_id").range(from, from + 999),
         );
@@ -214,7 +214,27 @@ export function supabaseSource(db: SupabaseClient): DataSource {
         );
         for (const s of chunk) sts.set(s.prediction_id, s);
       }
-      return preds.map((p) => toAccuracyRow(p, sts.get(p.prediction_id) ?? null));
+      // each forecast's baseline: its run's class_frequency model (sr.horizon.forecast; researcher+ reads model_versions, 0007)
+      const runBase = new Map<string, string>();
+      const runIds = [...new Set(preds.map((p) => p.run_id))];
+      for (let i = 0; i < runIds.length; i += 200) {
+        const chunk = rows<{ run_id: string; baseline_model_version_id: string | null }>(
+          await db.from("prediction_runs").select("run_id, baseline_model_version_id").in("run_id", runIds.slice(i, i + 200)),
+        );
+        for (const r of chunk) if (r.baseline_model_version_id) runBase.set(r.run_id, r.baseline_model_version_id);
+      }
+      const freq = new Map<string, Record<string, unknown>>();
+      const baseIds = [...new Set(runBase.values())];
+      for (let i = 0; i < baseIds.length; i += 200) {
+        const chunk = rows<{ model_version_id: string; model_family: string; hyperparams: Record<string, unknown> | null }>(
+          await db.from("model_versions").select("model_version_id, model_family, hyperparams").in("model_version_id", baseIds.slice(i, i + 200)),
+        );
+        for (const m of chunk) {
+          const cf = m.model_family === "class_frequency" ? m.hyperparams?.class_frequency : null;
+          if (cf && typeof cf === "object") freq.set(m.model_version_id, cf as Record<string, unknown>);
+        }
+      }
+      return preds.map((p) => toAccuracyRow(p, sts.get(p.prediction_id) ?? null, freq.get(runBase.get(p.run_id) ?? "") ?? null));
     },
     async benchmark(benchmarkVersionId: string) {
       return one<BenchmarkVersions>(await db.from("benchmark_versions").select("*").eq("benchmark_version_id", benchmarkVersionId));
