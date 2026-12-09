@@ -3,6 +3,9 @@
 
 
 
+## Overnight-move study — 2026-12-08 (OQ-111)
+- `scripts/overnight_pilot.py` (research, read-only): close → next open move vs basket (the overnight session's proxy with history) as inputs to the close_1d forecast, split-day (usable at 16:30) and next-open (pre-open update, upper bound) variants against hz-0.2. No difference on 2024–2026 out-of-sample data; nothing added to the models.
+
 ## Accuracy page: class-frequency baseline — 2026-12-08 (OQ-110)
 - `/admin/accuracy` now sets the main model and every shadow against its run's class-frequency baseline on the same settled forecasts: takeaway sentence, KPI cards, a "Main model against the baseline" table per horizon (share right, Brier, difference, 95% day-block range, verdict once 30 settled), baseline columns in the model and stock tables, and a thin dashed baseline line per horizon on both trend charts.
 - `lib/accuracy.ts`: `brierOf`, `topClass`, `vsBaseline`, `baselineByHorizon`, `dayBlockCI` (seeded); `AccuracyRow.baseline_probs`; `DataSource.accuracyRows` reads `prediction_runs.baseline_model_version_id` → `model_versions.hyperparams.class_frequency` (no schema change).
