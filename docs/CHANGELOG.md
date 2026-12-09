@@ -3,6 +3,9 @@
 
 
 
+## News-as-input study — 2026-12-09 (OQ-112)
+- `scripts/news_direction_pilot.py` (research, read-only, no LLM): news volume and news-vs-quiet day moves as inputs to the close_1d / close_5d forecasts on the 7 months of free Alpaca news. No difference; nothing added to the models. Headline-content scoring (paid) not run.
+
 ## Overnight-move study — 2026-12-08 (OQ-111)
 - `scripts/overnight_pilot.py` (research, read-only): close → next open move vs basket (the overnight session's proxy with history) as inputs to the close_1d forecast, split-day (usable at 16:30) and next-open (pre-open update, upper bound) variants against hz-0.2. No difference on 2024–2026 out-of-sample data; nothing added to the models.
 
