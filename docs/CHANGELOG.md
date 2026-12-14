@@ -3,6 +3,12 @@
 
 
 
+## Accuracy export: model names from the database — 2026-12-14
+- `scripts/accuracy_export.py` names each model from its own record (calibration, move model, history start, end of its id), e.g. "Platt · 2016+ data · …B3K761", instead of a hard-coded prefix table that said "Main" / "Shadow" (roles change; the role stays its own column). New versions get a name without editing the script.
+
+## Main daily models switched to Platt calibration — 2026-12-09 (OQ-113)
+- Production: close_1d and close_20d main models are now Platt-calibrated hz-0.2 models (2016 history); the isotonic models that clamped MU "flat" and NVDA 20-day "outperform" at 1 % continue as shadows. close_5d unchanged. No code change.
+
 ## News-as-input study — 2026-12-09 (OQ-112)
 - `scripts/news_direction_pilot.py` (research, read-only, no LLM): news volume and news-vs-quiet day moves as inputs to the close_1d / close_5d forecasts on the 7 months of free Alpaca news. No difference; nothing added to the models. Headline-content scoring (paid) not run.
 

@@ -17,14 +17,16 @@ from typing import Any
 
 import psycopg
 
-# Labels for the model versions in use (infra/deploy.md: OQ-98, OQ-100, OQ-105). Unknown versions show their id.
-MODEL_LABELS = {
-    "mdl_01M8TD": "Main model (hz-0.2, isotonic)",
-    "mdl_01M93G": "Shadow: pooled 8-stock Platt",
-    "mdl_01M94C": "Shadow: move model (2018+ data)",
-    "mdl_01M94D": "Shadow: move model (2018+ data)",
-    "mdl_01M94S": "Shadow: move model (2016+ data)",
-}
+# Model names are built from each model's own record (calibration, move model, history start, end of its id), so a
+# new version gets a name without editing this file. The role (main / shadow) is a separate column: it can change.
+MODELS_SQL = """
+select m.model_version_id, m.calibration_version, m.hyperparams->>'move_model' as move_model,
+       d.time_range->>'start' as data_start
+from model_versions m
+left join training_runs t on t.training_run_id = m.training_run_id
+left join training_dataset_versions d on d.dataset_version_id = t.dataset_version_id
+where m.model_version_id = any(%s)
+"""
 
 SQL = """
 select p.prediction_id, upper(substr(p.security_id, 5)) as ticker,
@@ -48,14 +50,28 @@ order by p.published_at, p.security_id, p.target_row_id, p.is_primary desc, p.pr
 """
 
 
-def label(model_id: str | None) -> str:
-    for prefix, name in MODEL_LABELS.items():
-        if model_id and model_id.startswith(prefix):
-            return name
-    return model_id or "unknown"
+def label(model_id: str | None, info: dict[str, Any] | None) -> str:
+    """e.g. "Platt · 2016+ data · …B3K761", "Platt + move range · 2018+ data · …EEY8T0"; unknown models show their id."""
+    if not model_id:
+        return "unknown"
+    if not info:
+        return model_id
+    cal = str(info.get("calibration_version") or "")
+    name = (
+        "Isotonic"
+        if cal.startswith("cal_isotonic")
+        else "Platt"
+        if cal.startswith("cal_platt")
+        else "Uncalibrated"
+    )
+    if info.get("move_model"):
+        name += " + move range"
+    start = info.get("data_start")
+    parts = [name] + ([f"{str(start)[:4]}+ data"] if start else []) + [f"…{model_id[-6:]}"]
+    return " · ".join(parts)
 
 
-def row(r: dict[str, Any]) -> dict[str, Any]:
+def row(r: dict[str, Any], models: dict[str, dict[str, Any]]) -> dict[str, Any]:
     settled = r["actual"] is not None and r["invalid_reason"] is None
     inside = None
     if settled and r["range_p10"] is not None and r["rel_pp"] is not None:
@@ -68,7 +84,7 @@ def row(r: dict[str, Any]) -> dict[str, Any]:
         "ticker": r["ticker"],
         "horizon": r["horizon"],
         "role": "main" if r["is_primary"] else "shadow",
-        "model": label(r["model_version_id"]),
+        "model": label(r["model_version_id"], models.get(r["model_version_id"] or "")),
         "model_version_id": r["model_version_id"],
         "state": "settled" if settled else ("invalid" if r["invalid_reason"] else r["status"]),
         "predicted": r["predicted_class"],
@@ -98,7 +114,10 @@ def main() -> int:
     with psycopg.connect(
         url, options="-c default_transaction_read_only=on", row_factory=psycopg.rows.dict_row
     ) as c:
-        rows = [row(r) for r in c.execute(SQL).fetchall()]
+        raw = c.execute(SQL).fetchall()
+        ids = sorted({r["model_version_id"] for r in raw if r["model_version_id"]})
+        models = {m["model_version_id"]: m for m in c.execute(MODELS_SQL, (ids,)).fetchall()}
+        rows = [row(r, models) for r in raw]
     meta = [
         {"label": "Exported", "value": datetime.now(UTC).isoformat(timespec="seconds")},
         {

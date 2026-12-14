@@ -74,6 +74,10 @@ def request(conn, sub, role, mode="live", as_of=None, reuse="reuse_if_unchanged"
         r = conn.execute(
             "select * from request_pipeline_run(%s, %s, %s, %s, %s)", ([NVDA], targets, mode, as_of, reuse)
         ).fetchone()
+    # request_pipeline_run stamps run_after with the database's real now(), while the workers here run on the synthetic
+    # clock (SLOT); once the real date passed the synthetic day the job would never be due. SYNTHETIC set-up: due at SLOT.
+    conn.execute("update jobs set run_after = least(run_after, %s) where pipeline_run_id = %s",
+                 (SLOT, r["pipeline_run_id"]))  # fmt: skip
     return r["pipeline_run_id"], r["created"]
 
 

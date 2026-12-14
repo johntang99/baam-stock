@@ -124,6 +124,17 @@ def _deploy(conn, target: str, model: str, audience: str, slices: list[str] | No
     return dep
 
 
+def _backdate(conn, dep: str, at: datetime, seconds: int) -> None:  # type: ignore[no-untyped-def]
+    """SYNTHETIC set-up: set_audience takes effect at the database's real now(); once the real date passed the synthetic
+    forecast day that is after the forecasts, so a re-opened level would not apply to them. Put the deployment
+    `seconds` before them, keeping the order of the steps (deployments are immutable: the guard is bypassed for this
+    one test-database statement only)."""
+    with conn.transaction():
+        conn.execute("set local session_replication_role = replica")
+        conn.execute("update model_deployments set effective_at = %s - make_interval(secs => %s) where deployment_id = %s",
+                     (at, seconds, dep))  # fmt: skip
+
+
 def _seen(conn, user: str, role: str, audience: str | None, ids: list[str]) -> set[str]:  # type: ignore[no-untyped-def]
     with as_user(conn, user, role, audience):
         return {r["prediction_id"] for r in conn.execute(
@@ -170,6 +181,7 @@ def test_ac31_v1_reads_evidence_and_move_but_no_direction_off_passing_slices(
     dep2 = deploy.set_audience(
         conn, dep_d, "selected_v2", "u_rev", "NVDA open passed", ["sec_amd|open|no_news", d["audience_slice"]]
     )
+    _backdate(conn, dep2, d["published_at"], 60)
     assert _seen(conn, "v2", "viewer", "selected_v2", ids) == set(ids)
     assert _seen(conn, "v1", "viewer", "selected_v1", ids) == {m["prediction_id"]}  # v1 never sees direction
     old = conn.execute("select state from model_deployments where deployment_id = %s", (dep_d,)).fetchone()
@@ -178,6 +190,7 @@ def test_ac31_v1_reads_evidence_and_move_but_no_direction_off_passing_slices(
     assert log["action"] == "deployment_audience_changed" and log["actor"] == "u_rev"
     # narrowing never needs an assessment; closing everything goes back to internal
     dep3 = deploy.set_audience(conn, dep2, "internal", "u_rev", "close")
+    _backdate(conn, dep3, d["published_at"], 30)
     assert _seen(conn, "v2", "viewer", "selected_v2", ids) == {m["prediction_id"]}
     with pytest.raises(psycopg.errors.Error, match="not allowed"):
         deploy.set_audience(conn, dep3, "selected_v2", "u_res", "x", [d["audience_slice"]], role="researcher")

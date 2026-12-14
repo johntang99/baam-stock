@@ -163,6 +163,20 @@ twin, compared by `sr horizon scorecard` (`shadow_vs_primary`).
 - `baam-worker` restarted (it had run since 2026-12-04 14:10 UTC, before the OQ-98/100 code); `baam-weekly.timer`
   installed and enabled (Mon 08:30 ET); one test mail sent. `sr daily` now also runs the freshness check.
 
+## Main 1-day and 20-day models switched to Platt (OQ-113) — done 2026-12-09 (user's go: "go with A")
+- Server at 2bea188 (unchanged). `sr horizon train --features hz-0.2` (Platt, `horizon.yaml model.calibration`) on the
+  2016-based pooled datasets: close_1d `mdl_01M9CP5MZY65P1XW0DK4B3K761` (ds_01M94R9N7J6YP9YMZ8WCGNJB6R), close_20d
+  `mdl_01M9CP5SGDN6E1BXGWX8Z070ZQ` (ds_01M94S4F57CMPQTXP5TNEQZAZA). Retraining on the 2018 datasets returned the existing
+  OQ-98 shadow (training is idempotent), hence the 2016 datasets.
+- No deployment row: like the isotonic models before them they are main as the newest non-shadow model
+  (`sr.horizon.forecast.primary_model`); the gate path (`model_submit_for_approval`) needs a gate pass, which no daily
+  model has.
+- The isotonic models went to shadow (`sr model shadow`, actor `baam_researcher`): close_1d
+  `mdl_01M8TDJ1JQ1ZES2NQXERYEDAJ7`, close_20d `mdl_01M8TDXXWD479CWJZNWBE4QZJG`; they keep being scored. close_5d unchanged
+  (isotonic main; its Platt model was worse on the holdout, OQ-98).
+- Smoke publish for all 8 stocks on 2026-12-08 inside a transaction, rolled back: MU flat 0.26 (1d) / 0.13 (20d), NVDA
+  20d outperform 0.39, no class at the 1 % floor, every stock its own probabilities. First live forecasts: 16:30 ET 2026-12-09.
+
 ## Nightly database backup (OQ-107) — server rollout pending
 1. root: PostgreSQL's apt repository and `postgresql-client-17` (`apt install postgresql-common && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y && apt install postgresql-client-17`); the binaries land in `/usr/lib/postgresql/17/bin` (the default `pg_dump` 16 refuses the 17.12 server).
 2. baam: `mkdir -p ~/backup/db && chmod 700 ~/backup/db`, add `SR_BACKUP_DIR=/home/baam/backup/db` to `~/baam.env`, `git pull`, run `systemctl start baam-backup.service` once and check the dump.
