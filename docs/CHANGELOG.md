@@ -3,6 +3,12 @@
 
 
 
+## Research documents on the site — 2026-12-15
+- `/admin/research` (researcher+): lists `docs/research` documents and renders them from their Markdown, bundled at build
+  time (`next.config.mjs` asset/source; `lib/markdown.ts`, no HTML from the document is injected). First documents: the
+  2027 AI outlook (with an independent review, section 15) and the PDCA plan. Unit tests check every table in them parses;
+  e2e `research.spec.ts`. Note: the repository is public, so these documents are public on GitHub (user's choice).
+
 ## Forecast improvement loop (PDCA) and Cycle 1 — 2026-12-15 (OQ-114)
 - `docs/research/PDCA.md`: weekly pre-registered experiments, daily checks, monthly decisions; backlog and graveyard.
 - Cycle 1 research scripts (read-only on the database): `scripts/flat_from_range_pilot.py` (passes 1d / 20d),

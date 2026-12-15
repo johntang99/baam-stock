@@ -35,7 +35,7 @@ noise and resets the observation clock. So: **check daily, experiment weekly, de
 
 | # | Idea | Cost | Status |
 |---|---|---|---|
-| 1 | Flat probability from the move-range model (mv-0.1): calm day → more "flat", volatile day → less | free | Cycle 1 — **passed** 1d / 20d (holdout); next: shadow, needs the user's go |
+| 1 | Flat probability from the move-range model (mv-0.1): calm day → more "flat", volatile day → less | free | Cycle 1 — **passed** 1d / 20d (holdout); live shadow since 2026-12-15 (fr-0.1) |
 | 2 | News tone (Claude rates each headline for the ticker) instead of news volume | $3.65 LLM (approved $5, 2026-12-15) | Cycle 1 — failed (graveyard) |
 | H | Hugo's idea: last minutes before the close → next open up / down | free (minute quotes 2018-05 → 2026-11) | Cycle 1 — failed (graveyard) |
 | 3 | Event-only forecasts: earnings, CPI, FOMC days modelled separately | free | backlog |
@@ -72,3 +72,5 @@ noise and resets the observation clock. So: **check daily, experiment weekly, de
 - **2026-12-15 Cycle 1 — Act (proposed).** Idea 1 passed: build A_emp (flat from the move range) as a SHADOW for
   close_1d and close_20d (code + model artifact storing the calibration |z| distribution; server needs the user's go).
   Ideas 2 and H: graveyard. Next Plan (Cycle 2): idea 3, event-only forecasts.
+- **2026-12-15 Cycle 1 — Act.** User: "yes, run idea 1". fr-0.1 shadows live for close_1d / close_20d from the 16:30 run
+  of 2026-12-15 (`infra/deploy.md`). Promotion review after ≥ 30 settled sessions next to the main model.

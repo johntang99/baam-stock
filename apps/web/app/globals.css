@@ -235,3 +235,11 @@ ol.timeline > li.occurred::before { background: var(--accent); border-color: var
 /* the session chart keeps a readable size on phones and scrolls sideways like the tables */
 .fva-scroll { overflow-x: auto; }
 .fva-scroll .fva-plot { min-width: 640px; }
+
+/* Research documents (/admin/research): readable width, tables scroll on phones */
+.markdown { max-width: 60rem; line-height: 1.65; }
+.markdown h2 { margin-top: 2rem; }
+.markdown h3, .markdown h4 { margin-top: 1.5rem; }
+.markdown table { margin: 0.75rem 0; }
+.markdown pre { overflow-x: auto; padding: 0.75rem; border-radius: 6px; background: var(--card-2); font-size: 0.85rem; }
+.markdown li { margin: 0.25rem 0; }

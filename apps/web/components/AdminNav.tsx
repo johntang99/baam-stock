@@ -13,6 +13,7 @@ const TABS = [
   ["/admin/access", "Visibility & accounts"],
   ["/admin/audit", "Audit & compliance"],
   ["/admin/signals", "Trade signals"],
+  ["/admin/research", "Research"],
 ] as const;
 
 // Research admin tabs (MP §2.2: training runs → dataset diff → parameter diff → evaluations → shadow tests → approval →

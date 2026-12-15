@@ -187,7 +187,12 @@ twin, compared by `sr horizon scorecard` (`shadow_vs_primary`).
   isotonic one was too (+0.0072). The live close_5d observation clock restarts; the 16:30 run of 2026-12-14 was still isotonic,
   first Platt 5-day main forecasts: 16:30 ET 2026-12-15.
 
-## Shadow: flat from move range (OQ-114) — pending
+## Shadow: flat from move range (OQ-114) — done 2026-12-15 (user: "yes, run idea 1")
+- Server at 821895a. close_1d `mdl_01M9W93SJB92RYS4JBCB1YRT6B`, close_20d `mdl_01M9W9A7ZX4WCH9XK18Z20JYCY`, both moved to
+  shadow. Worker restarted through its `Restart=always` policy (TERM to its own process while no job ran). Smoke publish of
+  2026-12-14 inside a transaction, rolled back: 16 fr-0.1 rows, main models unchanged (MU 1d flat 0.195, SPCX 0.291).
+  First live fr-0.1 forecasts: 16:30 ET 2026-12-15.
+
 Needs the user's go and the fr-0.1 code on the server (`git pull`; no migration). As `baam`:
 ```bash
 cd ~/baam-stock && git pull && set -a && . ~/baam.env && set +a
