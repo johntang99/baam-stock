@@ -474,3 +474,81 @@ def test_move_model_shadow_interval_next_to_the_sigma_h_reference(
     x = pd.DataFrame([{"f_rel_vol_20d": 1.0, "f_own_vol_20d": 2.0, "f_vix_level": float("nan"),
                        "f_earn_exp_in_window": 0.0, "f_earn_tonight": 0.0, "f_earn_sessions_since": 30.0}])  # fmt: skip
     assert move.quantiles(mm, x, np.asarray([1.5])) == [None]
+
+
+# ---------------------------------------------------------------- fr-0.1 flat from the move model, shadow only (OQ-114)
+def test_flat_probability_and_with_flat_no_db() -> None:
+    from sr.horizon import move
+
+    fm = {"version": "fr-0.1", "abs_z_quantiles": list(np.linspace(0.0, 3.0, 201))}  # |z| uniform on [0, 3]
+    band = np.asarray([1.0, 1.0, 1.0, 1.0])
+    pf = move.flat_probability(fm, band, np.asarray([0.5, 1.0, 2.0, np.nan]))
+    assert pf[:3].tolist() == pytest.approx([2 / 3, 1 / 3, 1 / 6], abs=1e-9)  # narrower range -> more flat
+    assert np.isnan(pf[3])  # a missing scale is never imputed
+    assert move.flat_probability(fm, np.asarray([10.0]), np.asarray([1.0]))[0] == 1.0
+    p = np.asarray([[0.5, 0.2, 0.3], [0.1, 0.3, 0.6]])
+    q = move.with_flat(p, np.asarray([0.4, 0.1]), 0.0)
+    assert q.sum(axis=1) == pytest.approx([1.0, 1.0])
+    assert q[:, 1].tolist() == pytest.approx([0.4, 0.1])
+    assert (q[:, 0] / q[:, 2]).tolist() == pytest.approx(
+        (p[:, 0] / p[:, 2]).tolist()
+    )  # out / under ratio kept
+    assert move.with_flat(p, np.asarray([0.0, 1.0]), 0.01).min() >= 0.0099  # the calibrator's floor
+
+
+def test_flat_from_range_shadow_only(conn, loaded, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from sr.evidence import filings
+    from sr.evidence.filings import event_times_from_calendar
+    from sr.horizon import move
+    from sr.horizon.forecast import primary_model
+
+    cal_path = tmp_path / "filing_calendar.parquet"
+    times = event_times_from_calendar(_quarterly_calendar(cal_path))
+    monkeypatch.setattr(filings, "calendar_path", lambda: cal_path)
+    vix = SyntheticDailyBars(["sec_vix"], START, END, seed=11)
+    ingest_bars(conn, vix.bars(["sec_vix"], START, END), vix.source_id)
+    ds = build_dataset(conn, [NVDA], "close_5d", START, END, AS_OF, out_dir=tmp_path, earnings_times=times)
+    live = train(conn, ds.dataset_version_id, out_dir=tmp_path, feature_set="hz-0.2")
+    with pytest.raises(ValueError, match="needs move_model"):
+        train(conn, ds.dataset_version_id, out_dir=tmp_path, feature_set="hz-0.2", flat_from_range=True)
+    mv_only = train(conn, ds.dataset_version_id, out_dir=tmp_path, feature_set="hz-0.2", move_model=True)
+    t = train(conn, ds.dataset_version_id, out_dir=tmp_path, feature_set="hz-0.2", move_model=True,
+              flat_from_range=True)  # fmt: skip
+    assert t.model_version_id not in (
+        live.model_version_id,
+        mv_only.model_version_id,
+    )  # part of the config hash
+    row = conn.execute("select hyperparams, coefficients_path from model_versions where model_version_id = %s",
+                       (t.model_version_id,)).fetchone()  # fmt: skip
+    assert row["hyperparams"]["flat_model"] == "fr-0.1" and row["hyperparams"]["move_model"] == "mv-0.1"
+    fm = json.loads(open(row["coefficients_path"]).read())["flat_model"]
+    grid = np.asarray(fm["abs_z_quantiles"])
+    assert (
+        len(grid) == load("horizon")["flat_model"]["grid_points"]
+        and (np.diff(grid) >= 0).all()
+        and grid[0] >= 0
+    )
+    assert fm["n_calibration"] >= load("horizon")["flat_model"]["min_calibration_rows"]
+    # newest non-shadow candidate, yet never the primary: the live model stays primary until shadow
+    deploy.enter_shadow(conn, mv_only.model_version_id, "u_res")
+    assert primary_model(conn, "close_5d") == live.model_version_id
+    deploy.enter_shadow(conn, t.model_version_id, "u_res")
+    pub = publish_session(conn, NVDA, PUB_DAY, targets=["close_5d"])
+    (prim,) = conn.execute("select * from predictions where prediction_id = any(%s)",
+                           (pub.prediction_ids,)).fetchall()  # fmt: skip
+    sh = {r["locked"]["model_version_id"]: r for r in conn.execute(
+        "select * from predictions where prediction_id = any(%s)", (pub.shadow_prediction_ids,)).fetchall()}  # fmt: skip
+    fr, mvp = sh[t.model_version_id], sh[mv_only.model_version_id]
+    assert mvp["probabilities"] == prim["probabilities"]  # old models unaffected
+    pp, fp = prim["probabilities"], fr["probabilities"]
+    assert sum(fp.values()) == pytest.approx(1.0, abs=1e-6) and fr["status"] == "published"
+    assert fp["outperform"] / fp["underperform"] == pytest.approx(
+        pp["outperform"] / pp["underperform"], rel=1e-3
+    )
+    mm = json.loads(open(row["coefficients_path"]).read())["move_model"]
+    width = (fr["interval"]["quantiles"]["p90"] - fr["interval"]["quantiles"]["p10"]) / (
+        mm["multipliers"]["p90"] - mm["multipliers"]["p10"]
+    )  # the move-model scale behind this forecast
+    expect = move.flat_probability(fm, np.asarray([fr["threshold_pp"]]), np.asarray([width]))[0]
+    assert fp["flat"] == pytest.approx(expect, abs=2e-3)
+    assert fr["interval"]["method"] == "mv-0.1"

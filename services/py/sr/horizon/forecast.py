@@ -42,7 +42,8 @@ def slot() -> dict[str, Any]:
 
 
 def primary_model(conn: Conn, target_id: str) -> str | None:
-    """The active deployment's model, else the newest non-rejected horizon model of the target (internal)."""
+    """The active deployment's model, else the newest non-rejected horizon model of the target (internal).
+    fr-0.1 models (flat from the move model, OQ-114) are shadow only and never chosen here."""
     r = conn.execute(
         "select to_model_version_id from model_deployments where target_id = %s::target_id and state = 'active'",
         (target_id,),
@@ -51,7 +52,8 @@ def primary_model(conn: Conn, target_id: str) -> str | None:
         return str(r["to_model_version_id"])
     r = conn.execute(
         """select model_version_id from model_versions where target_id = %s::target_id and model_family <> 'class_frequency'
-              and status not in ('rejected', 'rolled_back', 'retired', 'shadow') order by model_version_id desc limit 1""",
+              and status not in ('rejected', 'rolled_back', 'retired', 'shadow') and not (hyperparams ? 'flat_model')
+              order by model_version_id desc limit 1""",
         (target_id,),
     ).fetchone()
     return None if r is None else str(r["model_version_id"])
@@ -132,13 +134,30 @@ def _one(conn: Conn, mid: str, target: str, tcfg: dict[str, Any], security_id: s
         stale = [n for n in model.features if n.startswith("vix_") and pd.isna(x[f"f_{n}"]).any()]
         if stale:  # an hz-0.3 model with a missing or stale VIX: fail (the job retries), never impute (OQ-89)
             raise RuntimeError(f"VIX inputs {stale} missing or stale for {security_id} {d} (sr horizon vix)")
-        probs = np.asarray(model.proba(design(x, model.features)))[0]
-        pr = {cl: round(float(v), 6) for cl, v in zip(CLASSES, probs, strict=True)}
-        top = max(pr, key=lambda q: pr[q])
-        pr[top] = round(pr[top] + 1.0 - sum(pr.values()), 6)
-        p |= {"probabilities": pr, "predicted_class": top}
+        probs: np.ndarray | None = np.asarray(model.proba(design(x, model.features)))[0]
         mult = art.get("interval_multipliers")
         mm = art.get("move_model")
+        fm = art.get("flat_model")
+        if fm:  # fr-0.1 shadow models (OQ-114): P(flat) from the move model, out / under keep the ratio
+            from sr.horizon import move
+
+            if not is_shadow:
+                raise RuntimeError(f"{mid}: fr-0.1 (flat from the move model) runs as a shadow only")
+            sc = np.asarray([np.nan])
+            if mm and all(col in x.columns for col in move.NEEDS):
+                sc = move.scale(mm, x, np.asarray([sig.sigma_hat_pp]))
+            pf = move.flat_probability(fm, np.asarray([thr]), sc)
+            if not np.isfinite(pf[0]):  # a missing move input: abstain, never use the model's own flat
+                p |= {"status": "abstained", "abstain_reason": "insufficient_data"}
+                probs = None
+            else:
+                floor = float(load("train")["calibration"].get("prob_floor", 0.0))
+                probs = move.with_flat(np.asarray(probs)[None, :], pf, floor)[0]
+        if probs is not None:
+            pr = {cl: round(float(v), 6) for cl, v in zip(CLASSES, probs, strict=True)}
+            top = max(pr, key=lambda q: pr[q])
+            pr[top] = round(pr[top] + 1.0 - sum(pr.values()), 6)
+            p |= {"probabilities": pr, "predicted_class": top}
         if mm:  # mv-0.1 shadow models (OQ-100): interval from the move model, sigma-h interval kept as the reference
             from sr.horizon import move
 

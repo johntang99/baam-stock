@@ -81,10 +81,18 @@ def train(
     now: datetime | None = None,
     feature_set: str | None = None,
     move_model: bool = False,
+    flat_from_range: bool = False,
 ) -> HorizonTraining:
     """`feature_set`: None / hz-0.1 (default) or hz-0.2 (+ earnings timing; the dataset must carry its columns).
     `move_model`: also fit the mv-0.1 move-size model (sr.horizon.move; OQ-100) into the artifact — the forecast
-    then sets the interval from it (every target) and keeps the sigma-h interval as the reference."""
+    then sets the interval from it (every target) and keeps the sigma-h interval as the reference.
+    `flat_from_range`: fr-0.1 (OQ-114, PDCA cycle 1): also store the calibration-split distribution of |y / scale| so
+    the forecast sets P(flat) = P(|y| <= band) from the move model (sr.horizon.move.flat_probability). Needs
+    `move_model`. Such models are SHADOW ONLY: primary_model() never picks them."""
+    if flat_from_range and not move_model:
+        raise ValueError(
+            "flat_from_range needs move_model (the flat probability comes from the move-size model)"
+        )
     c = load("horizon")
     mc = c["model"]
     ds_row, frame = load_dataset(conn, dataset_version_id)
@@ -107,6 +115,7 @@ def train(
             else {}
         )
         | ({"move_model": c["move_model"]} if move_model else {})
+        | ({"flat_model": c["flat_model"]} if flat_from_range else {})
     )
     config_hash = hashlib.sha256(json.dumps(hashed, sort_keys=True, default=str).encode()).hexdigest()
     key = f"hz|{dataset_version_id}|{config_hash}"
@@ -144,6 +153,7 @@ def train(
         z = (cal["relative_pp"].astype(float) / cal["sigma_hat_pp"].astype(float)).to_numpy()
         interval = {q: round(float(np.quantile(z, lvl)), 6) for q, lvl in mc["interval_quantiles"].items()}
     move = None
+    flat: dict[str, Any] | None = None
     if move_model:
         from sr.evidence.filings import calendar_path, event_times_from_calendar
         from sr.horizon import move as mv
@@ -155,6 +165,8 @@ def train(
         kept = mv.add_training_inputs(conn, kept, sessions_of(target), times, now or datetime.now(UTC))
         tr, cal = kept[kept["split"] == "train"], kept[kept["split"] == "calibration"]
         move = mv.fit(tr, cal, mc["interval_quantiles"])
+        if flat_from_range:
+            flat = mv.fit_flat(move, cal)
         if interval is None and len(cal):  # the sigma-h reference interval for every target (1d too)
             z = (cal["relative_pp"].astype(float) / cal["sigma_hat_pp"].astype(float)).to_numpy()
             interval = {
@@ -175,7 +187,7 @@ def train(
     d = (out_dir or repo_root() / load("train")["output_dir"]) / run_id
     d.mkdir(parents=True, exist_ok=True)
     art = {"model_version_id": mdl_id, "target_id": target, "dataset_version_id": dataset_version_id, "training_run_id": run_id,
-           "horizon": c["version"], "references": {"class_frequency": freq}, "interval_multipliers": interval} | ({"move_model": move} if move else {}) | model.to_dict()  # fmt: skip
+           "horizon": c["version"], "references": {"class_frequency": freq}, "interval_multipliers": interval} | ({"move_model": move} if move else {}) | ({"flat_model": flat} if flat else {}) | model.to_dict()  # fmt: skip
     path = d / "horizon_logit.json"
     path.write_text(json.dumps(art, indent=2, sort_keys=True) + "\n")
     sha = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -194,7 +206,7 @@ def train(
     )
     cal_version = f"cal_{model.calibrator.method}_{run_id}"
     register_models(conn, run_id, target, paths, [
-        {"model_version_id": mdl_id, "model_family": "market_logit", "features": feats, "hyperparams": model.hyperparams | {"interval_multipliers": interval} | ({"move_model": move["version"]} if move else {}),
+        {"model_version_id": mdl_id, "model_family": "market_logit", "features": feats, "hyperparams": model.hyperparams | {"interval_multipliers": interval} | ({"move_model": move["version"]} if move else {}) | ({"flat_model": flat["version"]} if flat else {}),
          "calibration_version": cal_version, "coefficients_path": str(path), "artifact_sha256": sha},
         {"model_version_id": base_id, "model_family": "class_frequency", "features": [], "hyperparams": {"class_frequency": freq},
          "calibration_version": "none", "coefficients_path": str(path), "artifact_sha256": sha},

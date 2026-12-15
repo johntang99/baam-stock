@@ -177,6 +177,29 @@ twin, compared by `sr horizon scorecard` (`shadow_vs_primary`).
 - Smoke publish for all 8 stocks on 2026-12-08 inside a transaction, rolled back: MU flat 0.26 (1d) / 0.13 (20d), NVDA
   20d outperform 0.39, no class at the 1 % floor, every stock its own probabilities. First live forecasts: 16:30 ET 2026-12-09.
 
+## Main 5-day model switched to Platt (OQ-113 follow-up) — done 2026-12-14 (user: "switch the 5-day main model to Platt")
+- Server at 2bea188 (unchanged). `sr horizon train --target close_5d --dataset ds_01M94RQ42FAHRM97T2VAHECZMP --features hz-0.2`
+  (Platt, 2016-based pooled dataset) → `mdl_01M9VCTD9TBJ4R92HY04EXKWH3`, main as the newest non-shadow model (no deployment row).
+- The isotonic model `mdl_01M8TDR092R26BRF5NQ13BP7J8` went to shadow (`sr model shadow`, actor `baam_researcher`) and stays scored.
+- Smoke publish of 2026-12-14 for all 8 stocks inside a transaction, rolled back: every stock its own probabilities (outperform
+  0.37–0.44, flat 0.19–0.32), no class at the 1 % floor, mv-style interval present.
+- Caveat recorded in OQ-98: on its holdout pooled Platt close_5d was worse than class_frequency (+0.0155 [0.0058, 0.0256]); the
+  isotonic one was too (+0.0072). The live close_5d observation clock restarts; the 16:30 run of 2026-12-14 was still isotonic,
+  first Platt 5-day main forecasts: 16:30 ET 2026-12-15.
+
+## Shadow: flat from move range (OQ-114) — pending
+Needs the user's go and the fr-0.1 code on the server (`git pull`; no migration). As `baam`:
+```bash
+cd ~/baam-stock && git pull && set -a && . ~/baam.env && set +a
+~/.local/bin/uv run --frozen sr horizon train --target close_1d --dataset ds_01M94R9N7J6YP9YMZ8WCGNJB6R --features hz-0.2 --move-model --flat-from-range
+~/.local/bin/uv run --frozen sr horizon train --target close_20d --dataset ds_01M94S4F57CMPQTXP5TNEQZAZA --features hz-0.2 --move-model --flat-from-range
+# move each new model_version_id from the output to shadow at once (primary_model already skips fr-0.1 models)
+~/.local/bin/uv run --frozen sr model shadow <mdl_1d> --actor baam_researcher --role researcher --note "fr-0.1 flat from move range (OQ-114)"
+~/.local/bin/uv run --frozen sr model shadow <mdl_20d> --actor baam_researcher --role researcher --note "fr-0.1 flat from move range (OQ-114)"
+```
+Then restart `baam-worker` (new code) and check the next 16:30 run: one extra shadow forecast per stock for close_1d
+and close_20d, `interval.method` mv-0.1, flat differing from the main model's. Scored by `sr horizon scorecard`.
+
 ## Nightly database backup (OQ-107) — server rollout pending
 1. root: PostgreSQL's apt repository and `postgresql-client-17` (`apt install postgresql-common && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y && apt install postgresql-client-17`); the binaries land in `/usr/lib/postgresql/17/bin` (the default `pg_dump` 16 refuses the 17.12 server).
 2. baam: `mkdir -p ~/backup/db && chmod 700 ~/backup/db`, add `SR_BACKUP_DIR=/home/baam/backup/db` to `~/baam.env`, `git pull`, run `systemctl start baam-backup.service` once and check the dump.

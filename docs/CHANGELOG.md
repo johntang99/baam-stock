@@ -3,6 +3,20 @@
 
 
 
+## Forecast improvement loop (PDCA) and Cycle 1 — 2026-12-15 (OQ-114)
+- `docs/research/PDCA.md`: weekly pre-registered experiments, daily checks, monthly decisions; backlog and graveyard.
+- Cycle 1 research scripts (read-only on the database): `scripts/flat_from_range_pilot.py` (passes 1d / 20d),
+  `scripts/news_tone_pilot.py` (Claude headline tone, $3.65, no gain), `scripts/close_curve_gap_pilot.py` (closing
+  curve → next open, no gain).
+- fr-0.1, flat from the move range (shadow only): `sr horizon train --features hz-0.2 --move-model --flat-from-range`
+  stores the calibration-split |y / scale| quantile grid (`flat_model` in the artifact, `hyperparams.flat_model`); the
+  forecast sets P(flat) = P(|y| <= band) from the mv-0.1 scale, out / under keep the model's ratio, abstains when a
+  move input is missing. `primary_model()` never picks such a model and `_one` refuses one outside shadow.
+  `config/horizon.yaml flat_model`. No contract change.
+
+## Main 5-day model switched to Platt calibration — 2026-12-14 (OQ-113)
+- Production: the close_5d main model is now a Platt-calibrated hz-0.2 model (2016 history, `…EXKWH3`), so each stock gets its own 5-day probabilities; the isotonic model continues as a shadow. First Platt 5-day forecasts at 16:30 ET on 2026-12-15. No code change.
+
 ## Accuracy export: model names from the database — 2026-12-14
 - `scripts/accuracy_export.py` names each model from its own record (calibration, move model, history start, end of its id), e.g. "Platt · 2016+ data · …B3K761", instead of a hard-coded prefix table that said "Main" / "Shadow" (roles change; the role stays its own column). New versions get a name without editing the script.
 

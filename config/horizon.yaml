@@ -88,6 +88,10 @@ move_model:                        # mv-0.1 (OQ-100): only with `sr horizon trai
   vol_floor_pp: 0.001              # floor before the log of a 20-day volatility
   eps_share: 0.01                  # c in log(y^2 + c) = 1 % of the median y^2 of the train split
   min_train_rows: 500
+flat_model:                        # fr-0.1 (OQ-114): only with `sr horizon train --move-model --flat-from-range`;
+  version: fr-0.1                  # P(flat) from the move model; SHADOW ONLY (primary_model never picks it)
+  grid_points: 201                 # |y / scale| quantile grid stored in the artifact (calibration split)
+  min_calibration_rows: 100
 dataset:
   label_version: lbl-h-0.1
   holdout_sessions: 504            # >= 2 years (roadmap §0A.3)

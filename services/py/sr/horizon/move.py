@@ -105,3 +105,47 @@ def add_training_inputs(conn: Any, frame: pd.DataFrame, horizon_sessions: int, t
     v = vix_features(pd.Index(sorted(f["session_date"].unique())), vix)
     v["session_date"] = v.index
     return f.merge(v.reset_index(drop=True)[["session_date", "f_vix_level"]], on="session_date", how="left")
+
+
+# ---------------------------------------------------------------- fr-0.1: flat probability from the move model (OQ-114)
+def flat_cfg() -> dict[str, Any]:
+    return dict(load("horizon")["flat_model"])
+
+
+def fit_flat(mm: dict[str, Any], calib: pd.DataFrame) -> dict[str, Any]:
+    """The artifact block `flat_model`: the calibration-split distribution of |y / scale| as a quantile grid
+    (scripts/flat_from_range_pilot.py variant A_emp; the grid replaces the full sorted sample)."""
+    c = flat_cfg()
+    s = scale(mm, calib, calib["sigma_hat_pp"])
+    z = np.abs(calib["relative_pp"].astype(float).to_numpy() / s)
+    z = np.sort(z[np.isfinite(z)])
+    if len(z) < int(c["min_calibration_rows"]):
+        raise ValueError(f"flat model: {len(z)} calibration rows < {c['min_calibration_rows']}")
+    probs = np.linspace(0.0, 1.0, int(c["grid_points"]))
+    return {
+        "version": c["version"],
+        "move_model": mm["version"],
+        "abs_z_quantiles": [round(float(v), 6) for v in np.quantile(z, probs)],
+        "n_calibration": len(z),
+    }
+
+
+def flat_probability(fm: dict[str, Any], band: np.ndarray, scale_: np.ndarray) -> np.ndarray:
+    """P(|y| <= band) = P(|z| <= band / scale) from the stored grid (linear between grid points, 0 below its
+    first point, 1 above its last). NaN where the scale is missing."""
+    grid = np.asarray(fm["abs_z_quantiles"], dtype=float)
+    probs = np.linspace(0.0, 1.0, len(grid))
+    r = np.asarray(band, dtype=float) / np.asarray(scale_, dtype=float)
+    out = np.interp(np.nan_to_num(r, nan=0.0), grid, probs, left=0.0, right=1.0)
+    return np.asarray(np.where(np.isfinite(r), out, np.nan), dtype=float)
+
+
+def with_flat(p: np.ndarray, pf: np.ndarray, floor: float) -> np.ndarray:
+    """Replace the flat column of rows of (out, flat, under); outperform / underperform keep their ratio. The
+    probability floor and renormalisation are the calibrator's (train.yaml calibration.prob_floor)."""
+    p = np.atleast_2d(np.asarray(p, dtype=float))
+    pf = np.clip(np.asarray(pf, dtype=float), floor, 1 - 2 * floor)
+    side = p[:, 0] + p[:, 2]
+    out = np.column_stack([(1 - pf) * p[:, 0] / side, pf, (1 - pf) * p[:, 2] / side])
+    out = np.maximum(out, floor)
+    return np.asarray(out / out.sum(axis=1, keepdims=True), dtype=float)
