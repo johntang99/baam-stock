@@ -3,6 +3,11 @@
 
 
 
+## PDCA: trader's view and absolute-direction idea — 2026-12-17
+- `docs/research/PDCA.md`: scorecard adds the trader's view (main-model calls as buy / sell, judged on the stock's own
+  move vs "always up", return per call after cost-0.1 vs holding; shown on the accuracy dashboard). Backlog idea A:
+  forecast the stock's own up / flat / down, pass rule pre-registered; a live target needs a contract change (user OK).
+
 ## Research documents on the site — 2026-12-15
 - `/admin/research` (researcher+): lists `docs/research` documents and renders them from their Markdown, bundled at build
   time (`next.config.mjs` asset/source; `lib/markdown.ts`, no HTML from the document is injected). First documents: the

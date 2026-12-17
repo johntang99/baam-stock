@@ -29,6 +29,11 @@ noise and resets the observation clock. So: **check daily, experiment weekly, de
 ## Scorecard (what "better" means)
 - Direction: Brier vs class_frequency per horizon (lower is better; 33/33/33 = 0.667), share right.
 - Move range: share of outcomes inside p10–p90 (aim 80 %), pinball loss.
+- Trader's view (user 2026-12-17: we buy or sell single stocks, so judge by the stock's own move): main-model calls
+  read as buy (outperform) / sell (underperform); share where the stock itself went that way vs "always up", and
+  average return per call after cost-0.1 (0.08 % round trip) vs holding. Shown on the accuracy dashboard. First
+  reading (2026-12-16): 1d 34 / 64 = 53 % vs always-up 47 %, +0.07 % per call vs −0.14 % holding; 5d all buys,
+  45 % = always up. Too few to judge.
 - Live track: from the accuracy page (`/admin/accuracy`, dashboard artifact), ≥ 30 settled sessions before a verdict.
 
 ## Backlog (ranked by expected value / cost)
@@ -38,6 +43,7 @@ noise and resets the observation clock. So: **check daily, experiment weekly, de
 | 1 | Flat probability from the move-range model (mv-0.1): calm day → more "flat", volatile day → less | free | Cycle 1 — **passed** 1d / 20d (holdout); live shadow since 2026-12-15 (fr-0.1) |
 | 2 | News tone (Claude rates each headline for the ticker) instead of news volume | $3.65 LLM (approved $5, 2026-12-15) | Cycle 1 — failed (graveyard) |
 | H | Hugo's idea: last minutes before the close → next open up / down | free (minute quotes 2018-05 → 2026-11) | Cycle 1 — failed (graveyard) |
+| A | Absolute direction: forecast the stock's own up / flat / down (not vs basket), scored against "always up" and the class frequency; trade-level P&L after costs as a second check. New target ids (e.g. close_1d_abs) = contract change → user OK before it goes live; the pilot itself is a read-only script. Prior evidence is weak (Hugo's idea: next-open direction, nothing beat always-up 55 %; OQ-111) | free | backlog (user 2026-12-17), after idea 3 |
 | 3 | Event-only forecasts: earnings, CPI, FOMC days modelled separately | free | backlog |
 | 4 | Insider trades (Form 4) for close_20d | free | backlog |
 | 5 | Analyst estimate revisions (D-16), options for all 8 | paid data | backlog (NVDA options: no gain) |
@@ -74,3 +80,8 @@ noise and resets the observation clock. So: **check daily, experiment weekly, de
   Ideas 2 and H: graveyard. Next Plan (Cycle 2): idea 3, event-only forecasts.
 - **2026-12-15 Cycle 1 — Act.** User: "yes, run idea 1". fr-0.1 shadows live for close_1d / close_20d from the 16:30 run
   of 2026-12-15 (`infra/deploy.md`). Promotion review after ≥ 30 settled sessions next to the main model.
+- **2026-12-17 — Plan (backlog).** User: in practice we trade single stocks, so judge by the stock's own move. Added the
+  trader's view to the scorecard and the dashboard, and idea A (absolute-direction target) to the backlog after
+  idea 3. Pre-registration when it is picked: holdout 2024-11 → 2026-12, paired Brier vs class frequency and vs
+  "always up", month-block 95 % CI; pass = CI below 0 for 1d or 5d, and positive mean net return per call after
+  cost-0.1 with its CI above 0.
